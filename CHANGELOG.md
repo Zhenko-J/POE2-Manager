@@ -3,9 +3,10 @@
 What changes for the player, the newest first. The format follows [Keep a Changelog](https://keepachangelog.com), the
 versions [Semantic Versioning](https://semver.org).
 
-## Unreleased (0.1.0)
+## 0.1.0 — 2026-12-23
 
-No release has been published yet. This is what the first one will hold.
+First public version. Almost nothing was tried in the real game yet:
+[what is left to check](docs/in-game-checks.md).
 
 ### The app
 
