@@ -30,12 +30,13 @@ Windows 10 or 11.
 
 1. Install [Path of Building 2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/releases/latest): it does
    all the calculations. The app finds it by itself and never changes it.
-2. Run the setup of the [latest release](https://github.com/Zhenko-J/POE2-Manager/releases). It needs no administrator
+2. Run the setup of the [latest release](https://github.com/Zhenko-J/POE2-Manager/releases/latest). It needs no administrator
    rights. Windows shows a warning, because the setup is not signed with a paid certificate: *More info*, then *Run anyway*.
 3. Open your character once in Path of Building 2 and save it, or give the app the `.build` file the game writes
    (*Settings*). It appears by itself, and follows each new save.
 
-No release is published yet: until then, [run it from the sources](docs/development.md#run-from-the-sources).
+This first version does not update itself: come back to that page for the next one. You can also
+[run it from the sources](docs/development.md#run-from-the-sources).
 
 ## In the game
 
