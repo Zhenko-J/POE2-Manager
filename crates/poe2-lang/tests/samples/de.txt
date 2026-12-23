@@ -1,0 +1,92 @@
+Gegenstandsklasse: Ringe
+Seltenheit: Selten
+Viper Loop
+Rubinring
+--------
+Erfordert: Stufe 40
+--------
+Gegenstandsstufe: 79
+--------
+{ Impliziter Modifikator }
++28(20-30)% zu Feuerwiderstand (implicit)
+--------
+{ Präfix-Modifikator "Rundlicher" (Level: 3) — X }
++78(70-84) zu maximalem Leben
+{ Präfix-Modifikator "Unterkühlter" (Level: 6) — X }
+Fügt Angriffen 5(4-6) bis 8(7-11) Kälteschaden hinzu
+{ Suffix-Modifikator "des Kaleidoskops" (Level: 4) — X }
++9(9-11)% zu allen Elementarwiderständen
+{ Entweiht Suffix-Modifikator "der Erdung" (Level: 3) — X }
++34(31-35)% zu Blitzwiderstand
+=====
+Gegenstandsklasse: Körperrüstungen
+Seltenheit: Selten
+Grim Shell
+Soldatenkürass
+--------
+Qualität: +12% (augmented)
+Rüstung: 1,254 (augmented)
+--------
+Erfordert: Stufe 45, 60 Str
+--------
+Fassungen: S S
+--------
+Gegenstandsstufe: 52
+--------
++12% zu Feuerwiderstand (rune)
+--------
++85 zu Rüstung
+40% erhöhte Rüstung
++64 zu maximalem Leben
++23% zu Chaoswiderstand (fractured) — Nicht skalierbarer Wert
+--------
+Verderbt
+=====
+Gegenstandsklasse: Bögen
+Seltenheit: Normal
+Kurzbogen (hochwertig)
+--------
+Qualität: +7% (augmented)
+Physischer Schaden: 7-14 (augmented)
+Kritische Trefferchance: 5.00%
+Angriffe pro Sekunde: 1.25
+--------
+Erfordert: Stufe 5
+--------
+Gegenstandsstufe: 6
+=====
+Gegenstandsklasse: Ringe
+Seltenheit: Magisch
+Der Elster Rubinring
+--------
+Gegenstandsstufe: 12
+--------
++21% zu Feuerwiderstand (implicit)
+--------
+10% erhöhte Seltenheit gefundener Gegenstände
+=====
+Gegenstandsklasse: Helme
+Seltenheit: Einzigartig
+Goldkranz
+Filzkappe
+--------
+Ausweichwert: 45 (augmented)
+--------
+Gegenstandsstufe: 30
+--------
++35% zu allen Elementarwiderständen
+Nicht identifiziert
+=====
+Gegenstandsklasse: Zauberstäbe
+Seltenheit: Normal
+Verkümmerter Zauberstab
+--------
+Gewährt Fertigkeit: Chaosbolzen, Stufe 11
+--------
+Gegenstandsstufe: 6
+=====
+Gegenstandsklasse: Stapelbare Währung
+Seltenheit: Währung
+Erhabene Sphäre
+--------
+Stapelgröße: 15/20

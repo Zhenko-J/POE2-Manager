@@ -1,0 +1,14 @@
+/* Campaign guide over the game: small, dark, only what serves in the current area. */
+html, body { margin: 0; overflow: hidden; background: transparent; color: #e9e4d8; font: 13px/1.4 "Segoe UI", sans-serif; user-select: none; }
+#panel { padding: 8px 12px 10px; background: rgba(15, 13, 11, 0.88); border: 1px solid rgba(216, 180, 106, 0.45); border-radius: 8px; overflow-wrap: anywhere; }
+.guide-head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.guide-name { font-size: 15px; font-weight: 600; color: #d8b46a; }
+.muted { color: #a79f8f; }
+.small { font-size: 12px; }
+.guide-step { margin: 2px 0; }
+.guide-bonus { display: flex; gap: 8px; align-items: flex-start; margin: 5px 0; cursor: pointer; }
+.guide-bonus input { margin: 3px 0 0; accent-color: #d8b46a; }
+.guide-bonus.taken { opacity: 0.55; }
+.guide-gives { display: block; color: #9ad6a8; }
+.guide-next { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(216, 180, 106, 0.22); }
+.guide-next div + div { margin-top: 1px; }

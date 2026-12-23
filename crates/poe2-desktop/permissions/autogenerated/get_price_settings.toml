@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-get-price-settings"
+description = "Enables the get_price_settings command without any pre-configured scope."
+commands.allow = ["get_price_settings"]
+
+[[permission]]
+identifier = "deny-get-price-settings"
+description = "Denies the get_price_settings command without any pre-configured scope."
+commands.deny = ["get_price_settings"]

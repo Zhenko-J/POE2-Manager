@@ -1,0 +1,92 @@
+Eşya Sınıfı: Yüzük
+Nadirlik: Nadir
+Viper Loop
+Yakut Yüzüğü
+--------
+Gerektirdiği: Seviye 40
+--------
+Eşya Seviyesi: 79
+--------
+{ Yerleşik Değiştirici }
+Ateş Direncine %+28(20-30) (implicit)
+--------
+{ Ön Ek Değiştirici "Tombul" (Kademe: 3) — X }
+Maksimum cana +78(70-84)
+{ Ön Ek Değiştirici "Soğumuş" (Kademe: 6) — X }
+Adds 5(4-6) to 8(7-11) Cold damage to Attacks
+{ Son Ek Değiştirici "Kaleydoskop" (Kademe: 4) — X }
+Tüm Elemental Dirençlere %+9(9-11)
+{ Kirletilmiş Son Ek Değiştirici "Topraklama" (Kademe: 3) — X }
+Yıldırım Direncine %+34(31-35)
+=====
+Eşya Sınıfı: Gövde Zırhı
+Nadirlik: Nadir
+Grim Shell
+Asker Göğüslüğü
+--------
+Kalite: +12% (augmented)
+Zırh: 1,254 (augmented)
+--------
+Gerektirdiği: Seviye 45, 60 Kuv
+--------
+Yuva: S S
+--------
+Eşya Seviyesi: 52
+--------
+Ateş Direncine %+12 (rune)
+--------
+Zırha +85
+%40 zırh artışı
+Maksimum cana +64
+Kaos Direncine %+23 (fractured) — Ölçeklenemeyen Değer
+--------
+Bozulmuş
+=====
+Eşya Sınıfı: Yay
+Nadirlik: Normal
+Üstün Kısa Yayı
+--------
+Kalite: +7% (augmented)
+Fiziksel Hasar: 7-14 (augmented)
+Kritik Vuruş Şansı: 5.00%
+Saniye Başına Saldırı: 1.25
+--------
+Gerektirdiği: Seviye 5
+--------
+Eşya Seviyesi: 6
+=====
+Eşya Sınıfı: Yüzük
+Nadirlik: Büyülü
+Saksağanın Yakut Yüzüğü
+--------
+Eşya Seviyesi: 12
+--------
+Ateş Direncine %+21 (implicit)
+--------
+Bulunan eşyalar için %10 artırılmış eşya nadirliği
+=====
+Eşya Sınıfı: Başlık
+Nadirlik: Eşsiz
+Yaldızlı Kenar
+Keçe Başlığı
+--------
+Kaçınma Oranı: 45 (augmented)
+--------
+Eşya Seviyesi: 30
+--------
+Tüm Elemental Dirençlere %+35
+Tanımlanmamış
+=====
+Eşya Sınıfı: Değnek
+Nadirlik: Normal
+Solmuş Değneği
+--------
+Kazandırdığı Yetenek: Seviye 11 Kaos Atımı
+--------
+Eşya Seviyesi: 6
+=====
+Eşya Sınıfı: Biriktirilebilir Para
+Nadirlik: Para Birimi
+Yüce Küresi
+--------
+İstif Boyutu: 15/20

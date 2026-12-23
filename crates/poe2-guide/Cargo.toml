@@ -1,0 +1,15 @@
+[package]
+name = "poe2-guide"
+description = "The campaign, from the game's own tables, and the progress read in the game's log - ADR-0013"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

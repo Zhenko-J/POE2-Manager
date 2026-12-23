@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-get-craft-chances"
+description = "Enables the get_craft_chances command without any pre-configured scope."
+commands.allow = ["get_craft_chances"]
+
+[[permission]]
+identifier = "deny-get-craft-chances"
+description = "Denies the get_craft_chances command without any pre-configured scope."
+commands.deny = ["get_craft_chances"]

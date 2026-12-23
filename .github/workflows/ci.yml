@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# The actions are pinned to a commit: a tag can be moved to other code.
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      # Reads rust-toolchain.toml: the CI uses exactly the pinned toolchain.
+      - uses: actions-rust-lang/setup-rust-toolchain@166cdcfd11aee3cb47222f9ddb555ce30ddb9659 # v1.17.0
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Lint (warnings are errors here, not in the sources)
+        run: cargo clippy --workspace --exclude poe2-desktop --all-targets -- -D warnings
+      - name: Tests
+        run: cargo test --workspace --exclude poe2-desktop
+
+  # poe2-desktop (Tauri + Win32) only builds on Windows (ADR-0003).
+  desktop:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions-rust-lang/setup-rust-toolchain@166cdcfd11aee3cb47222f9ddb555ce30ddb9659 # v1.17.0
+      - name: Lint of the desktop app
+        run: cargo clippy -p poe2-desktop --all-targets -- -D warnings
+      - name: Tests of the desktop app
+        run: cargo test -p poe2-desktop
+
+  audit:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write # where the report is written
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: rustsec/audit-check@69366f33c96575abad1ee0dba8212993eecbe998 # v2.0.0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}

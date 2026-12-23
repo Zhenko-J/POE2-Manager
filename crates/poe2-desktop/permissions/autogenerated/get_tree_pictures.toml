@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-get-tree-pictures"
+description = "Enables the get_tree_pictures command without any pre-configured scope."
+commands.allow = ["get_tree_pictures"]
+
+[[permission]]
+identifier = "deny-get-tree-pictures"
+description = "Denies the get_tree_pictures command without any pre-configured scope."
+commands.deny = ["get_tree_pictures"]

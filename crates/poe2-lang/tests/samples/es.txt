@@ -1,0 +1,92 @@
+Clase de objeto: Anillos
+Rareza: Raro
+Viper Loop
+Anillo de rubí
+--------
+Requiere: Nivel 40
+--------
+Nivel de objeto: 79
+--------
+{ Mod. implícito }
++28(20-30)% a la resistencia al fuego (implicit)
+--------
+{ Mod. de prefijo "rotundo" (Grado: 3) — X }
++78(70-84) a la vida máxima
+{ Mod. de prefijo "frío" (Grado: 6) — X }
+Agrega de 5(4-6) a 8(7-11) de daño de hielo a los ataques
+{ Mod. de sufijo "del caleidoscopio" (Grado: 4) — X }
++9(9-11)% a todas las resistencias elementales
+{ Mod. de sufijo "de aterrizaje" profanado (Grado: 3) — X }
++34(31-35)% a la resistencia al rayo
+=====
+Clase de objeto: Armaduras corporales
+Rareza: Raro
+Grim Shell
+Coraza de soldado
+--------
+Calidad: +12% (augmented)
+Armadura: 1,254 (augmented)
+--------
+Requiere: Nivel 45, 60 Fue
+--------
+Engarces: S S
+--------
+Nivel de objeto: 52
+--------
++12% a la resistencia al fuego (rune)
+--------
++85 a la armadura
+Armadura aumentada un 40%
++64 a la vida máxima
++23% a la resistencia al caos (fractured) — Valor fijo
+--------
+Corrupto
+=====
+Clase de objeto: Arcos
+Rareza: Normal
+Arco corto Superior
+--------
+Calidad: +7% (augmented)
+Daño físico: 7-14 (augmented)
+Probabilidad de impacto crítico: 5.00%
+Ataques por segundo: 1.25
+--------
+Requiere: Nivel 5
+--------
+Nivel de objeto: 6
+=====
+Clase de objeto: Anillos
+Rareza: Mágico
+de la urraca Anillo de rubí
+--------
+Nivel de objeto: 12
+--------
++21% a la resistencia al fuego (implicit)
+--------
+Rareza de los objetos encontrados aumentada un 10%
+=====
+Clase de objeto: Cascos
+Rareza: Único
+Armazón dorado
+Gorro de fieltro
+--------
+Evasión: 45 (augmented)
+--------
+Nivel de objeto: 30
+--------
++35% a todas las resistencias elementales
+Sin identificar
+=====
+Clase de objeto: Varitas
+Rareza: Normal
+Varita marchita
+--------
+Otorga la habilidad: Descarga de caos nivel 11
+--------
+Nivel de objeto: 6
+=====
+Clase de objeto: Objetos monetarios apilables
+Rareza: Objetos monetarios
+Orbe exaltado
+--------
+Tamaño de la pila: 15/20

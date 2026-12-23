@@ -1,0 +1,28 @@
+{
+  "patch": "1.0.0.5.3",
+  "files": ["data/StatDescriptions/stat_descriptions.csd"],
+  "translations": ["English", "French", "German", "Spanish", "Portuguese", "Russian", "Japanese", "Korean", "Thai", "Traditional Chinese", "Turkish"],
+  "tables": [
+    { "name": "BaseItemTypes", "columns": ["Id", "Name", "ItemClass", "DropLevel"] },
+    { "name": "Words", "columns": ["Wordlist", "Text", "Text2"] },
+    { "name": "ClientStrings", "columns": ["Id", "Text"] },
+    { "name": "ItemClasses", "columns": ["Id", "Name"] },
+    { "name": "ActiveSkills", "columns": ["Id", "DisplayedName"] },
+    { "name": "PassiveSkills", "columns": ["Id", "Name"] },
+    { "name": "Ascendancy", "columns": ["Id", "Name"] },
+    { "name": "Characters", "columns": ["Id", "Name"] },
+    { "name": "Stats", "columns": ["Id"] },
+    { "name": "UniqueStashLayout", "columns": ["WordsKey"] },
+    { "name": "Mods", "columns": ["Id", "Name", "Domain", "GenerationType", "Stat1", "Stat2", "Stat3", "Stat4", "Stat5", "Stat6", "Stat7", "Stat8"] },
+    { "name": "WorldAreas", "columns": ["Id", "Name", "Act", "IsTown", "HasWaypoint", "Connections", "AreaLevel", "FlagOnEntered", "IsMapArea"] },
+    { "name": "Quest", "columns": ["Id", "Act", "Name", "Type"] },
+    { "name": "QuestType", "columns": ["Id"] },
+    { "name": "QuestFlags", "columns": ["Id"] },
+    { "name": "QuestStates", "columns": ["Quest", "Order", "FlagsPresent", "FlagsMissing", "Text", "Message"] },
+    { "name": "QuestStaticRewards", "columns": ["QuestFlag", "WeaponPassives"] },
+    { "name": "MonsterVarieties", "columns": ["Id", "Name"] },
+    { "name": "ConquerorsTroopTypes", "columns": ["Name"] },
+    { "name": "ConquerorsMissions", "columns": ["Id", "Name"] },
+    { "name": "ConquerorsTroopProperties", "columns": ["Id", "Name", "Description"] }
+  ]
+}

@@ -1,0 +1,15 @@
+[package]
+name = "poe2-model"
+description = "PoE2 domain types — no I/O, no internal dependency"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+# Architecture invariant: this crate depends on NO other crate
+# of the workspace. Checked by: the absence of internal crates in [dependencies].
+[dependencies]
+
+[lints]
+workspace = true

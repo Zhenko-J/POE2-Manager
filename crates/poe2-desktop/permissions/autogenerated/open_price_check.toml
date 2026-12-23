@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-open-price-check"
+description = "Enables the open_price_check command without any pre-configured scope."
+commands.allow = ["open_price_check"]
+
+[[permission]]
+identifier = "deny-open-price-check"
+description = "Denies the open_price_check command without any pre-configured scope."
+commands.deny = ["open_price_check"]

@@ -1,0 +1,15 @@
+[package]
+name = "poe2-mcp"
+description = "MCP protocol (JSON-RPC over stdio): dispatch to a tool handler"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+# Architecture invariant: no internal dependency; only the protocol.
+[dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

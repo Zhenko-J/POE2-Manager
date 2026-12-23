@@ -1,0 +1,15 @@
+[package]
+name = "poe2-army"
+description = "An estimate of the battles of Conquerors, from the game's own tables - ADR-0016"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-set-stash-saving"
+description = "Enables the set_stash_saving command without any pre-configured scope."
+commands.allow = ["set_stash_saving"]
+
+[[permission]]
+identifier = "deny-set-stash-saving"
+description = "Denies the set_stash_saving command without any pre-configured scope."
+commands.deny = ["set_stash_saving"]

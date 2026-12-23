@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-open-pob-page"
+description = "Enables the open_pob_page command without any pre-configured scope."
+commands.allow = ["open_pob_page"]
+
+[[permission]]
+identifier = "deny-open-pob-page"
+description = "Denies the open_pob_page command without any pre-configured scope."
+commands.deny = ["open_pob_page"]

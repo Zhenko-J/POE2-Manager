@@ -1,0 +1,170 @@
+//! One key press = one copy = one clipboard read.
+//!
+//! GGG rule (ADR-0003): the overlay sends **one** key to the game per manual press and
+//! reads the clipboard **only once**. No waiting loop. To know whether the game
+//! really copied without wiping the user's clipboard, the clipboard sequence
+//! number is compared before and after a fixed delay.
+//!
+//! Everything that touches the system goes through [`Platform`], to test the rule without a game.
+
+use std::time::Duration;
+
+/// Fixed delay left to the game to copy the item after Ctrl+C (a single wait).
+pub const COPY_DELAY: Duration = Duration::from_millis(150);
+
+/// System access: key, clipboard, wait.
+pub trait Platform {
+    /// Clipboard sequence number (changes on every write).
+    fn clipboard_sequence(&self) -> u32;
+    /// Sends a Ctrl+C to the game (Ctrl is already held by the hotkey).
+    ///
+    /// # Errors
+    ///
+    /// System failure message.
+    fn send_copy(&self) -> Result<(), String>;
+    /// Reads the clipboard text (only once per press).
+    ///
+    /// # Errors
+    ///
+    /// System failure message.
+    fn read_text(&self) -> Result<Option<String>, String>;
+    /// Waits `duration`.
+    fn wait(&self, duration: Duration);
+}
+
+/// Failure of a capture.
+#[derive(Debug, PartialEq, Eq, thiserror::Error)]
+pub enum CaptureError {
+    /// The game copied nothing (game without focus, cursor off an item, Ctrl+C ignored).
+    #[error(
+        "nothing was copied: hover an item in the game (windowed or borderless) and press the hotkey again"
+    )]
+    NothingCopied,
+    /// The clipboard does not contain text.
+    #[error("the clipboard does not contain text")]
+    NotText,
+    /// System failure.
+    #[error("{0}")]
+    System(String),
+}
+
+/// Copies the hovered item: one Ctrl+C, one wait, one read.
+///
+/// # Errors
+///
+/// [`CaptureError::NothingCopied`] if the sequence number did not move (no
+/// read is then made), [`CaptureError::NotText`] or a system error.
+pub fn capture<P: Platform>(platform: &P) -> Result<String, CaptureError> {
+    let before = platform.clipboard_sequence();
+    platform.send_copy().map_err(CaptureError::System)?;
+    platform.wait(COPY_DELAY);
+    if platform.clipboard_sequence() == before {
+        return Err(CaptureError::NothingCopied);
+    }
+    platform
+        .read_text()
+        .map_err(CaptureError::System)?
+        .ok_or(CaptureError::NotText)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+
+    use super::*;
+
+    struct Fake {
+        /// Sequence number after the copy (`before` + 1 if the game copied).
+        copies: bool,
+        sequence: Cell<u32>,
+        sends: Cell<u32>,
+        reads: Cell<u32>,
+        waits: Cell<Vec<Duration>>,
+        text: Option<&'static str>,
+        send_fails: bool,
+    }
+
+    impl Fake {
+        fn new(copies: bool, text: Option<&'static str>) -> Self {
+            Self {
+                copies,
+                sequence: Cell::new(7),
+                sends: Cell::new(0),
+                reads: Cell::new(0),
+                waits: Cell::new(Vec::new()),
+                text,
+                send_fails: false,
+            }
+        }
+    }
+
+    impl Platform for Fake {
+        fn clipboard_sequence(&self) -> u32 {
+            self.sequence.get()
+        }
+        fn send_copy(&self) -> Result<(), String> {
+            self.sends.set(self.sends.get() + 1);
+            if self.send_fails {
+                return Err("SendInput refused".to_owned());
+            }
+            if self.copies {
+                self.sequence.set(self.sequence.get() + 1);
+            }
+            Ok(())
+        }
+        fn read_text(&self) -> Result<Option<String>, String> {
+            self.reads.set(self.reads.get() + 1);
+            Ok(self.text.map(str::to_owned))
+        }
+        fn wait(&self, duration: Duration) {
+            let mut waits = self.waits.take();
+            waits.push(duration);
+            self.waits.set(waits);
+        }
+    }
+
+    #[test]
+    fn one_press_sends_one_key_waits_once_and_reads_once() {
+        let fake = Fake::new(true, Some("Rarity: Rare"));
+
+        let text = capture(&fake).expect("copied");
+
+        assert_eq!(text, "Rarity: Rare");
+        assert_eq!(fake.sends.get(), 1);
+        assert_eq!(fake.reads.get(), 1);
+        assert_eq!(fake.waits.take(), vec![COPY_DELAY]);
+    }
+
+    #[test]
+    fn without_a_copy_from_the_game_the_clipboard_is_never_read() {
+        let fake = Fake::new(false, Some("earlier content of the user"));
+
+        let result = capture(&fake);
+
+        assert_eq!(result, Err(CaptureError::NothingCopied));
+        assert_eq!(fake.reads.get(), 0, "the user's content is not read");
+        assert_eq!(fake.sends.get(), 1, "no second attempt");
+    }
+
+    #[test]
+    fn a_clipboard_without_text_is_reported() {
+        let fake = Fake::new(true, None);
+
+        assert_eq!(capture(&fake), Err(CaptureError::NotText));
+        assert_eq!(fake.reads.get(), 1);
+    }
+
+    #[test]
+    fn a_failed_send_neither_waits_nor_reads() {
+        let mut fake = Fake::new(true, Some("x"));
+        fake.send_fails = true;
+
+        let result = capture(&fake);
+
+        assert_eq!(
+            result,
+            Err(CaptureError::System("SendInput refused".to_owned()))
+        );
+        assert_eq!((fake.reads.get(), fake.waits.take().len()), (0, 0));
+    }
+}

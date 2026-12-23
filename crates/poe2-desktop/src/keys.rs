@@ -1,0 +1,435 @@
+//! Which key starts what: chosen in the settings, changed while the app runs (ADR-0014). Windows
+//! gives a key to one program only, so the app takes its keys while the game is in front and gives
+//! them back when it is not.
+
+use std::{
+    sync::{Arc, Mutex, PoisonError},
+    thread,
+    time::Duration,
+};
+
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, Emitter as _, Manager as _};
+use tauri_plugin_global_shortcut::{GlobalShortcutExt as _, Shortcut};
+
+use crate::{
+    hotkey::{self, default_hotkey, label, parse_free_hotkey, parse_hotkey},
+    settings::SettingsStore,
+    win,
+};
+
+/// Event telling the main window which keys are in use.
+const READY: &str = "keys-updated";
+/// Pause between two looks at the program in front.
+const LOOK: Duration = Duration::from_millis(150);
+
+/// What a key starts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Action {
+    /// Checks the item under the cursor.
+    Check,
+    /// Shows the prices of what is on the screen.
+    Prices,
+    /// Reads the battle on the screen.
+    Army,
+    /// Goes to the hideout.
+    Hideout,
+}
+
+impl Action {
+    const ALL: [Self; 4] = [Self::Check, Self::Prices, Self::Army, Self::Hideout];
+}
+
+/// The chosen keys, as the settings file keeps them. Only the first one has a default.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct KeySettings {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    check: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    prices: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    army: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    hideout: Option<String>,
+}
+
+impl KeySettings {
+    /// Whether every key is the default.
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// The key of `action`.
+    #[must_use]
+    pub fn get(&self, action: Action) -> Option<&str> {
+        match action {
+            Action::Check => &self.check,
+            Action::Prices => &self.prices,
+            Action::Army => &self.army,
+            Action::Hideout => &self.hideout,
+        }
+        .as_deref()
+    }
+
+    fn set(&mut self, action: Action, key: Option<String>) {
+        *match action {
+            Action::Check => &mut self.check,
+            Action::Prices => &mut self.prices,
+            Action::Army => &mut self.army,
+            Action::Hideout => &mut self.hideout,
+        } = key;
+    }
+}
+
+fn parse(action: Action, text: &str) -> Result<Shortcut, String> {
+    match action {
+        Action::Check => parse_hotkey(text),
+        _ => parse_free_hotkey(text),
+    }
+}
+
+/// A key in use, or why it is not.
+#[derive(Debug, Clone)]
+struct Bound {
+    action: Action,
+    shortcut: Shortcut,
+    /// The app does not accept this key, with the reason: it is only shown.
+    refused: bool,
+    problem: Option<String>,
+}
+
+/// The keys in use now.
+#[derive(Default)]
+pub struct Keys {
+    bound: Mutex<Vec<Bound>>,
+    /// Whether Windows gives them to the app. Held while that changes, never by the thread of the
+    /// windows: Windows registers a key on it.
+    taken: Mutex<bool>,
+}
+
+/// A key as the page shows it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct KeyView {
+    action: Action,
+    /// `Shift + ²`; `None`: no key.
+    label: Option<String>,
+    /// Whether it is the one the app starts with.
+    usual: bool,
+    /// Why the key does not work.
+    problem: Option<String>,
+}
+
+impl Keys {
+    fn lock(&self) -> std::sync::MutexGuard<'_, Vec<Bound>> {
+        self.bound.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// What `pressed` starts.
+    #[must_use]
+    pub fn action(&self, pressed: &Shortcut) -> Option<Action> {
+        self.lock()
+            .iter()
+            .find(|one| !one.refused && one.shortcut.id() == pressed.id())
+            .map(|one| one.action)
+    }
+
+    /// `Shift + ²`, for the key of `action`.
+    #[must_use]
+    pub fn label(&self, action: Action) -> Option<String> {
+        self.lock()
+            .iter()
+            .find(|one| !one.refused && one.action == action)
+            .map(|one| label(&one.shortcut))
+    }
+
+    /// Reads the chosen keys, then takes them each time the game comes in front. `check` comes
+    /// from the command line and wins for this run. A key that cannot be used is reported in the
+    /// settings page, not fatal.
+    pub fn start(self: &Arc<Self>, app: &AppHandle, settings: &KeySettings, check: Option<&str>) {
+        for action in Action::ALL {
+            let chosen = match action {
+                Action::Check => Some(
+                    check
+                        .or_else(|| settings.get(action))
+                        .map_or_else(default_hotkey, str::to_owned),
+                ),
+                _ => settings.get(action).map(str::to_owned),
+            };
+            let Some(text) = chosen else { continue };
+            let result = parse(action, &text).and_then(|shortcut| {
+                self.refuse_twice(action, &shortcut)?;
+                Ok(shortcut)
+            });
+            let bound = match result {
+                Ok(shortcut) => Bound {
+                    action,
+                    shortcut,
+                    refused: false,
+                    problem: try_out(app, shortcut).err(),
+                },
+                // A key chosen on another keyboard, or a settings file changed by hand.
+                Err(error) => {
+                    eprintln!("{error}");
+                    let usual = (action == Action::Check).then(default_hotkey);
+                    let read = |text: String| hotkey::parse(&text).ok();
+                    let Some(shortcut) = usual.or(Some(text)).and_then(read) else {
+                        continue;
+                    };
+                    Bound {
+                        action,
+                        shortcut,
+                        refused: action != Action::Check,
+                        problem: Some(
+                            "The key you chose cannot be used with this keyboard: choose another one"
+                                .to_owned(),
+                        ),
+                    }
+                }
+            };
+            self.lock().push(bound);
+        }
+        // The page may have asked before the keys were in use.
+        self.tell(app, settings);
+        let (keys, app) = (Arc::clone(self), app.clone());
+        thread::spawn(move || {
+            loop {
+                if keys.take(&app, win::game_in_front().is_some()) {
+                    keys.tell(&app, &app.state::<Arc<SettingsStore>>().keys());
+                }
+                thread::sleep(LOOK);
+            }
+        });
+    }
+
+    /// Shows the keys again in the settings page.
+    fn tell(&self, app: &AppHandle, settings: &KeySettings) {
+        if let Err(error) = app.emit_to(crate::MAIN_WINDOW_LABEL, READY, self.view(settings)) {
+            eprintln!("cannot notify the main window: {error}");
+        }
+    }
+
+    /// Takes the keys (`wanted`) or gives them back to the other programs. Returns whether a
+    /// key began or ceased to have a problem.
+    fn take(&self, app: &AppHandle, wanted: bool) -> bool {
+        let mut taken = self.taken.lock().unwrap_or_else(PoisonError::into_inner);
+        if *taken == wanted {
+            return false;
+        }
+        *taken = wanted;
+        let bound = self.lock().clone();
+        let mut news = false;
+        for one in bound.iter().filter(|one| !one.refused) {
+            if wanted {
+                // Another program may have left the key since, or taken it.
+                let problem = listen(app, one.shortcut).err();
+                let known = one.problem.as_deref() == Some(TAKEN);
+                if problem.is_some() != known {
+                    news = true;
+                    self.report(one.action, problem);
+                }
+            } else if app.global_shortcut().is_registered(one.shortcut) {
+                forget(app, one.shortcut);
+            }
+        }
+        news
+    }
+
+    fn report(&self, action: Action, problem: Option<String>) {
+        if let Some(one) = self.lock().iter_mut().find(|one| one.action == action) {
+            one.problem = problem;
+        }
+    }
+
+    fn refuse_twice(&self, action: Action, shortcut: &Shortcut) -> Result<(), String> {
+        let taken = self
+            .lock()
+            .iter()
+            .any(|one| one.action != action && one.shortcut.id() == shortcut.id());
+        if taken {
+            Err("This key already does something else in the app".to_owned())
+        } else {
+            Ok(())
+        }
+    }
+
+    /// Changes the key of `action`; `None` removes it (the first one goes back to its default).
+    /// The former key stays when the new one cannot be used.
+    fn change(
+        &self,
+        app: &AppHandle,
+        store: &SettingsStore,
+        action: Action,
+        key: Option<String>,
+    ) -> Result<(), String> {
+        let wanted = match (&key, action) {
+            (None, Action::Check) => Some(default_hotkey()),
+            _ => key.clone(),
+        }
+        .map(|text| parse(action, &text))
+        .transpose()?;
+        if let Some(shortcut) = &wanted {
+            self.refuse_twice(action, shortcut)?;
+        }
+        let taken = self.taken.lock().unwrap_or_else(PoisonError::into_inner);
+        let before = {
+            let mut bound = self.lock();
+            let place = bound.iter().position(|one| one.action == action);
+            place.map(|place| bound.remove(place))
+        };
+        if let Some(before) = &before
+            && app.global_shortcut().is_registered(before.shortcut)
+        {
+            forget(app, before.shortcut);
+        }
+        if let Some(shortcut) = wanted {
+            let used = |key| {
+                if *taken {
+                    listen(app, key)
+                } else {
+                    try_out(app, key)
+                }
+            };
+            if let Err(error) = used(shortcut) {
+                if let Some(mut before) = before {
+                    if !before.refused {
+                        before.problem = used(before.shortcut).err();
+                    }
+                    self.lock().push(before);
+                }
+                return Err(error);
+            }
+            self.lock().push(Bound {
+                action,
+                shortcut,
+                refused: false,
+                problem: None,
+            });
+        }
+        let mut settings = store.keys();
+        settings.set(action, key);
+        store
+            .set_keys(settings)
+            .map_err(|error| format!("The key works, but is not saved: {error:#}"))
+    }
+
+    fn view(&self, settings: &KeySettings) -> Vec<KeyView> {
+        let bound = self.lock();
+        Action::ALL
+            .into_iter()
+            .map(|action| {
+                let one = bound.iter().find(|one| one.action == action);
+                KeyView {
+                    action,
+                    label: one
+                        .filter(|one| !one.refused)
+                        .map(|one| label(&one.shortcut)),
+                    usual: settings.get(action).is_none(),
+                    problem: one.and_then(|one| one.problem.clone()),
+                }
+            })
+            .collect()
+    }
+}
+
+/// Why Windows refuses a key.
+const TAKEN: &str = "Another program already uses this key: choose another one";
+
+fn listen(app: &AppHandle, shortcut: Shortcut) -> Result<(), String> {
+    app.global_shortcut().register(shortcut).map_err(|error| {
+        eprintln!("cannot use the key {}: {error}", label(&shortcut));
+        TAKEN.to_owned()
+    })
+}
+
+/// Whether Windows would give this key to the app, which does not keep it yet.
+fn try_out(app: &AppHandle, shortcut: Shortcut) -> Result<(), String> {
+    listen(app, shortcut)?;
+    forget(app, shortcut);
+    Ok(())
+}
+
+fn forget(app: &AppHandle, shortcut: Shortcut) {
+    if let Err(error) = app.global_shortcut().unregister(shortcut) {
+        eprintln!("cannot stop using the key {}: {error}", label(&shortcut));
+    }
+}
+
+/// The keys and what they start.
+#[tauri::command]
+pub fn get_keys(
+    keys: tauri::State<'_, Arc<Keys>>,
+    store: tauri::State<'_, Arc<SettingsStore>>,
+) -> Vec<KeyView> {
+    keys.view(&store.keys())
+}
+
+/// Chooses the key of `action`; `None`: no key, or the usual one for the item check.
+#[tauri::command]
+pub async fn set_key(
+    app: AppHandle,
+    action: Action,
+    key: Option<String>,
+    keys: tauri::State<'_, Arc<Keys>>,
+    store: tauri::State<'_, Arc<SettingsStore>>,
+) -> Result<Vec<KeyView>, String> {
+    let (keys, store) = (Arc::clone(&keys), Arc::clone(&store));
+    tauri::async_runtime::spawn_blocking(move || {
+        keys.change(&app, &store, action, key)?;
+        crate::screen::keys_changed(&app);
+        crate::army::keys_changed(&app);
+        Ok(keys.view(&store.keys()))
+    })
+    .await
+    .map_err(|error| format!("the keys stopped: {error}"))?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn bound(action: Action, text: &str) -> Bound {
+        Bound {
+            action,
+            shortcut: parse(action, text).expect("key"),
+            refused: false,
+            problem: None,
+        }
+    }
+
+    #[test]
+    fn each_key_starts_its_own_action() {
+        let keys = Keys::default();
+        keys.lock().push(bound(Action::Check, "ctrl+d"));
+        keys.lock().push(bound(Action::Hideout, "f6"));
+
+        let pressed = parse_free_hotkey("f6").expect("key");
+        assert_eq!(keys.action(&pressed), Some(Action::Hideout));
+        assert!(keys.refuse_twice(Action::Prices, &pressed).is_err());
+        assert!(keys.refuse_twice(Action::Hideout, &pressed).is_ok());
+        let other = parse_free_hotkey("f7").expect("key");
+        assert_eq!(keys.action(&other), None);
+
+        keys.lock().push(Bound {
+            refused: true,
+            ..bound(Action::Prices, "f7")
+        });
+        assert_eq!(keys.action(&other), None, "shown, never used");
+        assert_eq!(keys.label(Action::Prices), None);
+    }
+
+    #[test]
+    fn the_settings_keep_only_what_was_chosen() {
+        let mut settings = KeySettings::default();
+        assert_eq!(serde_json::to_string(&settings).expect("json"), "{}");
+
+        settings.set(Action::Prices, Some("ctrl+shift+KeyP".to_owned()));
+        let text = serde_json::to_string(&settings).expect("json");
+        let read: KeySettings = serde_json::from_str(&text).expect("read");
+
+        assert_eq!(read, settings);
+        assert_eq!(read.get(Action::Prices), Some("ctrl+shift+KeyP"));
+        assert_eq!(read.get(Action::Check), None);
+    }
+}

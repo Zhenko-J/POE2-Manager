@@ -1,0 +1,103 @@
+# A tag `v1.2.3` builds the installer and leaves it in a draft release: a person publishes it.
+#
+# The app updates itself only when these are set in the repository (docs/adr/0017):
+# - variable POE2_UPDATE_KEY: the public key, built into the app;
+# - secrets TAURI_SIGNING_PRIVATE_KEY and TAURI_SIGNING_PRIVATE_KEY_PASSWORD: what signs the new versions.
+# Without them the installer is built all the same, and that copy never looks for a new version.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  # Compiles the app, with the code of every library it uses: this job holds no secret and
+  # cannot write a release.
+  app:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions-rust-lang/setup-rust-toolchain@166cdcfd11aee3cb47222f9ddb555ce30ddb9659 # v1.17.0
+      - name: The tag is the version of the app
+        shell: pwsh
+        run: |
+          $version = (Get-Content crates/poe2-desktop/tauri.conf.json -Raw | ConvertFrom-Json).version
+          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "The tag is $env:GITHUB_REF_NAME and the app is $version" }
+      - name: App
+        working-directory: crates/poe2-desktop
+        env:
+          POE2_UPDATE_KEY: ${{ vars.POE2_UPDATE_KEY }}
+        run: npx --yes '@tauri-apps/cli@2.13.1' build --ci --no-bundle
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app
+          path: target/release/poe2-desktop.exe
+          if-no-files-found: error
+          retention-days: 1
+
+  # Packs and signs what the first job compiled. Nothing is compiled here: only the Tauri
+  # tool sees what signs the new versions.
+  installer:
+    needs: app
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app
+          path: target/release
+      - name: Installer
+        shell: pwsh
+        working-directory: crates/poe2-desktop
+        env:
+          POE2_UPDATE_KEY: ${{ vars.POE2_UPDATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          $options = @()
+          if ($env:TAURI_SIGNING_PRIVATE_KEY) {
+            if (-not $env:POE2_UPDATE_KEY) { throw 'The variable POE2_UPDATE_KEY is missing: it goes with the signing key' }
+            # The bundler reads the public key in the configuration, the app in the environment.
+            @{
+              bundle = @{ createUpdaterArtifacts = $true }
+              plugins = @{ updater = @{ pubkey = $env:POE2_UPDATE_KEY } }
+            } | ConvertTo-Json -Depth 5 | Set-Content signed.json
+            $options = '--config', 'signed.json'
+          }
+          npx --yes '@tauri-apps/cli@2.13.1' bundle --ci @options
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Draft release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = $env:GITHUB_REF_NAME.TrimStart('v')
+          $setup = Get-ChildItem target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
+          # A name without spaces keeps the same address once GitHub has it.
+          $name = "poe2-manager-$version-setup.exe"
+          Copy-Item $setup $name
+          $files = @($name)
+          if (Test-Path "$setup.sig") {
+            # The app refuses a new version whose signature does not name it.
+            $signed = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String((Get-Content "$setup.sig" -Raw).Trim()))
+            if ($signed -notmatch "version:$([regex]::Escape($version))(\s|$)") { throw 'The signature does not name the version' }
+            @{
+              version = $version
+              pub_date = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+              platforms = @{ 'windows-x86_64' = @{
+                signature = (Get-Content "$setup.sig" -Raw).Trim()
+                url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:GITHUB_REF_NAME/$name"
+              } }
+            } | ConvertTo-Json -Depth 5 | Set-Content latest.json
+            $files += 'latest.json'
+          }
+          gh release create $env:GITHUB_REF_NAME @files --draft --generate-notes --title "POE2 Manager $version"

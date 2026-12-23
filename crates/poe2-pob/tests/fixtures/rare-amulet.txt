@@ -1,0 +1,10 @@
+Item Class: Amulets
+Rarity: Rare
+Doom Knot
+Gold Amulet
+--------
+Item Level: 60
+--------
++155 to maximum Life
++130 to maximum Energy Shield
++25 to Intelligence

@@ -1,0 +1,100 @@
+//! Build script: generates the Tauri context and restricts app commands to an explicit
+//! list, so a window can only call the commands its capability names.
+
+use std::process::ExitCode;
+
+/// Commands the main window may be granted (`allow-<name>` in `capabilities/`).
+const APP_COMMANDS: &[&str] = &[
+    "get_character_sheet",
+    "get_target_sheet",
+    "get_comparison",
+    "get_live_tree",
+    "get_target_source",
+    "set_target",
+    "get_settings_warning",
+    "get_live_source",
+    "set_live_source",
+    "set_attribute_choice",
+    "get_price_settings",
+    "get_leagues",
+    "set_price_settings",
+    "get_setup",
+    "set_pob_folder",
+    "open_pob_page",
+    "set_look_for_updates",
+    "look_for_update",
+    "install_update",
+    "get_army_book",
+    "get_army",
+    "set_army",
+    "get_troop_picture",
+    "get_keys",
+    "set_key",
+    "get_screen_view",
+    "get_screen_state",
+    "get_guide",
+    "set_guide",
+    "set_guide_log",
+    "set_guide_panel",
+    "tick_guide_bonus",
+    "choose_guide_run",
+    "forget_guide_run",
+    "fit_guide_panel",
+    "get_loot_filter",
+    "set_loot_folder",
+    "save_loot_plan",
+    "get_loot_rules",
+    "sort_loot",
+    "write_loot_filter",
+    "find_loot_names",
+    "open_price_check",
+    "run_price_check",
+    "measure_listing",
+    "open_price_search",
+    "get_slot_upgrades",
+    "open_upgrade_search",
+    "get_craft_advice",
+    "get_material_prices",
+    "get_craft_chances",
+    "open_workbench",
+    "plan_craft_change",
+    "get_craft_chances_setting",
+    "set_craft_chances_setting",
+    "get_item_picture",
+    "get_item_pictures_setting",
+    "set_item_pictures_setting",
+    "get_tree_pictures",
+    "get_stash",
+    "get_build_id",
+    "set_stash_saving",
+    "remove_from_stash",
+    "recheck_stash_item",
+    "reprice_stash_item",
+    "open_stash_search",
+    "get_ai_settings",
+    "set_ai_provider",
+    "set_ai_key",
+    "sign_in_chatgpt",
+    "cancel_chatgpt_sign_in",
+    "sign_out_chatgpt",
+    "open_chatgpt_usage",
+    "ask_ai",
+    "get_ai_message",
+    "get_language",
+    "set_language",
+    "translate_game_texts",
+    "write_stash_search",
+    "find_game_mods",
+];
+
+fn main() -> ExitCode {
+    let attributes = tauri_build::Attributes::new()
+        .app_manifest(tauri_build::AppManifest::new().commands(APP_COMMANDS));
+    match tauri_build::try_build(attributes) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("tauri build failed: {error:#}");
+            ExitCode::FAILURE
+        }
+    }
+}

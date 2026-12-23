@@ -1,0 +1,92 @@
+Item Class: Rings
+Rarity: Rare
+Viper Loop
+Ruby Ring
+--------
+Requires: Level 40
+--------
+Item Level: 79
+--------
+{ Implicit Modifier }
++28(20-30)% to Fire Resistance (implicit)
+--------
+{ Prefix Modifier "Rotund" (Tier: 3) }
++78(70-84) to maximum Life
+{ Prefix Modifier "Chilled" (Tier: 6) }
+Adds 5(4-6) to 8(7-11) Cold damage to Attacks
+{ Suffix Modifier "of the Kaleidoscope" (Tier: 4) }
++9(9-11)% to all Elemental Resistances
+{ Desecrated Suffix Modifier "of Grounding" (Tier: 3) }
++34(31-35)% to Lightning Resistance
+=====
+Item Class: Body Armours
+Rarity: Rare
+Grim Shell
+Soldier Cuirass
+--------
+Quality: +12% (augmented)
+Armour: 1,254 (augmented)
+--------
+Requires: Level 45, 60 Str
+--------
+Sockets: S S
+--------
+Item Level: 52
+--------
++12% to Fire Resistance (rune)
+--------
++85 to Armour
+40% increased Armour
++64 to maximum Life
++23% to Chaos Resistance (fractured) — Unscalable Value
+--------
+Corrupted
+=====
+Item Class: Bows
+Rarity: Normal
+Superior Shortbow
+--------
+Quality: +7% (augmented)
+Physical Damage: 7-14 (augmented)
+Critical Hit Chance: 5.00%
+Attacks per Second: 1.25
+--------
+Requires: Level 5
+--------
+Item Level: 6
+=====
+Item Class: Rings
+Rarity: Magic
+Ruby Ring
+--------
+Item Level: 12
+--------
++21% to Fire Resistance (implicit)
+--------
+10% increased Rarity of Items found
+=====
+Item Class: Helmets
+Rarity: Unique
+Goldrim
+Felt Cap
+--------
+Evasion Rating: 45 (augmented)
+--------
+Item Level: 30
+--------
++35% to all Elemental Resistances
+Unidentified
+=====
+Item Class: Wands
+Rarity: Normal
+Withered Wand
+--------
+Grants Skill: Level 11 Chaos Bolt
+--------
+Item Level: 6
+=====
+Item Class: Stackable Currency
+Rarity: Currency
+Exalted Orb
+--------
+Stack Size: 15/20

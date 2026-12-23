@@ -1,0 +1,20 @@
+//! Known item pictures, and the number written on them, in one picture of the game (ADR-0015).
+//!
+//! No disk, no network, no capture: the caller gives the pixels and the pictures to look for.
+
+#![allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    clippy::cast_sign_loss,
+    reason = "pixels: sizes are far below 2^24, and sides are kept positive"
+)]
+
+mod cards;
+mod find;
+mod number;
+mod picture;
+
+pub use cards::{Card, Cards, View};
+pub use find::{Finder, Found, Known};
+pub use number::{Written, read_count, read_version};
+pub use picture::{Picture, ScreenError};

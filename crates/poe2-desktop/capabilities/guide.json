@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "guide",
+  "description": "Panel of the campaign guide, over the game: reads the guide, ticks a bonus, sets its own height, and reads the language and the words of the game in it; no other command, no file, shell or network access.",
+  "windows": ["guide"],
+  "permissions": ["core:event:default", "allow-get-guide", "allow-tick-guide-bonus", "allow-fit-guide-panel", "allow-get-language", "allow-translate-game-texts"]
+}

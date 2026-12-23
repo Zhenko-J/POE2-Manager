@@ -1,0 +1,27 @@
+[package]
+name = "poe2-app"
+description = "Thin binary: CLI of the POE2 Manager, orchestration only"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "poe2"
+path = "src/main.rs"
+
+[dependencies]
+poe2-model.workspace = true
+poe2-lang.workspace = true
+poe2-build-io.workspace = true
+poe2-advisor.workspace = true
+poe2-market.workspace = true
+poe2-mcp.workspace = true
+serde_json.workspace = true
+poe2-pob.workspace = true
+poe2-assistant.workspace = true
+anyhow.workspace = true
+
+[lints]
+workspace = true

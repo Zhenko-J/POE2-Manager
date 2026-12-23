@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-get-material-prices"
+description = "Enables the get_material_prices command without any pre-configured scope."
+commands.allow = ["get_material_prices"]
+
+[[permission]]
+identifier = "deny-get-material-prices"
+description = "Denies the get_material_prices command without any pre-configured scope."
+commands.deny = ["get_material_prices"]

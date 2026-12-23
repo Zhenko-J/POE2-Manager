@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-set-guide"
+description = "Enables the set_guide command without any pre-configured scope."
+commands.allow = ["set_guide"]
+
+[[permission]]
+identifier = "deny-set-guide"
+description = "Denies the set_guide command without any pre-configured scope."
+commands.deny = ["set_guide"]

@@ -1,0 +1,17 @@
+#!/bin/sh
+# Before each push (set by tools/Install-GitHooks.ps1): main only moves by pull request, once it exists, and
+# no commit leaves this PC with a personal address.
+none=0000000000000000000000000000000000000000
+while read -r local_ref local_sha remote_ref remote_sha; do
+    if [ "$remote_ref" = "refs/heads/main" ] && [ "$remote_sha" != "$none" ]; then
+        echo "pre-push: no direct push to main. Push a branch, then open a pull request." >&2
+        exit 1
+    fi
+    [ "$local_sha" = "$none" ] && continue
+    if git log --format='%ae%n%ce' "$local_sha" --not --remotes=origin | grep -qv 'noreply\.github\.com$'; then
+        echo "pre-push: $local_ref holds commits with a personal address." >&2
+        echo "Use the one GitHub gives you: git config user.email <id>+<login>@users.noreply.github.com" >&2
+        exit 1
+    fi
+done
+exit 0

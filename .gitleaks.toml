@@ -1,0 +1,7 @@
+# Settings of gitleaks, which looks for keys in the files and the history.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Sign-in token of the public example of RFC 7515, used by a test of poe2-ai"
+regexes = ['''eyJhbGciOiJSUzI1NiJ9\.eyJpc3MiOiJqb2Ui''']

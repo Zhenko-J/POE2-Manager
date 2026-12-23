@@ -1,0 +1,619 @@
+{
+  "name": "Skeletal Warrior / Infernalist (Witch) - Default",
+  "ascendancy": "Witch1",
+  "passives": [
+    {
+      "id": "minion_offence41",
+      "weapon_set": 0
+    },
+    {
+      "id": "energy_shield34_",
+      "weapon_set": 0
+    },
+    {
+      "id": "minion_reservation7_",
+      "weapon_set": 0
+    },
+    {
+      "id": "intelligence49",
+      "weapon_set": 0
+    },
+    {
+      "id": "spell_criticals2__",
+      "weapon_set": 0
+    },
+    {
+      "id": "minion_offence48",
+      "weapon_set": 0
+    },
+    {
+      "id": "energy_shield35",
+      "weapon_set": 0
+    },
+    {
+      "id": "cold34",
+      "weapon_set": 0
+    },
+    {
+      "id": "energy_shield43",
+      "weapon_set": 0
+    },
+    {
+      "id": "attributes3",
+      "weapon_set": 0
+    },
+    {
+      "id": "sentinels5",
+      "weapon_set": 0
+    },
+    {
+      "id": "spells18",
+      "weapon_set": 0
+    },
+    {
+      "id": "energy_shield9",
+      "weapon_set": 0
+    },
+    {
+      "id": "energy_shield13",
+      "weapon_set": 0
+    },
+    {
+      "id": "energy_shield29",
+      "weapon_set": 0
+    },
+    {
+      "id": "QuestFlagRewardPassiveTattoo3",
+      "weapon_set": 0
+    },
+    {
+      "id": "minion_offence42",
+      "weapon_set": 0
+    },
+    {
+      "id": "minion_offence9",
+      "weapon_set": 0
+    },
+    {
+      "id": "minion_reservation6",
+      "weapon_set": 0
+    },
+    {
+      "id": "QuestFlagRewardPassiveNavaliCorpseActivated",
+      "weapon_set": 0
+    },
+    {
+      "id": "sorcerer_start2",
+      "weapon_set": 0
+    },
+    {
+      "id": "intelligence84",
+      "weapon_set": 0
+    },
+    {
+      "id": "attributes78",
+      "weapon_set": 0
+    },
+    {
+      "id": "AscendancyWitch1Notable7",
+      "weapon_set": 0
+    },
+    {
+      "id": "spells55",
+      "weapon_set": 0
+    },
+    {
+      "id": "QuestFlagRewardPassiveSpiritDraught2Used",
+      "weapon_set": 0
+    },
+    {
+      "id": "attributes53",
+      "weapon_set": 0
+    },
+    {
+      "id": "intelligence47",
+      "weapon_set": 0
+    },
+    {
+      "id": "QuestFlagRewardPassiveManorGargoyleUsed",
+      "weapon_set": 0
+    },
+    {
+      "id": "AscendancyWitch1Notable10",
+      "weapon_set": 0
+    },
+    {
+      "id": "spells15",
+      "weapon_set": 0
+    },
+    {
+      "id": "elemental14",
+      "weapon_set": 0
+    },
+    {
+      "id": "QuestFlagRewardPassiveMedallion",
+      "weapon_set": 0
+    },
+    {
+      "id": "cold2",
+      "weapon_set": 0
+    },
+    {
+      "id": "intelligence41__",
+      "weapon_set": 0
+    },
+    {
+      "id": "AscendancyWitch1Small7",
+      "weapon_set": 0
+    },
+    {
+      "id": "energy_shield38",
+      "weapon_set": 0
+    },
+    {
+      "id": "energy_shield42__",
+      "weapon_set": 0
+    },
+    {
+      "id": "QuestFlagRewardPassiveTattoo1_",
+      "weapon_set": 0
+    },
+    {
+      "id": "intelligence38",
+      "weapon_set": 0
+    },
+    {
+      "id": "attributes14",
+      "weapon_set": 0
+    },
+    {
+      "id": "AscendancyWitch1Start__",
+      "weapon_set": 0
+    },
+    {
+      "id": "minion_offence14",
+      "weapon_set": 0
+    },
+    {
+      "id": "minion_offence10_",
+      "weapon_set": 0
+    },
+    {
+      "id": "intelligence35_",
+      "weapon_set": 0
+    },
+    {
+      "id": "sentinels1",
+      "weapon_set": 0
+    },
+    {
+      "id": "spells59",
+      "weapon_set": 0
+    },
+    {
+      "id": "QuestFlagRewardPassiveCroneDropUsed",
+      "weapon_set": 0
+    },
+    {
+      "id": "spells53",
+      "weapon_set": 0
+    },
+    {
+      "id": "minion_defence35",
+      "weapon_set": 0
+    },
+    {
+      "id": "energy_shield41",
+      "weapon_set": 0
+    },
+    {
+      "id": "minion_offence7",
+      "weapon_set": 0
+    },
+    {
+      "id": "AscendancyWitch1Small10",
+      "weapon_set": 0
+    },
+    {
+      "id": "minion_offence11",
+      "weapon_set": 0
+    },
+    {
+      "id": "intelligence86",
+      "weapon_set": 0
+    },
+    {
+      "id": "energy_shield7",
+      "weapon_set": 0
+    },
+    {
+      "id": "spell_criticals1",
+      "weapon_set": 0
+    },
+    {
+      "id": "attributes83",
+      "weapon_set": 0
+    },
+    {
+      "id": "intelligence2",
+      "weapon_set": 0
+    },
+    {
+      "id": "QuestFlagRewardPassiveSpiritDraught1Used",
+      "weapon_set": 0
+    },
+    {
+      "id": "intelligence37",
+      "weapon_set": 0
+    },
+    {
+      "id": "intelligence52",
+      "weapon_set": 0
+    },
+    {
+      "id": "minion_reservation2___",
+      "weapon_set": 0
+    },
+    {
+      "id": "energy_shield12",
+      "weapon_set": 0
+    },
+    {
+      "id": "attributes13",
+      "weapon_set": 0
+    },
+    {
+      "id": "sentinels10",
+      "weapon_set": 0
+    },
+    {
+      "id": "QuestFlagRewardPassiveSoulCoreConsumableUsed",
+      "weapon_set": 0
+    },
+    {
+      "id": "QuestFlagRewardPassiveKinarhaShrineActivated",
+      "weapon_set": 0
+    },
+    {
+      "id": "sentinels4",
+      "weapon_set": 0
+    },
+    {
+      "id": "intelligence51",
+      "weapon_set": 0
+    },
+    {
+      "id": "witch_sorceress_notable1",
+      "weapon_set": 0
+    },
+    {
+      "id": "QuestFlagRewardPassiveSnakeLadyPotion_",
+      "weapon_set": 0
+    },
+    {
+      "id": "auras8",
+      "weapon_set": 0
+    },
+    {
+      "id": "witch595",
+      "weapon_set": 0
+    },
+    {
+      "id": "minion_defence33",
+      "weapon_set": 0
+    },
+    {
+      "id": "auras19",
+      "weapon_set": 0
+    },
+    {
+      "id": "minion_offence46",
+      "weapon_set": 0
+    },
+    {
+      "id": "intelligence15",
+      "weapon_set": 0
+    },
+    {
+      "id": "minion_defence31",
+      "weapon_set": 0
+    },
+    {
+      "id": "intelligence16",
+      "weapon_set": 0
+    },
+    {
+      "id": "intelligence71",
+      "weapon_set": 0
+    },
+    {
+      "id": "intelligence83",
+      "weapon_set": 0
+    },
+    {
+      "id": "auras6",
+      "weapon_set": 0
+    },
+    {
+      "id": "elemental15",
+      "weapon_set": 0
+    },
+    {
+      "id": "QuestFlagRewardPassiveTattoo2",
+      "weapon_set": 0
+    },
+    {
+      "id": "minion_offence12_",
+      "weapon_set": 0
+    },
+    {
+      "id": "QuestFlagRewardPassiveAct4Totem",
+      "weapon_set": 0
+    },
+    {
+      "id": "energy_shield16",
+      "weapon_set": 0
+    },
+    {
+      "id": "QuestFlagRewardPassiveJusticeScaleActive",
+      "weapon_set": 0
+    },
+    {
+      "id": "sentinels2",
+      "weapon_set": 0
+    }
+  ],
+  "skills": [
+    {
+      "id": "Metadata/Items/Gem/SkillGemLivingBombPlayer",
+      "additional_text": "Level 12",
+      "support_skills": [
+        "Metadata/Items/Gems/SupportGemAdditionalRemnantTwo",
+        "Metadata/Items/Gems/SupportGemOverabundanceTwo"
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gem/SkillGemElementalWeakness",
+      "additional_text": "Level 12",
+      "support_skills": [
+        "Metadata/Items/Gem/SupportGemFocusedCurse",
+        "Metadata/Items/Gems/SupportGemInspirationTwo",
+        "Metadata/Items/Gems/SupportGemUnleash"
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gems/SkillGemFrostBomb",
+      "additional_text": "Level 12",
+      "support_skills": [
+        "Metadata/Items/Gem/SupportGemExpediteTwo",
+        "Metadata/Items/Gem/SupportGemStripAway"
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gems/SkillGemPainOffering",
+      "additional_text": "Level 12",
+      "support_skills": [
+        "Metadata/Items/Gems/SupportGemPersistenceTwo",
+        "Metadata/Items/Gem/SupportGemDanseMacabre",
+        "Metadata/Items/Gems/SupportGemOverabundanceTwo"
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gems/SkillGemSkeletalStormMage",
+      "additional_text": "Level 12",
+      "support_skills": [
+        "Metadata/Items/Gems/SupportGemElementalPenetration",
+        "Metadata/Items/Gems/SupportGemLightningInfusion",
+        "Metadata/Items/Gems/SupportGemFeedingFrenzyTwo"
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gems/SkillGemSkeletalCleric",
+      "additional_text": "Level 13",
+      "support_skills": [
+        "Metadata/Items/Gems/SupportGemMeatShieldTwo",
+        "Metadata/Items/Gems/SupportGemArcaneTempoTwo"
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gems/SkillGemFlameWall",
+      "additional_text": "Level 11, 5% Quality",
+      "support_skills": [
+        "Metadata/Items/Gems/SupportGemFortress",
+        "Metadata/Items/Gems/SupportGemArcaneTempoTwo",
+        "Metadata/Items/Gems/SupportGemMobility"
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gem/SkillGemConvalescence",
+      "additional_text": "Level 10",
+      "support_skills": [
+        "Metadata/Items/Gems/SupportGemPersistence"
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gem/SkillGemRagingSpirits",
+      "additional_text": "Level 12",
+      "support_skills": [
+        "Metadata/Items/Gems/SupportGemPrimalArmamentTwo",
+        "Metadata/Items/Gems/SupportGemFireInfusion",
+        "Metadata/Items/Gems/SupportGemFeedingFrenzyTwo"
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gem/SkillGemAscendancySummonInfernalHound",
+      "additional_text": "Level 13",
+      "support_skills": [
+        "Metadata/Items/Gems/SupportGemIgnitionTwo",
+        "Metadata/Items/Gems/SupportGemMagnifiedEffect",
+        "Metadata/Items/Gem/SupportGemEnormity"
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gems/SkillGemDemonMagus",
+      "additional_text": "Level 13",
+      "support_skills": [
+        "Metadata/Items/Gems/SupportGemElementalPenetration",
+        "Metadata/Items/Gems/SupportGemScattershotTwo"
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gems/SkillGemSkeletalWarriorWeaponSkill",
+      "additional_text": "Level 13",
+      "support_skills": [
+        "Metadata/Items/Gem/SupportGemLastGasp",
+        "Metadata/Items/Gem/SupportGemSacrificialLamb",
+        "Metadata/Items/Gems/SupportGemFeedingFrenzy",
+        "Metadata/Items/Gems/SupportGemPrimalArmament"
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gem/SkillGemLivingBombPlayer",
+      "additional_text": "Level 12",
+      "support_skills": [
+        "Metadata/Items/Gems/SupportGemAdditionalRemnantTwo",
+        "Metadata/Items/Gems/SupportGemOverabundanceTwo"
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gem/SkillGemElementalWeakness",
+      "additional_text": "Level 12",
+      "support_skills": [
+        "Metadata/Items/Gem/SupportGemFocusedCurse",
+        "Metadata/Items/Gems/SupportGemInspirationTwo",
+        "Metadata/Items/Gems/SupportGemUnleash"
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gems/SkillGemFrostBomb",
+      "additional_text": "Level 12",
+      "support_skills": [
+        "Metadata/Items/Gem/SupportGemExpediteTwo",
+        "Metadata/Items/Gem/SupportGemStripAway"
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gems/SkillGemPainOffering",
+      "additional_text": "Level 12",
+      "support_skills": [
+        "Metadata/Items/Gems/SupportGemPersistenceTwo",
+        "Metadata/Items/Gem/SupportGemDanseMacabre",
+        "Metadata/Items/Gems/SupportGemOverabundanceTwo"
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gems/SkillGemSkeletalStormMage",
+      "additional_text": "Level 12",
+      "support_skills": [
+        "Metadata/Items/Gems/SupportGemElementalPenetration",
+        "Metadata/Items/Gems/SupportGemLightningInfusion",
+        "Metadata/Items/Gems/SupportGemFeedingFrenzyTwo"
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gems/SkillGemSkeletalCleric",
+      "additional_text": "Level 13",
+      "support_skills": [
+        "Metadata/Items/Gems/SupportGemMeatShieldTwo",
+        "Metadata/Items/Gems/SupportGemArcaneTempoTwo"
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gems/SkillGemFlameWall",
+      "additional_text": "Level 11, 5% Quality",
+      "support_skills": [
+        "Metadata/Items/Gems/SupportGemFortress",
+        "Metadata/Items/Gems/SupportGemArcaneTempoTwo",
+        "Metadata/Items/Gems/SupportGemMobility"
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gem/SkillGemConvalescence",
+      "additional_text": "Level 10",
+      "support_skills": [
+        "Metadata/Items/Gems/SupportGemPersistence"
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gem/SkillGemRagingSpirits",
+      "additional_text": "Level 12",
+      "support_skills": [
+        "Metadata/Items/Gems/SupportGemPrimalArmamentTwo",
+        "Metadata/Items/Gems/SupportGemFireInfusion",
+        "Metadata/Items/Gems/SupportGemFeedingFrenzyTwo"
+      ]
+    }
+  ],
+  "inventory_slots": [
+    {
+      "inventory_id": "Amulet1",
+      "slot_x": 0,
+      "additional_text": "Ghoul Gorget\nStellar Amulet\n+7 to all Attributes\n11% increased Spell Damage\n18% increased Evasion Rating\n+13 to maximum Mana\n14% increased Rarity of Items found\n+8% to Cold Resistance\n+2 to Level of all Minion Skills"
+    },
+    {
+      "inventory_id": "Belt1",
+      "slot_x": 0,
+      "additional_text": "Armageddon Girdle\nLinen Belt\nHas 1 Charm Slot\n33% increased Mana Recovery from Flasks\n+62 to Armour\n+21 to maximum Life\n+15% to Fire Resistance\n+9% to Cold Resistance\n6% increased Flask Charges gained\n5 to 7 Physical Thorns damage"
+    },
+    {
+      "inventory_id": "BodyArmour1",
+      "slot_x": 0,
+      "additional_text": "Mind Guardian\nAltar Robe\nBonded: +40 to maximum Life\nBonded: +40 to maximum Mana\n+14% to Cold Resistance\n+14% to Lightning Resistance\n54% increased Energy Shield\n+41 to Spirit\n+23% to Fire Resistance\n+23% to Lightning Resistance\n12 to 23 Physical Thorns damage"
+    },
+    {
+      "inventory_id": "Boots1",
+      "slot_x": 0,
+      "additional_text": "Entropy Spark\nReefsteel Greaves\nBonded: +20 to maximum Life\nBonded: +20 to maximum Mana\n+18% to Cold Resistance\n15% increased Movement Speed\n28% increased Armour\n+55 to maximum Life\n+36% of Armour also applies to Elemental Damage\n+53 to Stun Threshold"
+    },
+    {
+      "inventory_id": "Flask1",
+      "slot_x": 2,
+      "additional_text": "Investigator's Antidote Charm of the Endless\nUsed when you become Poisoned\n17% increased Duration\n39% increased Charges gained"
+    },
+    {
+      "inventory_id": "Flask1",
+      "slot_x": 3,
+      "additional_text": "Investigator's Topaz Charm of the Continuous\nUsed when you take Lightning damage from a Hit\n20% increased Duration\n35% increased Charges gained"
+    },
+    {
+      "inventory_id": "Flask1",
+      "slot_x": 0,
+      "additional_text": "Hearty Gargantuan Life Flask of the Verdant\nGains 0.2 Charges per Second\n54% increased Recovery rate"
+    },
+    {
+      "inventory_id": "Flask1",
+      "slot_x": 1,
+      "additional_text": "Aged Gargantuan Mana Flask of the Constant\n65% increased Mana Recovered\nRemoves 15% of Mana Recovered from Life when used\n24% increased Charges gained"
+    },
+    {
+      "inventory_id": "Gloves1",
+      "slot_x": 0,
+      "additional_text": "Demon Stitcher\nIntricate Gloves\nBonded: +20 to maximum Life\nBonded: +20 to maximum Mana\n+10% to Lightning Resistance\n+42 to maximum Energy Shield\n+115 to maximum Life\n6% increased Cast Speed\nSacrifice 5% of maximum Life to gain that much Energy Shield when you Cast a Spell"
+    },
+    {
+      "inventory_id": "Helm1",
+      "slot_x": 0,
+      "additional_text": "Ghoul Cowl\nMartyr Crown\nBonded: +20 to maximum Life\n+40 to maximum Mana\nBonded: +20 to maximum Mana\n11% increased Armour and Energy Shield\n+18 to maximum Mana\n+8 to maximum Mana\n+2 to Level of all Minion Skills\n+37% of Armour also applies to Elemental Damage\n1 Life Regeneration per second"
+    },
+    {
+      "inventory_id": "Ring1",
+      "slot_x": 0,
+      "additional_text": "Morbid Circle\nRuby Ring\n+23% to Fire Resistance\n+30 to maximum Life\n15% increased Rarity of Items found\n+11% to Lightning Resistance\n29% increased Mana Regeneration Rate"
+    },
+    {
+      "inventory_id": "Ring2",
+      "slot_x": 0,
+      "additional_text": "Cracklecreep\nRuby Ring\n+21% to Fire Resistance\n30% increased Fire Damage\n4.5 Life Regeneration per second\n21% increased Mana Regeneration Rate\nIgnites you inflict spread to other Enemies that\nstay within 1.5 metres for 0.5 seconds"
+    },
+    {
+      "inventory_id": "Weapon1",
+      "slot_x": 0,
+      "additional_text": "Vortex Gnarl\nRattling Sceptre\nGrants Skill: Level 18 Skeletal Warrior Minion\n40% increased Spirit\n+27 to maximum Mana\nAllies in your Presence have 16% increased Critical Damage Bonus\nAllies in your Presence Regenerate 2 Life per second\n+1 to Level of all Minion Skills\n+27 to Strength"
+    },
+    {
+      "inventory_id": "Offhand1",
+      "slot_x": 0,
+      "additional_text": "The Eternal Spark\nCrystal Focus\nBonded: +20 to maximum Life\nBonded: +20 to maximum Mana\n+14% to Cold Resistance\n57% increased Energy Shield\n+5% to Maximum Lightning Resistance\n+29% to Lightning Resistance\n40% increased Mana Regeneration Rate\n100% more Mana Recovery from Flasks"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-fit-guide-panel"
+description = "Enables the fit_guide_panel command without any pre-configured scope."
+commands.allow = ["fit_guide_panel"]
+
+[[permission]]
+identifier = "deny-fit-guide-panel"
+description = "Denies the fit_guide_panel command without any pre-configured scope."
+commands.deny = ["fit_guide_panel"]

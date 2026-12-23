@@ -1,0 +1,110 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "POE2 Manager",
+  "version": "0.1.0",
+  "identifier": "dev.poe2manager.desktop",
+  "build": {
+    "frontendDist": "./ui"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "create": false,
+        "theme": "Dark",
+        "backgroundColor": "#0e0c0a",
+        "title": "POE2 Manager",
+        "url": "main/index.html",
+        "width": 1200,
+        "height": 800,
+        "minWidth": 900,
+        "minHeight": 600,
+        "visible": true,
+        "resizable": true
+      },
+      {
+        "label": "overlay",
+        "create": false,
+        "title": "POE2 Manager",
+        "url": "index.html",
+        "width": 460,
+        "height": 500,
+        "visible": false,
+        "transparent": true,
+        "decorations": false,
+        "shadow": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "focus": false,
+        "focusable": false,
+        "resizable": false
+      },
+      {
+        "label": "guide",
+        "create": false,
+        "title": "POE2 Manager",
+        "url": "guide.html",
+        "width": 330,
+        "height": 120,
+        "visible": false,
+        "transparent": true,
+        "decorations": false,
+        "shadow": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "focus": false,
+        "focusable": false,
+        "resizable": false
+      },
+      {
+        "label": "prices",
+        "create": false,
+        "title": "POE2 Manager",
+        "url": "prices.html",
+        "width": 800,
+        "height": 600,
+        "visible": false,
+        "transparent": true,
+        "decorations": false,
+        "shadow": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "focus": false,
+        "focusable": false,
+        "resizable": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src ipc: http://ipc.localhost"
+    }
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": [],
+      "pubkey": "",
+      "requireSignedVersion": true
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "POE2 Manager",
+    "shortDescription": "Local assistant for Path of Exile 2",
+    "copyright": "Copyright (c) 2026 Zhenko-J, MIT licence",
+    "resources": {
+      "../../LICENSE": "LICENSE.txt",
+      "../../THIRD-PARTY-NOTICES.txt": "THIRD-PARTY-NOTICES.txt"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "displayLanguageSelector": false,
+        "languages": ["English", "French", "German", "Spanish", "PortugueseBR", "Russian", "Turkish", "Japanese", "Korean", "TradChinese", "SimpChinese", "Thai", "Arabic"]
+      }
+    },
+    "icon": [
+      "icons/icon.ico"
+    ]
+  }
+}

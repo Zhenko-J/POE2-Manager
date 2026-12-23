@@ -1,0 +1,19 @@
+[package]
+name = "poe2-ai"
+description = "Asks one question to the AI provider the player chose: API key, or ChatGPT account (official sign-in) - ADR-0008"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+base64 = "0.22"
+ring = "0.17"
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+ureq.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,17 @@
+[package]
+name = "poe2-advisor"
+description = "Build diagnosis and advice — knows nothing about Lua, the network or the disk"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+# Architecture invariant: depends only on poe2-model. Checked by the
+# [dependencies] section below (neither poe2-pob nor poe2-market).
+[dependencies]
+poe2-model.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

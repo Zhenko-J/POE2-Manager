@@ -1,0 +1,15 @@
+[package]
+name = "poe2-screen"
+description = "Finds known item pictures, and the number written on them, in one picture of the game (ADR-0015): no network, no disk, no screen capture"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+image-webp.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-forget-guide-run"
+description = "Enables the forget_guide_run command without any pre-configured scope."
+commands.allow = ["forget_guide_run"]
+
+[[permission]]
+identifier = "deny-forget-guide-run"
+description = "Denies the forget_guide_run command without any pre-configured scope."
+commands.deny = ["forget_guide_run"]

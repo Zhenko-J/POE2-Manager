@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-translate-game-texts"
+description = "Enables the translate_game_texts command without any pre-configured scope."
+commands.allow = ["translate_game_texts"]
+
+[[permission]]
+identifier = "deny-translate-game-texts"
+description = "Denies the translate_game_texts command without any pre-configured scope."
+commands.deny = ["translate_game_texts"]

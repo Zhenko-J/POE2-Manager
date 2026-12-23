@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-get-item-pictures-setting"
+description = "Enables the get_item_pictures_setting command without any pre-configured scope."
+commands.allow = ["get_item_pictures_setting"]
+
+[[permission]]
+identifier = "deny-get-item-pictures-setting"
+description = "Denies the get_item_pictures_setting command without any pre-configured scope."
+commands.deny = ["get_item_pictures_setting"]

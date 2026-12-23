@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-plan-craft-change"
+description = "Enables the plan_craft_change command without any pre-configured scope."
+commands.allow = ["plan_craft_change"]
+
+[[permission]]
+identifier = "deny-plan-craft-change"
+description = "Denies the plan_craft_change command without any pre-configured scope."
+commands.deny = ["plan_craft_change"]

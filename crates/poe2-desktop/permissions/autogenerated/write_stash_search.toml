@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-write-stash-search"
+description = "Enables the write_stash_search command without any pre-configured scope."
+commands.allow = ["write_stash_search"]
+
+[[permission]]
+identifier = "deny-write-stash-search"
+description = "Denies the write_stash_search command without any pre-configured scope."
+commands.deny = ["write_stash_search"]

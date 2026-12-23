@@ -1,0 +1,92 @@
+Classe do Item: Anéis
+Raridade: Raro
+Viper Loop
+Anel de Rubi
+--------
+Requer: Nível 40
+--------
+Nível do Item: 79
+--------
+{ Modificador Implícito }
++28(20-30)% à resistência a dano de fogo (implicit)
+--------
+{ Modificador de Prefixo "Rotundo"(Nível: 3) — X }
++78(70-84) de vida máxima
+{ Modificador de Prefixo "Esfriado"(Nível: 6) — X }
+Adiciona de 5(4-6) a 8(7-11) de dano de frio aos ataques
+{ Modificador de Sufixo "do Caleidoscópio"(Nível: 4) — X }
++9(9-11)% a todas as resistências elementais
+{ Profanado: Modificador de Sufixo "do Aterramento"(Nível: 3) — X }
++34(31-35)% à resistência a dano elétrico
+=====
+Classe do Item: Peitorais
+Raridade: Raro
+Grim Shell
+Couraça de Soldado
+--------
+Qualidade: +12% (augmented)
+Armadura: 1,254 (augmented)
+--------
+Requer: Nível 45, 60 For
+--------
+Encaixes: S S
+--------
+Nível do Item: 52
+--------
++12% à resistência a dano de fogo (rune)
+--------
++85 de armadura
+Armadura aumentada em 40%
++64 de vida máxima
++23% à resistência a dano de caos (fractured) — Valor não escalável
+--------
+Corrompido
+=====
+Classe do Item: Arcos
+Raridade: Normal
+Arco Curto Superior
+--------
+Qualidade: +7% (augmented)
+Dano Físico: 7-14 (augmented)
+Chance de Golpe Crítico: 5.00%
+Ataques por Segundo: 1.25
+--------
+Requer: Nível 5
+--------
+Nível do Item: 6
+=====
+Classe do Item: Anéis
+Raridade: Mágico
+da Maritaca Anel de Rubi
+--------
+Nível do Item: 12
+--------
++21% à resistência a dano de fogo (implicit)
+--------
+Raridade de itens encontrados aumentada em 10%
+=====
+Classe do Item: Elmos
+Raridade: Único
+Aro de Ouro
+Gorro de Feltro
+--------
+Evasão: 45 (augmented)
+--------
+Nível do Item: 30
+--------
++35% a todas as resistências elementais
+Sem Identificação
+=====
+Classe do Item: Varinhas
+Raridade: Normal
+Varinha Definhada
+--------
+Concede a Habilidade: Nível 11 Seta Caótica
+--------
+Nível do Item: 6
+=====
+Classe do Item: Moedas Empilháveis
+Raridade: Moeda
+Orbe Exaltado
+--------
+Tamanho da Pilha: 15/20

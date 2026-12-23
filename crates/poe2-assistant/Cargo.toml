@@ -1,0 +1,22 @@
+[package]
+name = "poe2-assistant"
+description = "Assistant orchestration: evaluate an item on a build, unique prices (shared by the CLI and the overlay)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+poe2-advisor.workspace = true
+poe2-model.workspace = true
+poe2-build-io.workspace = true
+poe2-filter.workspace = true
+poe2-market.workspace = true
+poe2-pob.workspace = true
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-reprice-stash-item"
+description = "Enables the reprice_stash_item command without any pre-configured scope."
+commands.allow = ["reprice_stash_item"]
+
+[[permission]]
+identifier = "deny-reprice-stash-item"
+description = "Denies the reprice_stash_item command without any pre-configured scope."
+commands.deny = ["reprice_stash_item"]

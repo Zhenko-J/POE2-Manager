@@ -1,0 +1,63 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/poe2-ai", "crates/poe2-army", "crates/poe2-art", "crates/poe2-lang", "crates/poe2-model", "crates/poe2-advisor", "crates/poe2-market", "crates/poe2-mcp", "crates/poe2-build-io", "crates/poe2-filter", "crates/poe2-guide", "crates/poe2-pob", "crates/poe2-screen", "crates/poe2-assistant", "crates/poe2-app", "crates/poe2-desktop"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+license = "MIT"
+repository = "https://github.com/Zhenko-J/POE2-Manager"
+
+[workspace.dependencies]
+# Internal crates: the architecture boundaries live here:
+# a crate that is not declared as a dependency cannot be imported.
+poe2-model = { path = "crates/poe2-model" }
+poe2-ai = { path = "crates/poe2-ai" }
+poe2-army = { path = "crates/poe2-army" }
+poe2-art = { path = "crates/poe2-art" }
+poe2-lang = { path = "crates/poe2-lang" }
+poe2-advisor = { path = "crates/poe2-advisor" }
+poe2-market = { path = "crates/poe2-market" }
+poe2-mcp = { path = "crates/poe2-mcp" }
+poe2-build-io = { path = "crates/poe2-build-io" }
+poe2-filter = { path = "crates/poe2-filter" }
+poe2-guide = { path = "crates/poe2-guide" }
+poe2-pob = { path = "crates/poe2-pob" }
+poe2-screen = { path = "crates/poe2-screen" }
+poe2-assistant = { path = "crates/poe2-assistant" }
+
+# External
+anyhow = "1"
+mlua = { version = "0.12.3", features = ["luajit", "vendored", "error-send"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+flate2 = "1"
+image-webp = "0.2"
+thiserror = "2"
+ureq = { version = "3", default-features = false, features = ["gzip", "native-tls-no-default"] }
+
+[workspace.lints.rust]
+unsafe_code = "warn"
+
+[workspace.lints.clippy]
+# unwrap() is forbidden outside a provable invariant; expect("invariant: …") stays
+# allowed, hence warn here and not deny.
+unwrap_used = "warn"
+
+# Decoding pictures is hundreds of times slower without optimisation.
+[profile.dev.package.bcdec_rs]
+opt-level = 3
+
+[profile.dev.package.ruzstd]
+opt-level = 3
+
+[profile.dev.package.poe2-art]
+opt-level = 3
+
+[profile.dev.package.poe2-screen]
+opt-level = 3
+
+[profile.dev.package.image-webp]
+opt-level = 3

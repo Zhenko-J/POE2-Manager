@@ -1,0 +1,4 @@
+* text=auto eol=lf
+THIRD-PARTY-NOTICES.txt linguist-generated
+*.ps1 text eol=crlf
+tools/hooks/* text eol=lf

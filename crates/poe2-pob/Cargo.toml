@@ -1,0 +1,17 @@
+[package]
+name = "poe2-pob"
+description = "Bridge to Path of Building 2 running headless (embedded LuaJIT)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+poe2-model.workspace = true
+poe2-build-io.workspace = true
+mlua.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

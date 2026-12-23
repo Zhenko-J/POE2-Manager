@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-tick-guide-bonus"
+description = "Enables the tick_guide_bonus command without any pre-configured scope."
+commands.allow = ["tick_guide_bonus"]
+
+[[permission]]
+identifier = "deny-tick-guide-bonus"
+description = "Denies the tick_guide_bonus command without any pre-configured scope."
+commands.deny = ["tick_guide_bonus"]

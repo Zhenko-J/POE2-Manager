@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-get-loot-filter"
+description = "Enables the get_loot_filter command without any pre-configured scope."
+commands.allow = ["get_loot_filter"]
+
+[[permission]]
+identifier = "deny-get-loot-filter"
+description = "Denies the get_loot_filter command without any pre-configured scope."
+commands.deny = ["get_loot_filter"]

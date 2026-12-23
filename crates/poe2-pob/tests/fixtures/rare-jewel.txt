@@ -1,0 +1,8 @@
+Item Class: Jewels
+Rarity: Rare
+Doom Eye
+Ruby
+--------
+Item Level: 60
+--------
++10% to Fire Resistance

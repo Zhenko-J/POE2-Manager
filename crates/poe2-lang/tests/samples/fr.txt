@@ -1,0 +1,92 @@
+Classe d'objet: Bagues
+Rareté: Rare
+Viper Loop
+Bague de rubis
+--------
+Prérequis : Niveau 40
+--------
+Niveau de l'objet: 79
+--------
+{ Modificateur Implicite }
++28(20-30)% à la Résistance au feu (implicit)
+--------
+{ Préfixe : « Replet » (Palier : 3) — X }
++78(70-84) de Vie maximale
+{ Préfixe : « Givré » (Palier : 6) — X }
+Ajoute 5(4-6) à 8(7-11) Dégâts de Froid aux Attaques
+{ Suffixe : « du Kaléidoscope » (Palier : 4) — X }
++9(9-11)% à toutes les Résistances Élémentaires
+{ Profané Suffixe : « de l'Isolation » (Palier : 3) — X }
++34(31-35)% à la Résistance à la foudre
+=====
+Classe d'objet: Armures
+Rareté: Rare
+Grim Shell
+Cuirasse de soldat
+--------
+Qualité: +12% (augmented)
+Armure: 1,254 (augmented)
+--------
+Prérequis : Niveau 45, 60 For
+--------
+Châsses: S S
+--------
+Niveau de l'objet: 52
+--------
++12% à la Résistance au feu (rune)
+--------
++85 à l'Armure
+40% d'Augmentation de l'Armure
++64 de Vie maximale
++23% à la Résistance au chaos (fractured) — Valeur fixe
+--------
+Corrompu
+=====
+Classe d'objet: Arcs
+Rareté: Normal
+Arc court supérieur
+--------
+Qualité: +7% (augmented)
+Dégâts Physiques: 7-14 (augmented)
+Chances de Touche critique: 5.00%
+Attaques par seconde: 1.25
+--------
+Prérequis : Niveau 5
+--------
+Niveau de l'objet: 6
+=====
+Classe d'objet: Bagues
+Rareté: Magique
+de la Pie Bague de rubis
+--------
+Niveau de l'objet: 12
+--------
++21% à la Résistance au feu (implicit)
+--------
+10% d'Augmentation de la Rareté des Objets cédés
+=====
+Classe d'objet: Casques
+Rareté: Unique
+Bordoré
+Capuchon en feutre
+--------
+Score d'Évasion: 45 (augmented)
+--------
+Niveau de l'objet: 30
+--------
++35% à toutes les Résistances Élémentaires
+Non identifié
+=====
+Classe d'objet: Baguettes
+Rareté: Normal
+Baguette flétrie
+--------
+Octroie l'Aptitude : Niveau 11 Trait de chaos
+--------
+Niveau de l'objet: 6
+=====
+Classe d'objet: Objets monétaires empilables
+Rareté: Objet monétaire
+Orbe exalté
+--------
+Taille de l'ensemble: 15/20

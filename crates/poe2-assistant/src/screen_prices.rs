@@ -1,0 +1,252 @@
+//! Prices of what a picture of the game shows: an item is known by its picture and by the
+//! number written on it, nothing else (ADR-0015).
+
+use std::collections::BTreeMap;
+
+use anyhow::{Context, Result};
+use poe2_market::{NinjaClient, Transport};
+
+use crate::market::{EXCHANGE_CATEGORIES, SMALL_CURRENCY, UNIQUE_CATEGORIES, present};
+
+/// Beyond this ratio, two prices of the same picture are worth telling apart.
+const SAME: f64 = 1.15;
+
+/// Prices, in exalted orbs, between which one item is.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Span {
+    /// The least it is worth.
+    pub low: f64,
+    /// The most.
+    pub high: f64,
+}
+
+impl Span {
+    /// Of two possible items.
+    #[must_use]
+    pub fn or(self, other: Self) -> Self {
+        Self {
+            low: self.low.min(other.low),
+            high: self.high.max(other.high),
+        }
+    }
+
+    /// Whether both ends say the same to a player.
+    #[must_use]
+    pub fn is_exact(self) -> bool {
+        self.high <= self.low * SAME
+    }
+}
+
+/// What one name is worth.
+#[derive(Debug, Clone, PartialEq)]
+pub struct NamedPrice {
+    /// Name of the currency, or of the unique.
+    pub name: String,
+    /// A unique with several versions has several prices.
+    pub span: Span,
+    /// The rolls of a unique change its price.
+    pub unique: bool,
+}
+
+/// Every price of a league.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ScreenPrices {
+    /// One for each name.
+    pub items: Vec<NamedPrice>,
+    /// Exalted orbs for one unit of the dear currency.
+    large: f64,
+    /// Short name of that currency.
+    large_name: String,
+}
+
+/// Prices of everything poe.ninja lists.
+///
+/// # Errors
+///
+/// Network failure, or no exchange rate between the currencies.
+pub fn screen_prices<T: Transport>(
+    client: &mut NinjaClient<T>,
+    league: &str,
+) -> Result<ScreenPrices> {
+    let rates = client.currency(league, "Currency")?;
+    let large = rates
+        .convert(1.0, &rates.primary, SMALL_CURRENCY)
+        .context("poe.ninja gives no rate for the Exalted Orb")?;
+    let mut items: BTreeMap<String, NamedPrice> = BTreeMap::new();
+    let mut add = |name: String, value: f64, unique: bool| {
+        let value = value * large;
+        let span = Span {
+            low: value,
+            high: value,
+        };
+        items
+            .entry(name.clone())
+            .and_modify(|known| known.span = known.span.or(span))
+            .or_insert(NamedPrice { name, span, unique });
+    };
+    for category in EXCHANGE_CATEGORIES {
+        if let Some(overview) = present(category, client.currency(league, category))? {
+            for price in overview.prices() {
+                add(price.name.clone(), price.value, false);
+            }
+        }
+    }
+    for category in UNIQUE_CATEGORIES {
+        let overview = present(category, client.items(league, category))?;
+        for item in overview.map(|overview| overview.items).unwrap_or_default() {
+            add(item.name, item.value, true);
+        }
+    }
+    Ok(ScreenPrices {
+        items: items.into_values().collect(),
+        large,
+        large_name: rates.primary.chars().take(3).collect(),
+    })
+}
+
+/// The better versions of an orb have its picture, with II or III written on it.
+const VERSIONS: [&str; 2] = ["Greater ", "Perfect "];
+
+/// The names of `group`, which share a picture, that `version` leaves possible.
+#[must_use]
+pub fn of_version<'a>(group: &[&'a NamedPrice], version: u8) -> Vec<&'a NamedPrice> {
+    let wanted = usize::from(version).checked_sub(2);
+    let prefix = |name: &str| VERSIONS.iter().position(|one| name.starts_with(one));
+    // Where no name of the group is a better version, the strokes mean something else.
+    if group.iter().all(|one| prefix(&one.name).is_none()) {
+        return group.to_vec();
+    }
+    let kept: Vec<_> = group
+        .iter()
+        .copied()
+        .filter(|one| prefix(&one.name) == wanted)
+        .collect();
+    if kept.is_empty() {
+        group.to_vec()
+    } else {
+        kept
+    }
+}
+
+/// The span of a group of possible names.
+#[must_use]
+pub fn span_of(group: &[&NamedPrice]) -> Option<Span> {
+    group.iter().map(|one| one.span).reduce(Span::or)
+}
+
+impl ScreenPrices {
+    /// `3.2 div`, `14 ex`: short enough to be written on an item.
+    #[must_use]
+    pub fn short(&self, exalted: f64) -> String {
+        let number = |value: f64| {
+            if value >= 9.95 {
+                format!("{value:.0}")
+            } else if value >= 0.095 {
+                format!("{value:.1}")
+            } else {
+                format!("{value:.2}")
+            }
+        };
+        if exalted < 0.005 {
+            "< 0.01 ex".to_owned()
+        } else if self.large > 1.0 && exalted >= self.large {
+            format!("{} {}", number(exalted / self.large), self.large_name)
+        } else {
+            format!("{} ex", number(exalted))
+        }
+    }
+
+    /// The same for a span: `~` when the player has to look at the item.
+    #[must_use]
+    pub fn short_span(&self, span: Span, count: f64, rolls: bool) -> String {
+        let (low, high) = (span.low * count, span.high * count);
+        if !span.is_exact() {
+            return format!("{} – {}", self.short(low), self.short(high));
+        }
+        let sign = if rolls { "~" } else { "" };
+        format!("{sign}{}", self.short(low))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn named(name: &str, value: f64) -> NamedPrice {
+        NamedPrice {
+            name: name.to_owned(),
+            span: Span {
+                low: value,
+                high: value,
+            },
+            unique: false,
+        }
+    }
+
+    fn prices() -> ScreenPrices {
+        ScreenPrices {
+            items: Vec::new(),
+            large: 200.0,
+            large_name: "div".to_owned(),
+        }
+    }
+
+    #[test]
+    fn a_price_is_short_and_in_the_currency_players_think_in() {
+        let prices = prices();
+        for (value, text) in [
+            (0.001, "< 0.01 ex"),
+            (0.02, "0.02 ex"),
+            (0.5, "0.5 ex"),
+            (14.4, "14 ex"),
+            (199.0, "199 ex"),
+            (640.0, "3.2 div"),
+            (4000.0, "20 div"),
+        ] {
+            assert_eq!(prices.short(value), text);
+        }
+    }
+
+    #[test]
+    fn the_strokes_tell_the_versions_of_an_orb_apart() {
+        let group = [
+            named("Chaos Orb", 1.0),
+            named("Greater Chaos Orb", 5.0),
+            named("Perfect Chaos Orb", 90.0),
+        ];
+        let group: Vec<&NamedPrice> = group.iter().collect();
+
+        for (version, name) in [
+            (1, "Chaos Orb"),
+            (2, "Greater Chaos Orb"),
+            (3, "Perfect Chaos Orb"),
+        ] {
+            let kept = of_version(&group, version);
+            assert_eq!(kept.len(), 1);
+            assert_eq!(kept[0].name, name);
+        }
+    }
+
+    #[test]
+    fn names_nothing_tells_apart_give_a_span() {
+        let group = [
+            named("Uncut Skill Gem (Level 1)", 0.1),
+            named("Uncut Skill Gem (Level 19)", 40.0),
+        ];
+        let group: Vec<&NamedPrice> = group.iter().collect();
+
+        let kept = of_version(&group, 3);
+        let span = span_of(&kept).expect("span");
+
+        assert!(!span.is_exact());
+        assert_eq!(prices().short_span(span, 1.0, false), "0.1 ex – 40 ex");
+        assert_eq!(span_of(&[]), None);
+    }
+
+    #[test]
+    fn a_unique_is_only_about_this_price() {
+        let one = named("Doom Loop", 3.0).span;
+        assert_eq!(prices().short_span(one, 1.0, true), "~3.0 ex");
+        assert_eq!(prices().short_span(one, 10.0, false), "30 ex");
+    }
+}

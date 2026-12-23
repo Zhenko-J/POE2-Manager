@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-set-guide-log"
+description = "Enables the set_guide_log command without any pre-configured scope."
+commands.allow = ["set_guide_log"]
+
+[[permission]]
+identifier = "deny-set-guide-log"
+description = "Denies the set_guide_log command without any pre-configured scope."
+commands.deny = ["set_guide_log"]

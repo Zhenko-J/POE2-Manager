@@ -1,0 +1,17 @@
+[package]
+name = "poe2-art"
+description = "Reads the passive tree pictures from the player's own PoB2 folder"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+# Architecture invariant: no internal dependency.
+[dependencies]
+bcdec_rs = "0.2.1"
+ruzstd = "0.9.1"
+thiserror.workspace = true
+
+[lints]
+workspace = true
