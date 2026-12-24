@@ -1,121 +1,155 @@
-// Home: what to do first for this character, what the app does inside the game, and what is left
-// to set up. Everything here leads to the page that does it.
+// Home (ADR-0021): the player's character facing the build they follow, and the one thing to do
+// next. Two lines come under it only when they serve now: something better already found in the
+// game, and the campaign while the player is in it. Everything else has its own page.
 
-import { button, el, swap } from "./dom.js";
-import { keyCap } from "./keys.js";
-import { PRICE_SEARCH } from "./prices.js";
+import { button, el, empty, failed, gain, loading, swap, tip } from "./dom.js";
+import { icon } from "./icons.js";
+import { itemNames, picture } from "./pictures.js";
+import { renderVersus } from "./versus.js";
 
-const IN_GAME = [
-  ["check", "Hover an item: is it better than mine, and what is it worth?"],
-  ["prices", "Prices written on your stash, your inventory or a shop"],
-  ["army", "Your chance to win a battle of the Conquerors, and the best placement"],
-  ["hideout", "Go to your hideout"],
-];
+/** The name of an item without its base, which the picture shows. */
+const shortName = (item) => item.name.split(",")[0];
 
 /**
- * Creates the page. `ctx`: `{ go(page, source), openSettings(section), openTarget(), upgrades, setup }`.
+ * Creates the page. `ctx`: `{ go(page, source), openSource(), openTarget(), upgrades, setup }`.
  */
-export function createHome(invoke, { go, openSettings, openTarget, upgrades, setup }) {
+export function createHome(invoke, { go, openSource, openTarget, upgrades, setup }) {
   const news = el("div");
-  const first = el("div", "home-side");
-  const second = el("div", "home-side");
-  const root = el("div", "home-tab", news, el("div", "home-columns", first, second));
-  let facts = { stash: 0, tradeSearch: true, guide: true };
+  const versus = el("div");
+  const next = el("div");
+  const also = el("div", "stack");
+  const root = el("div", "home-tab stack", news, versus, next, also);
   let state = null;
+  let better = []; // items checked in the game, better than what the character wears now
+  let campaign = null; // where the player is in the campaign, once they turned the guide on
 
-  function todo(title, ...parts) {
-    return el("section", "panel todo", el("h2", "panel-title", title), ...parts);
+  function card(kind, title, ...parts) {
+    return el("section", `panel next ${kind}`, el("h2", "next-title", title), ...parts);
   }
 
-  function noCharacter() {
-    if (setup.lacksPob()) return [setup.missing()];
-    if (!state.fatal) return [el("section", "panel", el("p", "muted", "Starting the PoB2 engine… this takes a few seconds."))];
-    return [
-      todo(
-        "No character to show yet",
-        el("p", "", "Open your character in Path of Building 2 and save it, or give the app the .build file the game writes. It appears here by itself."),
-        el("div", "setting-row", button("action primary", "Choose where my character comes from", () => openSettings("live"))),
-        el("details", "", el("summary", "muted", "What went wrong"), el("p", "negative setup-error", state.fatal)),
+  function itemTile(item, label) {
+    const tile = el("div", `next-item ${item?.rarity ?? "empty"}`, picture(item ? itemNames(item) : [], "next-picture"), icon("gear"));
+    return el("figure", "", tile, el("figcaption", item?.rarity ?? "empty", el("span", "muted small", label), el("span", "slot-item", item ? shortName(item) : "—")));
+  }
+
+  /** One line under the next thing to do. */
+  const line = (name, parts, label, onClick) => el("section", "panel also", icon(name), el("div", "row also-text", ...parts), button("action", label, onClick));
+
+  /** What stops the character comes before any gain. */
+  function broken(warnings) {
+    return card("critical", "Fix this first", el("ul", "warning-list", ...warnings.map((one) => el("li", "critical", one.message))), el("div", "row", button("action primary", "See my gear", () => go("items"))));
+  }
+
+  /** Something better, already seen in the game. */
+  function ownedLine([best]) {
+    const { slot, damage_percent: damage, survival_percent: survival } = best.verdict;
+    const name = el("span", best.rarity, el("span", "slot-item", best.title));
+    return line("bag", [name, el("span", "muted", `Better than your ${slot}`), gain(damage, survival)], "See it", () => go("stash"));
+  }
+
+  function campaignLine({ here, act, next: after, left }) {
+    const parts = [el("b", "", `Act ${act}`), el("span", "", here.name)];
+    if (after.length) parts.push(icon("next", "muted"), el("span", "", after[0].name));
+    if (left.length) parts.push(el("span", "gap", left.length === 1 ? "1 bonus missed" : `${left.length} bonuses missed`));
+    return line("campaign", parts, "Campaign", () => go("guide"));
+  }
+
+  function replace({ slot, item, example }) {
+    const wanted = state.target?.items.find((one) => one.slot === slot);
+    const pair = [itemTile(item, "You")];
+    if (wanted && wanted.name !== item?.name) pair.push(icon("next", "muted"), itemTile(wanted, "Target"));
+    return card(
+      "",
+      item ? "Replace this first" : "Fill this empty slot first",
+      el(
+        "div",
+        "next-body",
+        el("div", "next-pair", ...pair),
+        el("div", "next-what", el("strong", "next-slot", slot), ...(example ? [gain(example.damage, example.survival), tip(el("span", "muted small", "With a decent rare"), "What a rare you can buy today would bring, not the item of the target")] : []), ...(example?.problems ?? []).map((text) => el("p", "gap small", text))),
+        el("div", "row next-actions", button("action primary", "Find better", () => go("upgrades", { slot })), button("action", "All slots", () => go("upgrades"))),
       ),
-    ];
-  }
-
-  function priorities() {
-    if (!state.sheet) return noCharacter();
-    const out = [];
-    const serious = state.sheet.warnings.filter((one) => one.severity === "critical");
-    if (serious.length) {
-      out.push(todo("Fix this first", el("ul", "warning-list", ...serious.map((one) => el("li", "critical", one.message))), el("div", "setting-row", button("action", "See my gear", () => go("items")))));
-    }
-    out.push(upgrades.verdict({ more: true }));
-    if (facts.stash) {
-      out.push(todo("You already own something better", el("p", "", `Items of your list better than what you wear: ${facts.stash}`), el("div", "setting-row", button("action", "See them", () => go("stash")))));
-    }
-    if (state.target) {
-      out.push(todo("The build you follow", el("p", "", state.targetName), el("div", "setting-row", button("action", "See what is missing", () => go("compare")), button("action", "Follow another build", openTarget))));
-    }
-    return out;
-  }
-
-  function step(title, why, label, onClick) {
-    return el("div", "home-step", el("div", "", el("div", "key-title", title), el("div", "muted small", why)), button("action", label, onClick));
-  }
-
-  function steps() {
-    const out = [];
-    if (!state.target) out.push(step("Follow a build", "Paste the link of a build you like: the app shows what separates you from it.", "Choose a build", () => go("compare")));
-    if (!facts.guide) out.push(step("Turn the campaign guide on", "Where to go next, and the permanent bonuses you would miss.", "See the guide", () => go("guide")));
-    if (!facts.tradeSearch) out.push(step(PRICE_SEARCH, "For magic and rare items. Off for now: the other items are already priced.", "Read what it does", () => openSettings("prices")));
-    if (!out.length) return [];
-    return [el("section", "panel", el("h2", "panel-title", "To go further"), ...out)];
-  }
-
-  function inGame() {
-    return el(
-      "section",
-      "panel",
-      el("h2", "panel-title", "While you play"),
-      el("p", "muted", "Press one of these keys in the game: the app answers over it."),
-      ...IN_GAME.map(([action, text]) => el("div", "home-key", keyCap(action), el("span", "", text))),
-      el("div", "setting-row", button("action", "Change the keys", () => openSettings("keys"))),
     );
+  }
+
+  function nextThing() {
+    const serious = state.sheet.warnings.filter((one) => one.severity === "critical");
+    if (serious.length) return broken(serious);
+    const best = upgrades.best();
+    if (!best) return card("", "Replace this first", failed("Your gear could not be tested."));
+    if (best.pending) return card("", "What to replace first", loading(`Testing your gear: ${best.done} of ${best.total}`));
+    if (best.strong) return card("", "Nothing urgent", empty("check", "Your gear is already strong", button("action", "All slots", () => go("upgrades")), button("action", "Improve an item", () => go("craft"))));
+    return replace(best);
+  }
+
+  function drawNext() {
+    swap(next, ...(state.sheet ? [nextThing()] : []));
+  }
+
+  function drawAlso() {
+    swap(also, ...(state.sheet && better.length ? [ownedLine(better)] : []), ...(campaign?.here ? [campaignLine(campaign)] : []));
   }
 
   function draw() {
     swap(news, ...[setup.news()].filter(Boolean));
-    swap(first, ...priorities());
-    swap(second, inGame(), ...steps());
+    if (!state.sheet && setup.lacksPob()) {
+      swap(versus, setup.missing());
+      swap(next);
+      return;
+    }
+    const waiting = !state.sheet && !state.fatal;
+    if (waiting) swap(versus, el("section", "panel", loading("Reading your character…")));
+    else {
+      const does = { openSource, openTarget, compare: () => go("compare") };
+      // Without a character the target is refused for the same reason: said once, below.
+      const targetError = state.targetError === state.fatal ? null : state.targetError;
+      const parts = [renderVersus({ ...state, targetError }, does)];
+      if (state.fatal) parts.push(el("details", "fold", el("summary", "", "What went wrong"), el("p", "negative setup-error", state.fatal)));
+      swap(versus, ...parts);
+    }
+    drawNext();
   }
 
-  async function read() {
-    const ask = (command, take, otherwise) => invoke(command).then(take).catch((error) => {
-      console.error(command, error);
-      return otherwise;
-    });
-    const [better, tradeSearch, guide] = await Promise.all([
-      ask("get_stash", ({ items }) => items.filter((item) => item.kind === "upgrade"), []),
-      ask("get_price_settings", (saved) => saved.trade_search, true),
-      ask("get_guide", (answer) => answer.on, true),
-    ]);
-    facts = { ...facts, tradeSearch, guide };
-    if (root.isConnected) draw();
-    // Only the items compared with the character as it is now; the engine may take a while to say.
-    const build = better.length && state.sheet ? await ask("get_build_id", (id) => id, null) : null;
-    facts = { ...facts, stash: better.filter((item) => item.build === build).length };
-    if (root.isConnected) draw();
+  /** The checked items that beat the worn ones: only those compared with the character as it is now. */
+  async function readBetter() {
+    if (!state.sheet) return;
+    const { items } = await invoke("get_stash");
+    const found = items.filter((item) => item.kind === "upgrade" && item.verdict);
+    const build = found.length ? await invoke("get_build_id") : null;
+    better = found.filter((item) => item.build === build).sort((a, b) => b.verdict.gain - a.verdict.gain);
+  }
+
+  async function readCampaign() {
+    const { on, guide } = await invoke("get_guide");
+    campaign = on ? guide : null;
+  }
+
+  async function readAlso() {
+    for (const result of await Promise.allSettled([readBetter(), readCampaign()])) {
+      if (result.reason) console.error("cannot read a line of the home page", result.reason);
+    }
+    if (root.isConnected) drawAlso();
   }
 
   return {
-    /** `now`: `{ sheet, fatal, target, targetName }`. */
+    /** `now`: `{ sheet, fatal, target, targetError }`. */
     show(now) {
       state = now;
       draw();
-      read();
+      drawAlso();
+      readAlso();
       return root;
+    },
+    /** The game was played: an item checked, an area entered. */
+    played() {
+      if (state && root.isConnected) readAlso();
     },
     /** Something shown here has changed. */
     changed() {
-      if (root.isConnected && state) draw();
+      if (!root.isConnected || !state) return;
+      if (state.sheet) {
+        swap(news, ...[setup.news()].filter(Boolean));
+        drawNext();
+      } else draw();
     },
   };
 }

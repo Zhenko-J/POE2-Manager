@@ -1,0 +1,53 @@
+/* Upgrade: what to replace, the craft of an item, the choice of an item. */
+.upgrades-tab > p { margin: 0 0 6px; max-width: 760px; }
+.upgrades-tab .split { grid-template-columns: minmax(400px, 1fr) minmax(400px, 1fr); }
+.goals { flex: none; width: 280px; margin: 0; }
+.upgrade-row { flex-wrap: wrap; row-gap: 0; }
+.gains.delta.up { color: var(--positive); }
+.gains.negative { color: var(--negative); }
+.upgrade-row .slot-item { flex: 1; }
+.gains { flex-basis: 100%; display: flex; gap: 8px; padding-inline-start: 100px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.trade-search { margin-top: 12px; }
+.budget { flex: none; min-width: 0; width: 110px; }
+
+/* Craft tab */
+.craft-tab .stat-group-title, .upgrades-tab .stat-group-title { margin-top: 16px; }
+.craft-tab > p { margin: 0 0 6px; max-width: 760px; }
+.craft-paste { width: 100%; min-height: 84px; resize: vertical; }
+.craft-summary { font-weight: 600; margin: 4px 0; }
+.craft-steps { margin: 6px 0 14px; padding-inline-start: 22px; display: grid; gap: 12px; }
+.craft-step p { margin: 2px 0; }
+.craft-step-title { font-weight: 600; color: var(--accent); }
+.craft-materials { list-style: none; margin: 4px 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.craft-tab td .craft-materials { margin: 0; }
+.craft-materials li { background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px; padding: 2px 8px; }
+.bench-affixes { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 4px; }
+.bench-affix { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 8px; background: var(--panel-2); border-radius: 6px; }
+.bench-text { flex: 1 1 220px; }
+.bench-panel { margin: 10px 0; padding: 12px; border: 1px solid var(--border-strong); border-radius: 8px; }
+.bench-panel .text-input { width: 100%; }
+.bench-panel .bench-value { flex: 0 0 110px; min-width: 110px; width: 110px; }
+.bench-panel select.action { max-width: 100%; min-width: 0; }
+.bench-choices { max-height: 300px; overflow: auto; margin: 8px 0; }
+.bench-choices tr.selected td { background: var(--border); }
+.bench-title { margin: 12px 0 4px; font-size: 15px; }
+.bench-facts { margin: 4px 0; }
+.bench-best { padding: 1px 7px; border-radius: 999px; background: var(--border); font-size: 12px; }
+.bench-fold { margin-top: 12px; }
+.bench-fold > summary { cursor: pointer; }
+.bench-trail { padding: 8px 10px; border: 1px solid var(--accent); border-radius: 8px; margin-bottom: 10px; }
+.action.active { border-color: var(--accent); color: var(--accent); }
+.raw-line.weak { color: var(--muted); }
+.side { width: 52px; white-space: nowrap; font-size: 12px; color: var(--muted); }
+.stat-table .raw-line { white-space: pre-line; }
+
+
+/* Choice of an item: a grid, then one line. */
+.item-picker { margin-bottom: 10px; }
+.picker-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 2px 12px; }
+.picker-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.picker-line .slot-row { align-items: center; }
+.picker-other { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; margin-top: 8px; }
+.picker-other .craft-paste { min-height: 60px; }
+.picker-parts { display: flex; flex-direction: column; gap: 8px; }
+

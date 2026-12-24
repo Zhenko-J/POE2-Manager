@@ -1,5 +1,7 @@
-// Tiny DOM helpers. All text goes through textContent: item and build data come from
-// files and the game clipboard and must never be parsed as HTML.
+// The pieces every page is made of (ADR-0021). All text goes through textContent: item and build
+// data come from files and the game clipboard and must never be parsed as HTML.
+
+import { icon } from "./icons.js";
 
 /** Creates an element with a class list, optional text and children. */
 export function el(tag, className, text, ...children) {
@@ -45,6 +47,88 @@ export function button(className, text, onClick) {
   return node;
 }
 
+// --- Tooltips ---
+
+const GAP = 8; // pixels between a thing and its tooltip
+let bubble = null; // one for the whole page, so that no panel cuts it
+let owner = null; // what it is about
+
+function hideTip() {
+  owner?.removeAttribute("aria-describedby");
+  owner = null;
+  if (bubble) bubble.hidden = true;
+}
+
+function showTip(node, text) {
+  if (!bubble) {
+    bubble = el("div", "bubble");
+    bubble.id = "tip";
+    bubble.setAttribute("role", "tooltip");
+    document.body.append(bubble);
+    document.addEventListener("keydown", (event) => event.key === "Escape" && hideTip());
+    // What it is about can be drawn again, or scroll away, under the pointer.
+    document.addEventListener("pointermove", () => owner && !owner.isConnected && hideTip());
+    document.addEventListener("scroll", hideTip, true);
+  }
+  owner = node;
+  bubble.textContent = text;
+  bubble.hidden = false;
+  node.setAttribute("aria-describedby", bubble.id);
+  // Once the text is in the language of the player: its size changes.
+  requestAnimationFrame(() => {
+    if (owner !== node) return;
+    const at = node.getBoundingClientRect();
+    const { width, height } = bubble.getBoundingClientRect();
+    const left = Math.min(Math.max(GAP, at.left + at.width / 2 - width / 2), window.innerWidth - width - GAP);
+    const above = at.top - height - GAP;
+    bubble.style.left = `${left}px`;
+    bubble.style.top = `${above > GAP ? above : at.bottom + GAP}px`;
+  });
+}
+
+/** Explains `node` under the pointer and at the keyboard: one or two short sentences. */
+export function tip(node, text) {
+  const show = () => showTip(node, text);
+  for (const name of ["pointerenter", "focus"]) node.addEventListener(name, show);
+  for (const name of ["pointerleave", "blur"]) node.addEventListener(name, hideTip);
+  return node;
+}
+
+/** A round "?" that says `text`. */
+export function help(text) {
+  const node = button("help", "?");
+  node.setAttribute("aria-label", "Help");
+  node.addEventListener("click", () => showTip(node, text));
+  return tip(node, text);
+}
+
+/** A button that is only an icon: `label` is read aloud and shown as its tooltip. */
+export function iconButton(name, label, onClick, className = "") {
+  const node = button(`icon-button ${className}`.trim(), null, onClick);
+  node.setAttribute("aria-label", label);
+  node.append(icon(name));
+  return tip(node, label);
+}
+
+// --- Numbers ---
+
+/** A change in percent with its sign, coloured; a dash when there is nothing to say. */
+export function change(value) {
+  if (value === null || Math.abs(value) < 0.05) return el("span", "muted", "–");
+  const digits = Math.abs(value) < 10 ? 1 : 0;
+  return el("span", `delta ${value > 0 ? "up" : "down"}`, `${value > 0 ? "+" : ""}${value.toFixed(digits)}%`);
+}
+
+/** What a change does to damage and to survival, always in this order. */
+export function gain(damage, survival) {
+  const part = (name, label, value) => {
+    const node = el("span", "gain-part", icon(name), el("span", "sr-only", label), change(value ?? null));
+    node.title = label;
+    return node;
+  };
+  return el("span", "gain", part("damage", "Damage", damage), part("survival", "Survival", survival));
+}
+
 /** The text of a mod, with what its numbers do not say. */
 export function modCell(mod, weak = false) {
   const cell = el("td", `raw-line mod${weak ? " weak" : ""}`, mod.text);
@@ -52,9 +136,61 @@ export function modCell(mod, weak = false) {
   return cell;
 }
 
-/** A change in percent with its sign, coloured; a dash when there is nothing to say. */
-export function change(value) {
-  if (value === null || Math.abs(value) < 0.05) return el("span", "muted", "–");
-  const digits = Math.abs(value) < 10 ? 1 : 0;
-  return el("span", `delta ${value > 0 ? "up" : "down"}`, `${value > 0 ? "+" : ""}${value.toFixed(digits)}%`);
+// --- Forms ---
+
+/** A choice of two to four words. `options`: `{ id, label, icon? }`. */
+export function segments(label, options, current, onPick) {
+  const node = el("div", "switcher");
+  node.setAttribute("role", "group");
+  node.setAttribute("aria-label", label);
+  for (const { id, label: text, icon: name } of options) {
+    const one = button(id === current ? "choice active" : "choice", null, () => id !== current && onPick(id));
+    if (name) one.append(icon(name));
+    one.append(el("span", "", text));
+    one.setAttribute("aria-pressed", String(id === current));
+    node.append(one);
+  }
+  return node;
+}
+
+let fields = 0;
+
+/** One row of a form: the label of `control`, then `control` and `more`. */
+export function field(label, control, ...more) {
+  control.id ||= `field-${++fields}`;
+  const name = el("label", "setting-label", label);
+  name.htmlFor = control.id;
+  return el("div", "setting-row", name, control, ...more);
+}
+
+/** What is not needed every day, closed. */
+export function fold(title, ...children) {
+  return el("details", "fold", el("summary", "", title), ...children);
+}
+
+// --- The three states of a page or a panel ---
+
+function state(kind, ...parts) {
+  const node = el("div", `state ${kind}`);
+  node.append(...parts);
+  return node;
+}
+
+/** Something is on its way. */
+export function loading(text) {
+  const node = state("loading", el("span", "state-bar"), el("p", "", text));
+  node.setAttribute("role", "status");
+  return node;
+}
+
+/** Nothing here yet: one line, and the buttons that change it. */
+export function empty(name, text, ...actions) {
+  return state("", icon(name), el("p", "", text), ...(actions.length ? [el("div", "row", ...actions)] : []));
+}
+
+/** It did not work: why, and what to try. */
+export function failed(message, ...actions) {
+  const node = state("failed", icon("warning"), el("p", "", message), ...(actions.length ? [el("div", "row", ...actions)] : []));
+  node.setAttribute("role", "alert");
+  return node;
 }

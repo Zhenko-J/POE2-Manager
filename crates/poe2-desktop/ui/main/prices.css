@@ -1,0 +1,50 @@
+/* Prices: an item on the trade site, the items checked in the game, the text for a search box. */
+/* Market tab */
+.market-tab > p { margin: 0 0 8px; max-width: 900px; }
+.market-columns { display: grid; grid-template-columns: minmax(280px, 2fr) minmax(0, 3fr); gap: 14px; align-items: start; }
+.market-lines, .market-list, .market-mods { list-style: none; margin: 8px 0; padding: 0; display: grid; }
+.market-lines { gap: 6px; }
+.market-line { padding: 6px 8px; background: var(--panel-2); border-radius: 6px; }
+.market-line.off .raw-line { color: var(--muted); }
+.market-line.off .market-value { opacity: 0.45; }
+.market-pick { display: flex; align-items: baseline; gap: 8px; cursor: pointer; }
+.market-pick input { accent-color: var(--accent); }
+.market-pick .raw-line { flex: 1; white-space: pre-line; }
+.market-value { display: flex; align-items: center; gap: 8px; padding-inline-start: 22px; }
+.market-min { min-width: 40px; text-align: end; font-variant-numeric: tabular-nums; }
+.market-slider { flex: 1; min-width: 60px; accent-color: var(--accent); }
+.market-offers { display: grid; gap: 10px; }
+.market-offers p { margin: 4px 0; }
+.market-list { gap: 8px; margin: 0; }
+.market-offers details .market-list { margin-top: 8px; }
+.market-offers summary { cursor: pointer; }
+.market-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.market-price { font-size: 15px; }
+.market-effect { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0; }
+.market-mods { gap: 2px; }
+.market-mods .raw-line { white-space: pre-line; }
+.slot-row.plain { padding: 0; cursor: default; background: none; }
+
+/* Stash tab */
+.stash-tab .split { grid-template-columns: minmax(400px, 1fr) minmax(340px, 1fr); margin-top: 8px; }
+.stash-tab .text-input { max-width: 320px; }
+.stash-tab p { margin: 4px 0; }
+.stash-total { font-size: 16px; font-weight: 600; color: var(--accent); }
+.stash-groups { display: grid; gap: 14px; }
+.stash-row { flex-wrap: wrap; row-gap: 0; justify-content: space-between; }
+.stash-name { flex: 1; min-width: 0; }
+.stash-price { color: var(--accent); font-weight: 600; text-align: end; }
+.stash-row.other .slot-item, .item-header.other .item-name { color: var(--accent); }
+.stash-effect { flex-basis: 100%; display: flex; gap: 12px; font-size: 12px; color: var(--muted); }
+.stash-value { font-size: 18px; font-weight: 700; color: var(--accent); }
+
+/* Text for the search box of the game. */
+.search-text { margin-bottom: 14px; }
+.search-text > summary { cursor: pointer; margin: 0; }
+.search-mod .switcher { margin: 0; white-space: nowrap; }
+.search-found { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.search-mods { display: grid; gap: 6px; margin: 8px 0; }
+.search-mod { display: grid; grid-template-columns: auto 1fr auto 110px auto; align-items: center; gap: 10px; }
+.stash-tab .search-output { width: 100%; max-width: none; box-sizing: border-box; margin: 8px 0; font-family: Consolas, monospace; resize: vertical; }
+
+@media (max-width: 1000px) { .market-columns, .stash-tab .split { grid-template-columns: minmax(0, 1fr); } }

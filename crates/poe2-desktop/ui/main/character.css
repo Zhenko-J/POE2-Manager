@@ -1,0 +1,65 @@
+/* The characters in detail: gear, skills, passive tree. */
+
+/* Gear: the inventory of the game. Eight columns, a square per cell. */
+.items-tab.split { grid-template-columns: minmax(420px, 520px) minmax(320px, 1fr); }
+.gear-panel { background: radial-gradient(circle at 50% 35%, #2a2119, #120f0c 75%); }
+.gear { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; aspect-ratio: 1; grid-template-rows: repeat(8, 1fr); }
+.gear-others { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.gear-slot { position: relative; min-width: 0; min-height: 0; padding: 4px; font: inherit; color: var(--muted); cursor: pointer; border: 1px solid #4b3d2a; border-radius: 3px; background: linear-gradient(#0d0b09, #17120e); box-shadow: inset 0 0 10px #000; overflow: hidden; }
+.gear-slot.elsewhere { width: 92px; height: 92px; }
+.gear-slot.magic { background: linear-gradient(#10102a, #1b1b46); border-color: #4a4a94; }
+.gear-slot.rare { background: linear-gradient(#1f1c0a, #3a3412); border-color: #857a35; }
+.gear-slot.unique { background: linear-gradient(#23120a, #45240f); border-color: #9a5a2a; }
+.gear-slot:hover, .gear-slot:focus-visible { border-color: var(--accent); outline: none; }
+.gear-slot.selected { border-color: var(--accent); box-shadow: inset 0 0 10px #000, 0 0 0 1px var(--accent); }
+.gear-picture { position: absolute; inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); }
+.gear-name { font-size: 11px; line-height: 1.2; overflow-wrap: break-word; }
+.gear-picture.ready + .gear-name { display: none; }
+.at-weapon-1 { grid-area: 1 / 1 / 5 / 3; } .at-weapon-2 { grid-area: 1 / 7 / 5 / 9; }
+.at-helmet { grid-area: 1 / 4 / 3 / 6; } .at-body { grid-area: 3 / 4 / 6 / 6; }
+.at-amulet { grid-area: 2 / 6 / 3 / 7; } .at-ring-1 { grid-area: 4 / 3 / 5 / 4; } .at-ring-2 { grid-area: 4 / 6 / 5 / 7; }
+.at-gloves { grid-area: 5 / 1 / 7 / 3; } .at-boots { grid-area: 5 / 7 / 7 / 9; } .at-belt { grid-area: 6 / 4 / 7 / 6; }
+.at-flask-1 { grid-area: 7 / 1 / 9 / 2; } .at-flask-2 { grid-area: 7 / 8 / 9 / 9; }
+/* Three charms in the middle of an even number of columns: half a cell to the right. */
+.at-charm-1 { grid-area: 8 / 3 / 9 / 4; } .at-charm-2 { grid-area: 8 / 4 / 9 / 5; } .at-charm-3 { grid-area: 8 / 5 / 9 / 6; }
+.at-charm-1, .at-charm-2, .at-charm-3 { transform: translateX(calc(50% + 3px)); }
+.gear-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+
+/* Skills */
+.group-row { flex-direction: column; align-items: flex-start; gap: 0; }
+.group-name { font-weight: 600; }
+.group-meta { font-size: 12px; color: var(--muted); }
+.group-row.disabled .group-name { color: var(--muted); text-decoration: line-through; }
+.gem-row.disabled td { color: var(--muted); text-decoration: line-through; }
+
+/* Tree tab */
+.tree-tab { display: grid; grid-template-columns: 280px 1fr; gap: 14px; height: 100%; }
+.tree-side { overflow-y: auto; display: grid; gap: 8px; align-content: start; }
+.tree-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; min-height: 0; }
+.tree-toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.tree-toolbar .action { margin-inline-start: auto; }
+.name-list { margin-top: 4px; }
+.tree-changes.to-allocate { border-color: #1d6b4a; }
+.tree-changes.to-refund { border-color: #6b2b27; }
+.legend { display: flex; gap: 10px; }
+.legend-item { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
+.swatch { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.swatch-allocate { background: #2cff9a; } .swatch-refund { background: #e5534b; }
+.swatch-shared { background: #e6c37a; } .swatch-none { background: #7a6a54; }
+.tree-wrap { position: relative; flex: 1; min-height: 0; border: 1px solid var(--border); border-radius: 8px; background: radial-gradient(circle, #16120e, #0b0908); overflow: hidden; }
+.tree-canvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; user-select: none; }
+.tree-canvas.dragging { cursor: grabbing; }
+.node-link { background: none; border: 0; padding: 0; color: var(--text); font: inherit; cursor: pointer; text-align: start; }
+.node-link:hover, .node-link:focus-visible { color: #2cff9a; text-decoration: underline; }
+.tree-card { position: absolute; z-index: 2; max-width: 340px; padding: 10px 12px; border-radius: 8px; background: var(--panel); border: 1px solid var(--border-strong); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6); font-size: 12px; pointer-events: none; }
+.tree-card.pinned { border-color: #ffd24a; }
+.tree-card-name { font-weight: 700; font-size: 13px; }
+.tree-card-stats { margin: 4px 0; padding-inline-start: 16px; }
+.tree-card-stat { color: var(--magic); }
+.tree-card-state { font-weight: 600; }
+.tree-card-state.state-allocate { color: #2cff9a; }
+.tree-card-state.state-refund { color: #e5534b; }
+.tree-card-state.state-shared { color: #e6c37a; }
+.tree-card-state.state-none { color: var(--muted); }
+
+@media (max-width: 1000px) { .items-tab.split { grid-template-columns: minmax(0, 1fr); } }

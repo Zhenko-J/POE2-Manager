@@ -1,0 +1,134 @@
+// The two characters face to face: the player's own and the build they follow, with the numbers
+// that decide a fight between them. Values come from PoB2, nothing is computed here.
+
+import { button, el, fold, iconButton, tip } from "./dom.js";
+import { dateTime, percent, whole } from "./format.js";
+import { icon } from "./icons.js";
+import { picture } from "./pictures.js";
+
+/** A build in one line: `Deadeye · Level 96 · Lightning Arrow`. */
+export function buildName({ character }) {
+  return [character.ascendancy ?? character.class_name, `Level ${character.level}`, character.main_skill].filter(Boolean).join(" · ");
+}
+
+const STATS = [
+  ["Damage", "damage", (sheet) => sheet.combined_dps, "Main skill, computed by PoB2 (minions included)"],
+  ["Survival", "survival", (sheet) => sheet.defences.total_ehp, "How much damage you can take before you die"],
+  ["Life", "life", (sheet) => sheet.defences.life],
+  ["Energy Shield", "es", (sheet) => sheet.defences.energy_shield],
+  ["Spirit", "spirit", (sheet) => sheet.defences.spirit],
+];
+const RESISTANCES = [
+  ["Fire", "fire"],
+  ["Cold", "cold"],
+  ["Lightning", "lightning"],
+  ["Chaos", "chaos"],
+];
+
+/** A class name as a CSS class suffix (`Dark Witch` -> `dark-witch`). */
+const slug = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+
+/** What is wrong with a character, in one mark; the words under the pointer or the keyboard. */
+function trouble(warnings) {
+  if (!warnings.length) return [];
+  const worst = warnings.some((one) => one.severity === "critical") ? "critical" : "warning";
+  const node = button(`trouble ${worst}`, null);
+  node.append(icon("warning"), el("span", "", String(warnings.length)));
+  node.setAttribute("aria-label", `Warnings · ${warnings.length}`);
+  return [tip(node, warnings.map((one) => one.message).join("\n"))];
+}
+
+function face(role, sheet, onChange) {
+  const { character, build_file: file } = sheet;
+  const target = role === "target";
+  const head = el(
+    "div",
+    "face-head",
+    icon(target ? "target" : "character"),
+    el("span", "", target ? "Target" : "You"),
+    ...trouble(sheet.warnings),
+    iconButton("edit", target ? "Follow another build" : "Where it comes from", onChange),
+  );
+  const name = character.ascendancy ?? character.class_name;
+  const parts = [head, el("div", `face-class cls-${slug(character.class_name)}`, name), el("div", "", `Level ${character.level}`)];
+  if (character.main_skill) parts.push(el("div", "face-skill", picture([character.main_skill], "inline"), el("span", "gem-name active", character.main_skill)));
+  if (file && !target) {
+    const saved = el("div", "muted small", `Saved ${dateTime(file.modified_unix)}`);
+    saved.tabIndex = 0;
+    parts.push(tip(saved, "Changed your gear since? Save the build again in Path of Building 2."));
+  }
+  const notes = sheet.conversion_warnings ?? [];
+  if (notes.length) {
+    parts.push(fold(`Game .build file: ${notes.length} note${notes.length === 1 ? "" : "s"}`, el("div", "notice-detail", notes.map((line) => `• ${line}`).join("\n"))));
+  }
+  return el("section", `face ${role}`, ...parts);
+}
+
+function bar(value, most, className) {
+  const node = el("span", `versus-bar ${className}`);
+  const fill = el("span", "versus-fill");
+  fill.style.width = `${most > 0 ? Math.max(0, Math.min(100, (value / most) * 100)) : 0}%`;
+  node.append(fill);
+  return node;
+}
+
+/** One stat, the player's on the left and the target's on the right, each with its bar. */
+function statRow([label, name, read, why], sheet, target) {
+  const [mine, theirs] = [read(sheet), target ? read(target) : 0];
+  if (!Math.round(mine) && !Math.round(theirs)) return [];
+  const title = el("span", `versus-label c-${name}`, label);
+  if (why) title.title = why;
+  if (!target) return [el("span", "versus-value", whole(mine)), title];
+  const most = Math.max(mine, theirs);
+  return [
+    el("span", "versus-value", whole(mine)),
+    bar(mine, most, `mine fill-${name}`),
+    title,
+    bar(theirs, most, `fill-${name}`),
+    el("span", "versus-value theirs", whole(theirs)),
+  ];
+}
+
+function resistances({ resistances: all }, className) {
+  return el(
+    "span",
+    `versus-resistances ${className}`,
+    ...RESISTANCES.map(([label, name]) => {
+      const node = el("span", `c-${name}`, el("span", "sr-only", label), percent(all[name]));
+      node.title = label;
+      return node;
+    }),
+  );
+}
+
+function numbers(sheet, target) {
+  return el(
+    "div",
+    target ? "versus-numbers" : "versus-numbers alone",
+    ...STATS.flatMap((stat) => statRow(stat, sheet, target)),
+    resistances(sheet, "mine"),
+    el("span", "versus-label muted", "Resistances"),
+    ...(target ? [resistances(target, "")] : []),
+  );
+}
+
+/** The place of a character that is not there yet. `problem`: why it could not be read. */
+function invitation(role, name, text, problem, label, onClick) {
+  return el("section", `face ${role} missing`, icon(name), el("p", problem ? "negative small" : "", problem ?? text), button("action primary", label, onClick));
+}
+
+/**
+ * The panel. `sheet`, `target`: null when there is none yet, and then `targetError` can say why.
+ * `does`: `{ openSource(), openTarget(), compare() }`.
+ */
+export function renderVersus({ sheet, target, targetError }, does) {
+  const you = sheet
+    ? face("you", sheet, does.openSource)
+    : invitation("you", "character", "Your character, from Path of Building 2 or the game", null, "Load my character", does.openSource);
+  const other = target
+    ? face("target", target, does.openTarget)
+    : invitation("target", "target", "A build from pobb.in, poe.ninja or Path of Building 2", targetError, "Choose a target", does.openTarget);
+  const middle = el("div", "versus-middle", sheet ? numbers(sheet, target) : el("div", "versus-vs muted", "VS"));
+  if (sheet && target) middle.append(button("action", "See the differences", does.compare));
+  return el("section", sheet ? "panel versus" : "panel versus waiting", you, middle, other);
+}

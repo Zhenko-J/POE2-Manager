@@ -42,9 +42,7 @@ export function createUpgrades(invoke, { go, onNews }) {
   let drawn = {}; // the slot and the result shown in it
   // The slot the player is reading or searching for stays, even when another one comes first.
   for (const use of ["focusin", "pointerdown"]) detail.addEventListener(use, () => { selected = drawn.slot; });
-  const first = el("div");
   root.append(
-    first,
     intro,
     el("div", "setting-row", null, el("span", "muted", "What matters most"), goals, progress),
     el("div", "split", null, el("section", "panel list-panel", null, el("h2", "panel-title", "Every slot, the most useful first"), list), detail),
@@ -143,52 +141,19 @@ export function createUpgrades(invoke, { go, onNews }) {
     return el("div", "trade-search", null, el("h3", "stat-group-title", "Look for one on the trade site, in your browser"), el("div", "setting-row", null, label, input), el("div", "setting-row", null, ...buttons), status);
   }
 
-  /** The slots that come next, for the home page. */
-  function nextOnes(slots) {
-    const rows = slots.filter((slot) => {
-      const report = results.get(slot)?.report;
-      return report && (!itemIn(slot) || (report.example?.gain ?? 0) >= WORTH_IT);
-    });
-    if (!rows.length) return [];
-    const row = (slot) => {
-      const item = itemIn(slot);
-      const node = button(`slot-row upgrade-row ${item?.rarity ?? "empty"}`, null, () => go("upgrades", { slot }));
-      node.append(thumb(item), el("span", "slot-label", slot), el("span", "slot-item", item?.name ?? "—"), summary(slot));
-      return node;
-    };
-    return [el("h3", "stat-group-title", "Then"), el("div", "slot-list", ...rows.slice(0, 3).map(row))];
-  }
-
-  /** The answer in one panel: which slot first, what it brings, and the search. `more`: also what comes next. */
-  function verdict({ more = false } = {}) {
-    const panel = (title, ...parts) => el("section", "panel todo", el("h2", "panel-title", title), ...parts);
+  /**
+   * What to replace first, for the home page: `{ pending, done, total }` while the slots are tested,
+   * then `{ slot, item, example, strong }`; null when PoB2 could not test any.
+   */
+  function best() {
     const total = sheet ? slotsOf(sheet).length : 0;
-    const slot = sheet && ranked()[0];
-    const report = slot && results.get(slot)?.report;
-    const pending = results.size < total;
-    if (!report) return panel("What to replace first", el("p", "muted", pending ? "PoB2 is testing better items on each slot…" : "PoB2 could not test your gear."));
-    const item = itemIn(slot);
+    if (!sheet || results.size < total) return { pending: true, done: results.size, total };
+    const [slot] = ranked();
+    const report = slot && results.get(slot).report;
+    if (!report) return null;
     const { example } = report;
-    const parts = [];
-    if (pending) {
-      // No button yet: another slot would take its place under the pointer.
-      return panel(
-        "Looking for what to replace first…",
-        el("p", "muted", `Slots checked: ${results.size} of ${total}`),
-        el("p", "", el("span", "", "Best so far:"), " ", el("b", "", slot), " ", el("span", "muted", item?.name ?? "empty slot")),
-      );
-    }
-    if (item && !example?.problems.length && (example?.gain ?? 0) < WORTH_IT) {
-      return panel("Your gear is already strong", ...parts, el("p", "muted", "No single decent rare changes much. Aim for the best items below, or improve one you wear."), el("div", "setting-row", button("action", "Improve an item", () => go("craft"))));
-    }
-    const name = el("div", `slot-row plain ${item?.rarity ?? "empty"}`, thumb(item), el("b", "", slot), el("span", "slot-item", item?.name ?? "empty slot"));
-    parts.push(name);
-    const brings = (value) => (Math.abs(value ?? 0) < 0.05 ? el("span", "muted", "no change") : change(value));
-    if (example) parts.push(el("p", "", el("span", "", "What a decent rare you can buy would bring:"), " ", el("span", "", "Damage"), " ", brings(example.damage), " · ", el("span", "", "Survival"), " ", brings(example.survival)));
-    if (example?.problems.length) parts.push(...example.problems.map((text) => el("p", "gap", `Watch out: ${text}`)));
-    const actions = el("div", "setting-row", button("action primary", "Find better", () => go("upgrades", { slot })));
-    if (item && item.rarity !== "unique") actions.append(button("action", "Improve it", () => go("craft", { slot })));
-    return panel(item ? "Replace this first" : "Fill this empty slot first", ...parts, actions, ...(more ? nextOnes(ranked().slice(1)) : []));
+    const item = itemIn(slot);
+    return { slot, item, example, strong: Boolean(item) && !example?.problems.length && (example?.gain ?? 0) < WORTH_IT };
   }
 
   function slotPanel(slot) {
@@ -218,7 +183,6 @@ export function createUpgrades(invoke, { go, onNews }) {
   function draw() {
     const order = ranked();
     const chosen = order.includes(selected) ? selected : order[0];
-    first.replaceChildren(verdict());
     onNews();
     goals.replaceChildren(
       ...GOALS.map(({ id, label }) =>
@@ -273,7 +237,6 @@ export function createUpgrades(invoke, { go, onNews }) {
       selected = slot;
       draw();
     },
-    /** The answer in one panel, for the home page. */
-    verdict,
+    best,
   };
 }
