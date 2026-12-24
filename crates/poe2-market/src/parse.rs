@@ -24,7 +24,8 @@ struct CoreDto {
 
 #[derive(Deserialize)]
 struct CurrencyDto {
-    core: CoreDto,
+    core: Option<CoreDto>,
+    #[serde(default)]
     items: Vec<CurrencyMetaDto>,
     lines: Vec<CurrencyLineDto>,
 }
@@ -46,7 +47,7 @@ struct CurrencyLineDto {
 
 #[derive(Deserialize)]
 struct ItemsDto {
-    core: CoreDto,
+    core: Option<CoreDto>,
     lines: Vec<ItemLineDto>,
 }
 
@@ -63,6 +64,17 @@ struct ItemLineDto {
 
 fn parse<'a, T: Deserialize<'a>>(what: &'static str, json: &'a str) -> Result<T, MarketError> {
     serde_json::from_str(json).map_err(|source| MarketError::Parse { what, source })
+}
+
+/// The currency of the values. A category with nothing for sale comes as `{"lines":[]}`, without it.
+fn primary(what: &str, core: Option<CoreDto>, empty: bool) -> Result<String, MarketError> {
+    match core {
+        Some(core) => Ok(core.primary),
+        None if empty => Ok(String::new()),
+        None => Err(MarketError::InvalidData(format!(
+            "{what} without the currency of their prices"
+        ))),
+    }
 }
 
 fn check_value(what: &str, value: f64) -> Result<f64, MarketError> {
@@ -126,7 +138,8 @@ pub fn parse_currency_overview(json: &str) -> Result<CurrencyOverview, MarketErr
             })
         })
         .collect::<Result<Vec<_>, MarketError>>()?;
-    Ok(CurrencyOverview::new(dto.core.primary, prices))
+    let primary = primary("currencies", dto.core, prices.is_empty())?;
+    Ok(CurrencyOverview::new(primary, prices))
 }
 
 /// Reads an item overview (`stash/current/item/overview`).
@@ -150,7 +163,7 @@ pub fn parse_item_overview(json: &str) -> Result<ItemOverview, MarketError> {
         })
         .collect::<Result<Vec<_>, MarketError>>()?;
     Ok(ItemOverview {
-        primary: dto.core.primary,
+        primary: primary("items", dto.core, items.is_empty())?,
         items,
     })
 }
@@ -231,6 +244,19 @@ mod tests {
                 what: "currencies",
                 ..
             })
+        ));
+    }
+
+    #[test]
+    fn a_category_with_nothing_for_sale_is_empty_not_unreadable() {
+        let empty = r#"{"lines":[]}"#;
+
+        assert!(parse_item_overview(empty).expect("items").items.is_empty());
+        let currencies = parse_currency_overview(empty).expect("currencies");
+        assert_eq!(currencies.prices().count(), 0);
+        assert!(matches!(
+            parse_item_overview(r#"{"lines":[{"name":"x","primaryValue":1}]}"#),
+            Err(MarketError::InvalidData(_))
         ));
     }
 

@@ -3,12 +3,15 @@
 Every wait goes through `Stage.pause`, which stops everything as soon as a person uses the PC.
 """
 
+import io
 import json
 import subprocess
 import sys
 import time
 from pathlib import Path
 from typing import NamedTuple
+
+from PIL import Image
 
 import desktop
 from desktop import Rect
@@ -192,6 +195,7 @@ class Stage:
 
     def keys_taken(self):
         """Waits until the app holds the keys, as it does while the game is in front."""
+        self.pause(0.3)  # looking at a key takes it for an instant: not while the app takes it
         for action, key in self.app.keys.items():
             if key:
                 self.wait_for(f"the key {key} ({action}) held by the app", lambda key=key: not desktop.hotkey_is_free(key), 3)
@@ -252,6 +256,15 @@ class Stage:
             area = rect.grown(80).clipped(area)
         self.picture = f"{self.name.replace('/', '-')}.png"
         desktop.screenshot(area, self.options.out / self.picture)
+
+    def proof_with(self, page, name=""):
+        """The same, with what this page draws over the game: during the stash mode, the windows of the app are on no picture of the screen."""
+        game = self.windows[0].client
+        drawn = Image.open(io.BytesIO(page.picture())).convert("RGBA").resize((game.width, game.height))
+        whole = desktop.screenshot(game).convert("RGBA")
+        whole.alpha_composite(drawn)
+        self.picture = f"{self.name.replace('/', '-')}{name}.png"
+        whole.convert("RGB").save(self.options.out / self.picture)
 
 
 def is_whole(report):

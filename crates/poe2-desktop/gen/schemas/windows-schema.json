@@ -513,6 +513,12 @@
           "markdownDescription": "Enables the remove_from_stash command without any pre-configured scope."
         },
         {
+          "description": "Enables the remove_stash_tab command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-remove-stash-tab",
+          "markdownDescription": "Enables the remove_stash_tab command without any pre-configured scope."
+        },
+        {
           "description": "Enables the remove_troop command without any pre-configured scope.",
           "type": "string",
           "const": "allow-remove-troop",
@@ -541,12 +547,6 @@
           "type": "string",
           "const": "allow-save-loot-plan",
           "markdownDescription": "Enables the save_loot_plan command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the screen_drawn command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-screen-drawn",
-          "markdownDescription": "Enables the screen_drawn command without any pre-configured scope."
         },
         {
           "description": "Enables the set_ai_key command without any pre-configured scope.",
@@ -1041,6 +1041,12 @@
           "markdownDescription": "Denies the remove_from_stash command without any pre-configured scope."
         },
         {
+          "description": "Denies the remove_stash_tab command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-remove-stash-tab",
+          "markdownDescription": "Denies the remove_stash_tab command without any pre-configured scope."
+        },
+        {
           "description": "Denies the remove_troop command without any pre-configured scope.",
           "type": "string",
           "const": "deny-remove-troop",
@@ -1069,12 +1075,6 @@
           "type": "string",
           "const": "deny-save-loot-plan",
           "markdownDescription": "Denies the save_loot_plan command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the screen_drawn command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-screen-drawn",
-          "markdownDescription": "Denies the screen_drawn command without any pre-configured scope."
         },
         {
           "description": "Denies the set_ai_key command without any pre-configured scope.",

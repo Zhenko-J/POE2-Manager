@@ -19,6 +19,25 @@ pages it would open in the browser in its report.
 `<out>` receives `results.jsonl` (one line per case), `results.md` and one picture per case. Useful too:
 `--pob-src` (unidentified uniques), `--pictures <folder>` (screenshots of yours), `--lock <file>`.
 
+`--stash <file>` runs the cases of the stash mode: a file `stash.json` beside screenshots of yours, 16:9 or 16:10, not larger than
+the screen. A click at `next` shows the next tab, and the mouse on `rect` shows the picture where the item is lit
+with its `panel`. Rectangles are left, top, width, height. `text` is what the game copies.
+
+    {"next": [0, 0, 650, 122],
+     "tabs": [{"name": "Gear", "columns": 12, "picture": "gear.png",
+               "hovered": [{"rect": [172, 547, 105, 211], "picture": "gear-bow.png",
+                            "place": {"column": 3, "row": 8, "width": 2, "height": 4},
+                            "panel": [23, 131, 404, 416], "title": "Mind Breeze", "base": "Warden Bow", "mods": ["+72 to Accuracy Rating"], "text": "..."}]},
+              {"name": "C", "columns": 0, "picture": "currency.png", "hovered": []},
+              {"name": null, "columns": 0, "picture": "closed.png", "hovered": []}]}
+
+`columns` is 0 for a tab without a grid, `name` is null for a picture without a stash, `place` is null outside the grid.
+In a tab without a grid that the app knows, `slots` is how many places it has (`pages`, how many parts), and `column` is the
+number of one of them in its file of `crates/poe2-desktop/data/tabs`; without `slots`, it is a tab the app does not know.
+`absent` names the items the game only draws in an empty slot. The case `stash/own-drawing` needs such a tab.
+While this mode is on, the windows of the app are on no picture of the screen: the pictures of these cases are put together
+from the game and from what the page draws.
+
 It takes the PC once nobody has touched it for 45 seconds (`--min-idle`), waits five minutes for that
 (`--patience`), and stops at the first key, click or move of a person. Clipboard, cursor and front window are put back after each case. It waits
 while another copy of the app runs, and never stops it; with a title of its own it has no need to.

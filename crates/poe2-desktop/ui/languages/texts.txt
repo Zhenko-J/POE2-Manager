@@ -107,6 +107,7 @@ identical
 Item text
 Slot
 Stat
+Change
 Gear
 {0#} to change
 Stats
@@ -729,6 +730,8 @@ Sisters of Garukhan
 Power {0#}
 about {0#} lost
 no loss
+only the target
+only you
 On: the app shows the asking price of similar items.
 quality {0#}%
 Manage usage
@@ -737,40 +740,18 @@ Victory likely
 Too close to call
 Defeat likely
 Defeat very likely
-Not enough power
-Enemy
 Kill first:
-Your chance to win the battles of the Conquerors, whom to kill first, and where to place your troops.
-Press this key in the game
-Move the mouse over your troops
-Then over the enemy's troops
-Choose the key that starts the reading in the game.
-In the game, this key starts and stops the reading of the troops.
 How many
 Your troops
-Regular
-Veteran
-Elite
-Change the rank
-Correct the number
-Not seen in the last battle: not counted
-Last battle
 A siege weapon takes one of your eight places: protect it.
-The number of an enemy is missing: click on its “?” to write it, or move the mouse over it again in the game.
-Your chance to win if it dies early
 In reserve:
-An estimate, without your own fighting: you can turn a close battle.
 Choose the key
-Best placement
-Move the mouse over the other enemies too.
-No enemy to kill first.
-In the game, press this key, then move the mouse over the enemy's troops.
-In the game, press this key, then move the mouse over your troops.
-Remove all your troops?
 Reading your character, then thinking…
 Nothing there
 Price it
+You and the target
 Only you
+Nothing to change
 The item is full: these can only take the place of an affix it already has.
 No free prefix: the ones below can only take the place of another prefix.
 Go to your hideout
@@ -780,74 +761,6 @@ Follow another build
 One you wear
 Find better
 Better
-Worn
-1 item
-{0#} items
-{0#} of {1#} priced
-Reading your list…
-Where to go next
-Bonuses you missed
-Ticked while you play
-Reads the game's log on this computer: logs\Client.txt
-Keeps areas entered, connections to the game and bonuses received, with dates
-Ignores chat and character names, in the same file
-Sends nothing, online or to the game
-Game log not found: start the game once, or give its folder
-Still not found
-Character {0#}
-The one read in the game's log, not the one of Home. Click to choose another.
-Quest:
-Enter an area: it shows here
-not visited
-Missed bonuses
-No bonus missed
-{0#} more to check
-1 of these {0#} is taken: tick which
-{0#} of these {1#} are taken: tick which
-taken?
-Tick those you already took
-The game's log says that you received these points, not where.
-Permanent bonuses of the areas you have been to. They are ticked by themselves when the game says that you received them.
-All bonuses
-In the game: Options, Game, then choose this filter. Already chosen? Choose another one, then this one again.
-Currency, runes, gems
-Uniques
-Item
-Show or hide
-Not written yet
-Changes not written yet
-Written {0}
-exalted
-Advanced
-Sent when you press Ask, never before: your question, your character, your target and the items you checked. No account name, no file name.
-Optional: ask an AI about your character
-With a {0} subscription, use “Copy for my AI app” instead.
-An AI can be wrong.
-Question:
-What is my weakest point?
-Which checked item should I wear?
-How do I reach my target?
-Download and install it
-Already installed elsewhere
-Close the game first
-Come back here
-No passive tree to compare
-failed
-The price shows over the game
-Total
-All
-Show more
-Tab {0#}
-Seen {0}
-Place unknown
-{0} × {1#}
-In the game, press this key and move the mouse over your stash
-Not read yet: {0#}
-Not read yet: in the game, move the mouse over it
-Remove this tab…
-Remove this tab and its items from the list?
-Keep the items you check in game
-In game: hover an item, press
 Equal
 Worse
 Fixed
@@ -876,9 +789,6 @@ The game hides the app. In its display options, choose Windowed Fullscreen.
 Check an item
 The item under the cursor. Press again to open its search on the trade site.
 Prices on the screen
-The open tab and your inventory. The first time takes a minute or two.
-Army mode
-Over the game: move the mouse over the troops. Press again to stop.
 Writes /hideout in the chat.
 Press a key…
 You type with this key: hold Ctrl with it, or use F1 to F11
@@ -959,7 +869,6 @@ The picture of the game is black: choose Windowed Fullscreen in the game's displ
 Windows did not give a picture of the game
 Not saved to your list: {0}
 No portrait of the troops: {0}
-The portraits of the troops are being downloaded: the reading starts by itself.
 No item with a known price here
 no picture of any priced item
 item pictures cannot be downloaded for now
@@ -1030,6 +939,116 @@ The class has equal base attributes, so the first of strength, dexterity, intell
 {0#} passive(s) are not connected to the class start in PoB2's tree and were not allocated
 the code is not a valid compressed build: {0}
 build code too long ({0#} characters): this is not a PoB2 code
+Your stash and your inventory, and what you hover goes in your stash list. Press again to stop. The first time takes a minute or two.
+Places not read yet: {0#}. Move the mouse over them.
+Move the mouse over an item: it goes in your stash list.
+Stash mode on. Stop it with {0}
+This item could not be read
+Press {0} on it
+Press {0} to find its price
+Looking for its price…
+Its price will come later
+The trade site limits the searches: rest on it again in {0}
+asked {0} to {1}
+Windows cannot read the language of your game here
+Lines that could not be read on the screen: {0#}
+Offers without a price
+too few to be sure
+Not enough power
+Enemy
+Your chance to win the battles of the Conquerors, whom to kill first, and where to place your troops.
+Press this key in the game
+Move the mouse over your troops
+Then over the enemy's troops
+Choose the key that starts the reading in the game.
+In the game, this key starts and stops the reading of the troops.
+Regular
+Veteran
+Elite
+Change the rank
+Correct the number
+Not seen in the last battle: not counted
+Last battle
+The number of an enemy is missing: click on its “?” to write it, or move the mouse over it again in the game.
+Your chance to win if it dies early
+An estimate, without your own fighting: you can turn a close battle.
+Best placement
+Move the mouse over the other enemies too.
+No enemy to kill first.
+In the game, press this key, then move the mouse over the enemy's troops.
+In the game, press this key, then move the mouse over your troops.
+Remove all your troops?
+Worn
+1 item
+{0#} items
+{0#} of {1#} priced
+Reading your list…
+Where to go next
+Bonuses you missed
+Ticked while you play
+Reads the game's log on this computer: logs\Client.txt
+Keeps areas entered, connections to the game and bonuses received, with dates
+Ignores chat and character names, in the same file
+Sends nothing, online or to the game
+Game log not found: start the game once, or give its folder
+Still not found
+Character {0#}
+The one read in the game's log, not the one of Home. Click to choose another.
+Quest:
+Enter an area: it shows here
+not visited
+Missed bonuses
+No bonus missed
+{0#} more to check
+1 of these {0#} is taken: tick which
+{0#} of these {1#} are taken: tick which
+taken?
+Tick those you already took
+The game's log says that you received these points, not where.
+Permanent bonuses of the areas you have been to. They are ticked by themselves when the game says that you received them.
+All bonuses
+In the game: Options, Game, then choose this filter. Already chosen? Choose another one, then this one again.
+Currency, runes, gems
+Uniques
+Item
+Show or hide
+Not written yet
+Changes not written yet
+Written {0}
+exalted
+Advanced
+Sent when you press Ask, never before: your question, your character, your target and the items you checked. No account name, no file name.
+Optional: ask an AI about your character
+With a {0} subscription, use “Copy for my AI app” instead.
+An AI can be wrong.
+Question:
+What is my weakest point?
+Which checked item should I wear?
+How do I reach my target?
+Download and install it
+Already installed elsewhere
+Close the game first
+Come back here
+No passive tree to compare
+failed
+The price shows over the game
+Total
+All
+Show more
+Tab {0#}
+Seen {0}
+Place unknown
+{0} × {1#}
+In the game, press this key and move the mouse over your stash
+Not read yet: {0#}
+Not read yet: in the game, move the mouse over it
+Remove this tab…
+Remove this tab and its items from the list?
+Keep the items you check in game
+In game: hover an item, press
+Army mode
+Over the game: move the mouse over the troops. Press again to stop.
+The portraits of the troops are being downloaded: the reading starts by itself.
 Upgrade
 More
 Differences
@@ -1247,8 +1266,3 @@ taking points back costs gold
 The target is level {0#}, you are level {1#}: look for an earlier step in the list “Step”.
 The target has no gear.
 One more
-Change
-only the target
-only you
-You and the target
-Nothing to change

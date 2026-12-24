@@ -30,7 +30,7 @@ WS_POPUP, WS_OVERLAPPEDWINDOW = 0x80000000, 0x00CF0000
 SHIFT, CTRL, ALT = 0x10, 0x11, 0x12
 BACKSPACE, ENTER, ESCAPE = 0x08, 0x0D, 0x1B
 WM_DESTROY, WM_SETFOCUS, WM_KILLFOCUS, WM_PAINT, WM_CLOSE, WM_ERASEBKGND = 0x02, 0x07, 0x08, 0x0F, 0x10, 0x14
-WM_SIZE, WM_GETMINMAXINFO, WM_CHAR, WM_TIMER = 0x05, 0x24, 0x102, 0x113
+WM_SIZE, WM_GETMINMAXINFO, WM_CHAR, WM_TIMER, WM_MOUSEMOVE = 0x05, 0x24, 0x102, 0x113, 0x200
 KEYS = {0x100: True, 0x101: False, 0x104: True, 0x105: False}  # with Alt or not: down or up
 BUTTONS = {
     0x201: ("left", True),
@@ -123,6 +123,8 @@ desktop.declare(
     ("SetTimer", ctypes.c_size_t, w.HWND, ctypes.c_size_t, w.UINT, ctypes.c_void_p),
     ("BeginPaint", w.HDC, w.HWND, ctypes.POINTER(PAINTSTRUCT)),
     ("EndPaint", w.BOOL, w.HWND, ctypes.POINTER(PAINTSTRUCT)),
+    ("GetDC", w.HDC, w.HWND),
+    ("ReleaseDC", ctypes.c_int, w.HWND, w.HDC),
     ("GetKeyState", ctypes.c_short, ctypes.c_int),
     ("TranslateMessage", w.BOOL, ctypes.POINTER(w.MSG)),
     ("DispatchMessageW", LRESULT, ctypes.POINTER(w.MSG)),
@@ -179,11 +181,44 @@ class ExclusiveScreen:
         call(self.direct3d, 2)
 
 
+class Stash:
+    """The pictures of a stash that answers the mouse: see README.md."""
+
+    def __init__(self, file):
+        about = json.loads(file.read_text("utf-8"))
+        self.tabs, self.next_at = about["tabs"], about["next"]
+        for one in self.tabs + [item for tab in self.tabs for item in tab["hovered"]]:
+            one["shown"] = Image.open(file.parent / one["picture"]).convert("RGB")
+        self.open = 0
+        self.under = self.tabs[0]
+
+    def picture(self):
+        return self.under["shown"]
+
+    def move(self, x, y):
+        """The mouse is there; answers whether something else is shown."""
+        tab, before = self.tabs[self.open], self.under
+        over = [item for item in tab["hovered"] if is_in(item["rect"], x, y)]
+        self.under = over[0] if over else tab
+        return self.under is not before
+
+    def click(self, x, y):
+        if is_in(self.next_at, x, y):
+            self.open = (self.open + 1) % len(self.tabs)
+        return self.move(x, y)
+
+
+def is_in(rect, x, y):
+    left, top, width, height = rect
+    return 0 <= x - left < width and 0 <= y - top < height
+
+
 class FakeGame:
     def __init__(self, options):
         self.options = options
-        self.picture = Image.open(options.picture).convert("RGB") if options.picture else None
         self.items = json.loads(options.items.read_text("utf-8")) if options.items else []
+        self.stash = Stash(options.stash) if options.stash else None
+        self.picture = Image.open(options.picture).convert("RGB") if options.picture else self.stash and self.stash.picture()
         self.log_file = options.log.open("a", encoding="utf-8", buffering=1) if options.log else sys.stdout
         self.chat = None  # the line being typed; None: closed
         self.drawn = (None, b"")  # size and pixels of the last drawing
@@ -209,6 +244,8 @@ class FakeGame:
             user32.SetForegroundWindow(self.hwnd)
             self.exclusive = ExclusiveScreen(self.hwnd)
             user32.SetTimer(self.hwnd, 1, 50, None)
+        if self.stash:
+            user32.SetTimer(self.hwnd, 1, 33, None)
         self.log("ready", hwnd=self.hwnd, client=self.client(), dpi=user32.GetDpiForWindow(self.hwnd))
         threading.Thread(target=self.close_with_input, daemon=True).start()
         message = w.MSG()
@@ -256,6 +293,13 @@ class FakeGame:
             button, down = BUTTONS[message]
             x, y = (ctypes.c_short(second >> shift & 0xFFFF).value for shift in (0, 16))
             self.log("button", button=button, down=down, x=x, y=y)
+            if self.stash and button == "left" and down and self.stash.click(x, y):
+                self.show_stash()
+            return 0
+        elif message == WM_MOUSEMOVE and self.stash:
+            x, y = (ctypes.c_short(second >> shift & 0xFFFF).value for shift in (0, 16))
+            if self.stash.move(x, y):
+                self.show_stash()
             return 0
         elif message == WM_CHAR:
             self.character(chr(first))
@@ -267,7 +311,10 @@ class FakeGame:
             self.paint(hwnd)
             return 0
         elif message == WM_TIMER:
-            self.exclusive.draw()  # a game never stops drawing
+            if self.exclusive:
+                self.exclusive.draw()  # a game never stops drawing
+            else:
+                self.flicker(hwnd)
             return 0
         elif message == WM_ERASEBKGND:
             return 1  # everything is painted at once
@@ -285,6 +332,20 @@ class FakeGame:
             user32.PostQuitMessage(0)
             return 0
         return user32.DefWindowProcW(hwnd, message, first, second)
+
+    def flicker(self, hwnd):
+        """Something always moves at the bottom left, as the globe of life does under the stash."""
+        surface = user32.GetDC(hwnd)
+        size, height = 40, self.client()[3]
+        shade = int(time.time() * 30) % 200 + 20
+        head = BITMAPINFOHEADER(ctypes.sizeof(BITMAPINFOHEADER), size, -size, 1, 32)
+        gdi32.SetDIBitsToDevice(surface, 60, height - 120, size, size, 0, 0, 0, size, bytes((shade, 0, shade, 0)) * size * size, ctypes.byref(head), 0)
+        user32.ReleaseDC(hwnd, surface)
+
+    def show_stash(self):
+        self.log("stash", tab=self.stash.open, item=self.stash.under.get("title"))
+        self.picture, self.drawn = self.stash.picture(), (None, b"")
+        user32.InvalidateRect(self.hwnd, None, False)
 
     def key(self, key, down, repeated):
         ctrl, shift, alt = held(CTRL), held(SHIFT), held(ALT)
@@ -320,9 +381,9 @@ class FakeGame:
         """Copies the item under the cursor, a little later, as the game does."""
         x, y = desktop.cursor()
         left, top, _, _ = self.client()
-        for number, item in enumerate(self.items):
-            item_left, item_top, width, height = item["rect"]
-            if 0 <= x - left - item_left < width and 0 <= y - top - item_top < height:
+        items = [item for item in self.stash.tabs[self.stash.open]["hovered"] if "text" in item] if self.stash else self.items
+        for number, item in enumerate(items):
+            if is_in(item["rect"], x - left, y - top):
                 break
         else:
             self.log("copy", item=None)
@@ -381,6 +442,7 @@ def read_options():
     parser.add_argument("--picture", type=Path, help="what the window shows")
     parser.add_argument("--colour", choices=COLOURS, default="black", help="without a picture")
     parser.add_argument("--items", type=Path, help='JSON: [{"rect": [x, y, width, height], "text": "..."}], in pixels of the window')
+    parser.add_argument("--stash", type=Path, help="JSON: pictures of a stash that answers the mouse, see README.md")
     parser.add_argument("--copy-delay", type=float, default=30, help="milliseconds between Ctrl+C and the copy")
     parser.add_argument("--log", type=Path, help="where to write what happens (standard output)")
     parser.add_argument("--title", default=TITLE, help="another one makes a window that is not the game")

@@ -1,4 +1,4 @@
-//! Asking prices from the official trade site (ADR-0005: an option, off by default).
+//! Asking prices from the official trade site (ADR-0005, ADR-0011, ADR-0022: options, off by default).
 //!
 //! `api/trade2` is the trade site's own, undocumented API; GGG has not approved this use.
 //! So this client is deliberately modest: one check is one search plus one page of
@@ -133,7 +133,8 @@ struct Kept {
     check: TradeCheck,
 }
 
-/// Client of the trade site. Call it only after a key press of the player.
+/// Client of the trade site. Call it only for a key press or a click of the player, or for the item their mouse
+/// rests on when they accepted that (ADR-0022).
 #[derive(Debug)]
 pub struct TradeClient<T: TradeTransport> {
     transport: T,
@@ -176,6 +177,35 @@ impl<T: TradeTransport> TradeClient<T> {
         now: u64,
     ) -> Result<TradeCheck, TradeError> {
         let (key, body) = self.key(league, query, now);
+        self.search(key, &body, league, now, |ids| ids)
+    }
+
+    /// The same two requests, to know what is usually asked: the listings read are taken here and
+    /// there among all those the site names (a hundred at most), not only the cheapest.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`TradeClient::check`].
+    pub fn sample(
+        &mut self,
+        league: &str,
+        query: &Value,
+        now: u64,
+    ) -> Result<TradeCheck, TradeError> {
+        let (key, body) = self.key(league, query, now);
+        // Apart from the same search read from the cheapest: `more` would not follow it.
+        let key = format!("sample {key}");
+        self.search(key, &body, league, now, |ids| spread(ids, LISTINGS_READ))
+    }
+
+    fn search(
+        &mut self,
+        key: String,
+        body: &str,
+        league: &str,
+        now: u64,
+        choose: impl FnOnce(Vec<String>) -> Vec<String>,
+    ) -> Result<TradeCheck, TradeError> {
         if let Some(kept) = self.cache.get(&key) {
             return Ok(kept.check.clone());
         }
@@ -186,11 +216,11 @@ impl<T: TradeTransport> TradeClient<T> {
         }
 
         let url = format!("{SITE}/api/trade2/search/poe2/{}", percent_encode(league));
-        let found: SearchDto = self.request(Policy::Search, &url, Some(&body), now)?;
+        let found: SearchDto = self.request(Policy::Search, &url, Some(body), now)?;
         let mut kept = Kept {
             at: now,
             search: found.id,
-            ids: found.result.into_iter().filter(|id| is_token(id)).collect(),
+            ids: choose(found.result.into_iter().filter(|id| is_token(id)).collect()),
             check: TradeCheck {
                 total: found.total,
                 ..TradeCheck::default()
@@ -325,6 +355,19 @@ pub fn trade_search_url(league: &str, query: &Value) -> String {
     )
 }
 
+/// `wanted` of `all`, at the same distance from one another, the first and the last included.
+fn spread(all: Vec<String>, wanted: usize) -> Vec<String> {
+    let last = all.len().saturating_sub(1);
+    if all.len() <= wanted || wanted < 2 {
+        return all;
+    }
+    let is_chosen = |at: usize| (0..wanted).any(|step| step * last / (wanted - 1) == at);
+    let mut at = 0..;
+    all.into_iter()
+        .filter(|_| at.next().is_some_and(is_chosen))
+        .collect()
+}
+
 /// Listing ids come from the site and go back into a URL path: only plain characters.
 fn is_token(id: &str) -> bool {
     !id.is_empty()
@@ -446,6 +489,29 @@ mod tests {
         assert_eq!(
             calls[1].0,
             "https://www.pathofexile.com/api/trade2/fetch/a1,b2?query=Qk3%2F%2B%3D%3D"
+        );
+    }
+
+    #[test]
+    fn a_sample_is_one_page_taken_all_along_the_list() {
+        let ids: Vec<String> = (0..100).map(|n| format!("id{n}")).collect();
+        let found = json!({"id": "q", "result": ids, "total": 400}).to_string();
+        let fake = Fake::with(vec![answer(200, &found), answer(200, LISTINGS)]);
+        let mut client = TradeClient::new(fake.clone(), 0);
+        let query = json!({"query": {}});
+
+        client.sample("A", &query, NOW).expect("prices");
+        client.sample("A", &query, NOW + 1).expect("cached");
+
+        assert_eq!(fake.count(), 2);
+        let read = fake.calls.borrow()[1].0.clone();
+        assert!(
+            read.contains("/fetch/id0,id11,id22,id33,id44,id55,id66,id77,id88,id99?"),
+            "{read}"
+        );
+        assert!(
+            matches!(client.more("A", &query, NOW + 2), Err(TradeError::Old)),
+            "the next cheapest do not follow a sample"
         );
     }
 

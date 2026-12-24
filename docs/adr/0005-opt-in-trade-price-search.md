@@ -1,6 +1,7 @@
 # ADR-0005 — Search trade prices as an option, off by default
 
-- Status: accepted on 2026-12-22 (amends ADR-0002)
+- Status: accepted on 2026-12-22 (amends ADR-0002); amended by ADR-0011 (a click in the window) and ADR-0022 (the mouse, as
+  an option of its own)
 - Date: 2026-12-22
 
 ## Context

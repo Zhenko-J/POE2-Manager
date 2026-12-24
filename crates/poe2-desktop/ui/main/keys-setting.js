@@ -4,7 +4,7 @@ import { button, el, help } from "./dom.js";
 
 const ACTIONS = {
   check: ["Check an item", "The item under the cursor. Press again to open its search on the trade site."],
-  prices: ["Prices on the screen", "The open tab and your inventory. The first time takes a minute or two."],
+  prices: ["Prices on the screen", "Your stash and your inventory, and what you hover goes in your stash list. Press again to stop. The first time takes a minute or two."],
   army: ["Army mode", "Over the game: move the mouse over the troops. Press again to stop."],
   hideout: ["Go to your hideout", "Writes /hideout in the chat."],
 };

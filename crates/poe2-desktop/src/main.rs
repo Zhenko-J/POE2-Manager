@@ -35,9 +35,11 @@ mod full_screen;
 mod guide_commands;
 mod guide_files;
 mod hotkey;
+mod hover_search;
 mod kept;
 mod keys;
 mod language_commands;
+mod look;
 mod loot_commands;
 mod loot_files;
 mod options;
@@ -47,6 +49,7 @@ mod place;
 mod price_check_commands;
 mod price_commands;
 mod prices;
+mod read_text;
 mod screen;
 mod search_commands;
 mod secrets;
@@ -55,6 +58,12 @@ mod setup;
 mod slot;
 mod stash;
 mod stash_commands;
+mod stash_look;
+mod stash_mode;
+mod stash_tabs;
+mod stash_watch;
+mod tab_layouts;
+mod tab_name;
 mod upgrade_commands;
 mod win;
 mod workbench_commands;
@@ -83,7 +92,7 @@ use poe2_assistant::{
     tree_diff::TreeComparison,
 };
 use poe2_market::{DEFAULT_USER_AGENT, UreqTransport};
-use poe2_model::AttributeChoice;
+use poe2_model::{AttributeChoice, TradeItem};
 use tauri::{AppHandle, Emitter, Manager, WindowEvent};
 use tauri_plugin_global_shortcut::{Shortcut, ShortcutState};
 
@@ -103,7 +112,7 @@ use crate::{
     secrets::SECRETS_FILE,
     settings::{AttributeSetting, BuildSetting, SETTINGS_FILE, Settings, SettingsStore},
     slot::Slot,
-    stash::{STASH_FILE, StashStore},
+    stash::{STASH_FILE, StashStore, Under},
 };
 
 /// Label of the main window declared in `tauri.conf.json`.
@@ -126,8 +135,8 @@ struct Shared {
     prices: Option<Sender<PriceRequest>>,
     /// What the overlay is about now.
     shown: Mutex<Shown>,
-    /// Text of each item still being evaluated, by key press.
-    pressed: Mutex<HashMap<u64, String>>,
+    /// Each item still being evaluated, by key press.
+    pressed: Mutex<HashMap<u64, Pressed>>,
     settings: Arc<SettingsStore>,
     stash: Arc<StashStore>,
     /// One capture at a time: a press during the previous capture is ignored.
@@ -135,6 +144,9 @@ struct Shared {
     /// The same for the way to the hideout: two at once would mix their letters in the chat.
     leaving: AtomicBool,
 }
+
+/// An item being evaluated: its text, and its place when it is in the stash and its mode is on.
+type Pressed = (String, Option<Under>);
 
 /// The key press the overlay is showing. Answers about an older press are dropped.
 #[derive(Default)]
@@ -200,14 +212,14 @@ impl Shared {
         shown.press
     }
 
-    /// Adds the item of `press` to the stash list when the player turned that on; returns
-    /// what the overlay says about it.
+    /// Adds the item of `press` to the stash list when the player turned that on, or is keeping the
+    /// tabs of the stash; returns what the overlay says about it.
     fn save(&self, press: u64, message: &Message, build: &str) -> Option<String> {
-        let text = self.pressed().remove(&press)?;
-        if !self.settings.save_items() {
+        let (text, under) = self.pressed().remove(&press)?;
+        if under.is_none() && !self.settings.save_items() {
             return None;
         }
-        match self.stash.add(press, &text, message, build) {
+        match self.stash.add(press, &text, message, build, under) {
             Ok(count) => count.map(|count| {
                 let items = if count == 1 { "item" } else { "items" };
                 format!("Saved to your list ({count} {items})")
@@ -217,21 +229,16 @@ impl Shared {
     }
 
     /// The overlay looks at the mods the player ticked last on this kind of item (Market tab).
-    fn as_the_player_prices(&self, job: PriceJob) -> PriceJob {
-        match job {
-            PriceJob::Similar(item) => {
-                let skipped = item
-                    .category
-                    .as_deref()
-                    .map(|category| self.settings.price_skips(category))
-                    .unwrap_or_default();
-                PriceJob::Similar(without_skipped(item, &skipped))
-            }
-            other => other,
-        }
+    fn as_the_player_prices(&self, item: TradeItem) -> TradeItem {
+        let skipped = item
+            .category
+            .as_deref()
+            .map(|category| self.settings.price_skips(category))
+            .unwrap_or_default();
+        without_skipped(item, &skipped)
     }
 
-    fn pressed(&self) -> std::sync::MutexGuard<'_, HashMap<u64, String>> {
+    fn pressed(&self) -> std::sync::MutexGuard<'_, HashMap<u64, Pressed>> {
         self.pressed
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -249,7 +256,10 @@ impl Shared {
                 if outdated && message.saved.is_none() {
                     return None;
                 }
-                let price = evaluation.price.map(|job| self.as_the_player_prices(job));
+                let price = evaluation.price.map(|job| match job {
+                    PriceJob::Similar(item) => PriceJob::Similar(self.as_the_player_prices(item)),
+                    other => other,
+                });
                 if let (Some(job), Some(prices)) = (price, &self.prices)
                     && prices
                         .send(PriceRequest::Price(evaluation.press, job))
@@ -692,15 +702,15 @@ fn on_key(app: &AppHandle, shared: &Arc<Shared>, shortcut: &Shortcut) {
     match action {
         // One thing at a time over the game.
         Some(Action::Check) => {
-            screen::leave(app);
             on_press(app, shared, *shortcut);
         }
         Some(Action::Prices) => {
             overlay::hide(app);
-            screen::on_press(app);
+            army_overlay::stop(app);
+            stash_mode::on_press(app);
         }
         Some(Action::Army) => {
-            screen::leave(app);
+            stash_mode::stop(app);
             overlay::hide(app);
             army_overlay::on_press(app);
         }
@@ -736,6 +746,7 @@ fn on_press(app: &AppHandle, shared: &Arc<Shared>, shortcut: Shortcut) {
         let held = Held::of(&shortcut);
         let keys = Arc::clone(&app.state::<Arc<Keys>>());
         keys.expect_again(&app, &shortcut);
+        let under = stash_mode::under(&app);
         let result = capture(&win::WinPlatform { held });
         shared.capturing.store(false, Ordering::SeqCst);
         match result {
@@ -746,7 +757,7 @@ fn on_press(app: &AppHandle, shared: &Arc<Shared>, shortcut: Shortcut) {
                 let next = shared.shown().next(&read.text, visible);
                 match next {
                     Next::Open(url) => open_search(&app, &shared, &url),
-                    Next::Evaluate => evaluate(&app, &shared, read),
+                    Next::Evaluate => evaluate(&app, &shared, read, under),
                     Next::Wait => {}
                 }
             }
@@ -770,12 +781,13 @@ fn open_search(app: &AppHandle, shared: &Arc<Shared>, url: &str) {
 }
 
 /// Sends a copied item to the engine.
-fn evaluate(app: &AppHandle, shared: &Arc<Shared>, read: poe2_lang::Reading) {
+fn evaluate(app: &AppHandle, shared: &Arc<Shared>, read: poe2_lang::Reading, under: Option<Under>) {
     let notes = engine::reading_notes(&read);
     let text = read.text;
     let press = shared.begin_press(&text);
-    shared.pressed().insert(press, text.clone());
     overlay::show(app, &Message::pending(&text));
+    let under = stash_mode::still_under(app, under);
+    shared.pressed().insert(press, (text.clone(), under));
     if shared
         .requests
         .send(Request::Evaluate { press, text, notes })
@@ -831,6 +843,7 @@ fn run() -> Result<()> {
         .manage(Arc::new(loot_commands::LootPrices::default()))
         .manage(Arc::new(Keys::default()))
         .manage(Arc::new(screen::Screen::default()))
+        .manage(Arc::new(stash_mode::StashMode::default()))
         .manage(Arc::new(army_overlay::Watch::default()))
         .manage(Arc::new(Card::new(demo)))
         .manage(guide_commands::Drawn::default())
@@ -872,7 +885,6 @@ fn run() -> Result<()> {
             keys::set_key,
             overlay::fit_card,
             screen::get_screen_view,
-            screen::screen_drawn,
             screen::get_screen_state,
             guide_commands::get_guide,
             guide_commands::set_guide,
@@ -906,6 +918,7 @@ fn run() -> Result<()> {
             stash_commands::get_build_id,
             stash_commands::set_stash_saving,
             stash_commands::remove_from_stash,
+            stash_commands::remove_stash_tab,
             stash_commands::recheck_stash_item,
             stash_commands::reprice_stash_item,
             stash_commands::open_stash_search,
@@ -1011,7 +1024,7 @@ fn run() -> Result<()> {
             let price_options = PriceOptions {
                 // The command line wins, for this run only.
                 league: league.or_else(|| settings.league.clone()),
-                trade_search: settings.trade_search,
+                ..store.prices()
             };
             app.manage::<SharedPictures>(Arc::new(Mutex::new(ItemPictures::new(
                 settings_path.with_file_name(PICTURES_FOLDER),
@@ -1091,7 +1104,7 @@ fn run() -> Result<()> {
                 }
             });
             if let Some(text) = demo_text {
-                evaluate(&handle, &shared, poe2_lang::to_english(&text));
+                evaluate(&handle, &shared, poe2_lang::to_english(&text), None);
             }
             if !demo {
                 let keys = Arc::clone(&app.state::<Arc<Keys>>());
@@ -1228,7 +1241,7 @@ mod tests {
         let (shared, jobs) = shared_in(folder.clone());
         let press = |text: &str| {
             let press = shared.begin_press(text);
-            shared.pressed().insert(press, text.to_owned());
+            shared.pressed().insert(press, (text.to_owned(), None));
             press
         };
 

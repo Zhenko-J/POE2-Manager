@@ -130,7 +130,7 @@ pub fn on_press(app: &AppHandle) {
 }
 
 /// Stops the mode; `false`: it was not on.
-fn stop(app: &AppHandle) -> bool {
+pub fn stop(app: &AppHandle) -> bool {
     let was_on = watch_of(app).current.swap(0, Ordering::SeqCst) != 0;
     if was_on {
         hide(app); // at once: the last picture may still be being read

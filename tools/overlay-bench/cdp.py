@@ -60,14 +60,22 @@ class Page:
 
     def evaluate(self, expression):
         """The value of `expression`, awaited when it is a promise."""
+        return value_of(self._ask("Runtime.evaluate", expression=expression, awaitPromise=True, returnByValue=True))
+
+    def picture(self):
+        """A PNG of what the page draws, for a window that no picture of the screen shows."""
+        answer = self._ask("Page.captureScreenshot", format="png")
+        if "error" in answer:
+            raise PageError(answer["error"].get("message", "refused"))
+        return base64.b64decode(answer["result"]["data"])
+
+    def _ask(self, method, **asked):
         self._number += 1
-        asked = {"expression": expression, "awaitPromise": True, "returnByValue": True}
         try:
-            self._socket.send(json.dumps({"id": self._number, "method": "Runtime.evaluate", "params": asked}))
-            answer = self._answer(self._number)
+            self._socket.send(json.dumps({"id": self._number, "method": method, "params": asked}))
+            return self._answer(self._number)
         except (OSError, ValueError) as error:
             raise PageError(f"the page stopped answering: {error}") from error
-        return value_of(answer)
 
     def invoke(self, command, **arguments):
         """Calls a command of the app. A page only has those of its own capability file."""

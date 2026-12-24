@@ -75,6 +75,9 @@ const UNIQUE_HINTS: [(&str, &str); 17] = [
 /// Currency shown when a price is under one unit of the reference currency.
 pub(crate) const SMALL_CURRENCY: &str = "exalted";
 
+/// Currency of the large sums. poe.ninja counts in it, or in the small one where it is cheap.
+pub(crate) const DEAR_CURRENCY: &str = "divine";
+
 /// Unique item categories queried by `poe2 price`.
 pub const UNIQUE_CATEGORIES: [&str; 8] = [
     "UniqueWeapons",
@@ -172,7 +175,7 @@ impl PriceLine {
     #[must_use]
     pub fn worth(mut self, value: f64, rates: &CurrencyOverview) -> Self {
         self.exalted = rates.convert(value, &rates.primary, SMALL_CURRENCY).ok();
-        self.divine = rates.convert(value, &rates.primary, "divine").ok();
+        self.divine = rates.convert(value, &rates.primary, DEAR_CURRENCY).ok();
         self
     }
 
@@ -205,10 +208,16 @@ impl PriceLine {
     }
 }
 
-/// `value` (in the reference currency of `rates`) in the currency players think in: the
-/// reference one from 1 up, exalted below.
+/// `value` (in the reference currency of `rates`) in the currency players think in: divine
+/// from 1 up, exalted below.
 #[must_use]
 pub fn format_value(value: f64, rates: &CurrencyOverview) -> String {
+    if rates.primary != DEAR_CURRENCY
+        && let Ok(dear) = rates.convert(value, &rates.primary, DEAR_CURRENCY)
+        && dear >= 1.0
+    {
+        return format!("{} {DEAR_CURRENCY}", amount(dear));
+    }
     if value < 1.0
         && let Ok(small) = rates.convert(value, &rates.primary, SMALL_CURRENCY)
     {
@@ -217,7 +226,7 @@ pub fn format_value(value: f64, rates: &CurrencyOverview) -> String {
     format!("{} {}", amount(value), rates.primary)
 }
 
-fn amount(value: f64) -> String {
+pub(crate) fn amount(value: f64) -> String {
     // 9.95 already rounds to "10.0".
     if value >= 9.95 {
         format!("{value:.0}")
@@ -541,6 +550,24 @@ mod tests {
             "Rarity: Unique\nSapphire Ring"
         )));
         assert!(!has_reference_price(&header("Rarity: Rare\nA\nB")));
+    }
+
+    #[test]
+    fn a_price_is_in_divine_orbs_from_one_up_whatever_the_league_counts_in() {
+        let rates = |primary: &str, divine: f64, exalted: f64| {
+            poe2_market::parse_currency_overview(&format!(
+                r#"{{"core":{{"primary":"{primary}"}},"items":[{{"id":"divine","name":"Divine Orb"}},{{"id":"exalted","name":"Exalted Orb"}}],
+                "lines":[{{"id":"divine","primaryValue":{divine}}},{{"id":"exalted","primaryValue":{exalted}}}]}}"#
+            ))
+            .expect("rates")
+        };
+        let (in_divine, in_exalted) = (rates("divine", 1.0, 0.05), rates("exalted", 20.0, 1.0));
+
+        assert_eq!(format_value(44.0, &in_divine), "44 divine");
+        assert_eq!(format_value(880.0, &in_exalted), "44 divine");
+        assert_eq!(format_value(0.2, &in_divine), "4.0 exalted");
+        assert_eq!(format_value(4.0, &in_exalted), "4.0 exalted");
+        assert_eq!(format_value(0.5, &in_exalted), "0.50 exalted");
     }
 
     /// Fake transport: one response per requested category (`type=`).

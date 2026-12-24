@@ -387,7 +387,7 @@ impl Message {
     }
 }
 
-fn rarity_class(rarity: &Rarity) -> &'static str {
+pub fn rarity_class(rarity: &Rarity) -> &'static str {
     match rarity {
         Rarity::Normal => "normal",
         Rarity::Magic => "magic",
