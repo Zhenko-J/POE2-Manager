@@ -20,8 +20,8 @@ slot and trade searches ready to open.
 - performs no trade action (buying, whispering, listing for sale) — ADR-0002;
 - reimplements no game formula: that is PoB2's role — ADR-0001;
 - does not read the memory of the game, and reads its screen, its log and the clipboard only as the player
-  allows: one key press is one Ctrl+C and one reading (ADR-0003) or one picture of its window (ADR-0015); the army
-  mode looks around the mouse while it is on (ADR-0019); the log
+  allows: one key press is one Ctrl+C and one reading (ADR-0003); the stash mode and the army mode look at its window
+  while they are on (ADR-0022, ADR-0019); the log
   is read once the guide is on (ADR-0013); the `.build` file is one the player names (P10d);
 - does not import the character from the account: stats come from the
   build PoB2 saves (GGG accepts no new OAuth apps).
@@ -347,8 +347,8 @@ which keys are accepted and which one each action has until the player chooses (
 a usual key, and an empty text for a key taken away.
 
 **Prices on the screen (ADR-0015, optional).** `screen.rs` prepares prices (`poe2_assistant::screen_prices`) and pictures
-in the background at the first press of its key, then each time the game comes in front. One press is one
-`win::picture_of`, one `Finder::find` (where the open tab shows nothing, two more: half size for the largest tabs, and the
+in the background at the first press of its key, then each time the game comes in front. One reading of a tab is one
+`Finder::find` (where the open tab shows nothing, two more: half size for the largest tabs, and the
 size of the cards of the unique tab), one `ScreenView` shown in the window `prices`.
 **Stash mode (ADR-0022).** The same key starts and stops it. `stash_mode.rs` is the loop: a picture of the left part of the
 window several times a second, and three jobs beside it (prices, name of the tab, panel of the item), so that none of them
@@ -383,9 +383,14 @@ overlay never waits. *Update prices* uses poe.ninja only (`PriceRequest::Referen
 the list (ADR-0005), *Find similar items* only opens the player's browser.
 `stash.js` draws the tabs of the answer of `get_stash`: an item with a `place` goes in the grid of its tab (`stash-grid.js`),
 one without, or in a tab that is gone, under *Place unknown*. The `unknown` places of a tab are drawn as "not read yet".
-Many `stash-updated` in a row make one reading, and a node is made again only when its item changed. A list without any tab is
-drawn as one list. Nothing fills `place` and `tabs` yet: the reading of the stash in the game comes next, and the page says
-nothing about it before.
+A tab without a grid (`columns` 0) is drawn from the data alone, no tab is known by name in the page. Places are then
+`x, y, w, h`, shares of the panel whose shape is `ratio`; `slots` are its empty frames, each with the `item` that goes there or
+null, and an item whose middle is in a slot takes its place; `pages` (`id, name, read`) are the parts the game shows one at a
+time, `page` saying which one a place is in. Everything is optional: an item without a place goes in a row under the drawing.
+Many `stash-updated` in a row make one reading, and a node is made again only when its item changed. A list without any tab, as
+saved before them, is drawn as one list. *Price on hover* (`hover_search`, ADR-0022) is an option of its own beside
+`trade_search`: `prices.js` and `stash.js` show its notice before it is turned on, and an item whose price is being searched
+is `waiting`.
 
 **Upgrades (R2).** `upgrades.js` asks for one slot at a time (`get_slot_upgrades`, `Request::Upgrades`), so a copied
 item never waits for the whole gear (under a second per slot). `poe2_slot_upgrades` in `helpers.lua` drives PoB2's own

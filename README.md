@@ -69,8 +69,8 @@ could be, with its effect and its price. [What each page does](docs/pages.md).
 ## Privacy
 
 - **On this computer only**: your character, the list of items, the game's log, the pictures of the screen (read in memory,
-  then dropped: one per press of the prices key, several a second of the troops near the mouse while the army mode is on
-  and the game in front), and the keys of the AI providers, encrypted by Windows for your account. Everything the app keeps is in
+  then dropped: several a second while the stash mode or the army mode is on and the game in front, none otherwise),
+  and the keys of the AI providers, encrypted by Windows for your account. Everything the app keeps is in
   `%APPDATA%\dev.poe2manager.desktop`.
 - **No telemetry**, no account, no access to the memory of the game.
 - **Prices** come from [poe.ninja](https://poe.ninja). *Price search on the trade site*, for magic and rare items, is off

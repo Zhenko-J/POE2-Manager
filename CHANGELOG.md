@@ -9,6 +9,9 @@ versions [Semantic Versioning](https://semver.org).
 
 - **A simpler app.** Seven words in the menu instead of seven sections and a column of numbers. Home puts your character facing
   the build you follow, and says the one thing to do next.
+- **Your stash in the app.** Your tabs as in the game, each item at its place with its picture, its stack and its price; the
+  total of each tab and of all of them, and a filter that looks everywhere at once. The tabs the game draws in their own way,
+  as the one for currency, are drawn that way. It takes the place of *Items I checked*.
 - Two thirds of the text is gone. A picture, a number or a word says it; what is still worth knowing is under a "?".
 - Your character and the build you want are side by side on one page, *Compare*. Paste anything in either: a Path of Building
   code, a pobb.in or poe.ninja link, or choose a file. No folder to find, no order to follow.
@@ -18,8 +21,6 @@ versions [Semantic Versioning](https://semver.org).
 - Each item of the target shows which of its mods you already have, and your resistances before and after.
 - A guide with several steps lets you choose the one to compare with.
 - When a code or a link cannot be read, one sentence says what to do.
-- The items you check in the game have a word of their own in the menu, *Stash*, in place of *Items I checked*: pictures,
-  prices, their total, and a filter.
 - Pages have shorter names: *Find better*, *Craft*, *Price check*. The campaign, the loot filter, the army
   and the AI are together under *More*.
 - Settings show what matters; the rest is under *Advanced*. No key and no account is needed.

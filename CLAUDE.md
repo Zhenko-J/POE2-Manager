@@ -34,7 +34,8 @@ What an AI assistant, or anyone new to the code, must know before changing it. T
   `tools/notices/build_notices.py`.
 - No game formula in the code: stats come from PoB2 (ADR-0001).
 - No automated trade action, ever (ADR-0002). The trade site's undocumented price search is
-  allowed only as an option, off by default, one search per key press or click (ADR-0005, ADR-0011).
+  allowed only as an option, off by default, one search per key press or click (ADR-0005, ADR-0011), or one per item the
+  mouse rests on in the stash mode, as a second option of its own, off by default too (ADR-0022).
 - Never commit or package a game picture (ADR-0007): PoB2's folder or a download at run time only.
 - Affix chances: community estimates read from PoE2DB on demand, off by default; never commit one, even in a test (ADR-0010).
 - AI: optional, official access only; never read, store or relay a Claude or Gemini subscription login, never run another AI program (ADR-0008).
@@ -60,7 +61,7 @@ What an AI assistant, or anyone new to the code, must know before changing it. T
 - Every file the app keeps is a `KeptFile` (`kept.rs`): never written over when it could not be read.
 - `poe2-filter` has no internal dependency, no network, no disk; the player's loot filter is only read, the app writes its own copy (ADR-0012).
 - `poe2-guide` has no internal dependency, no network, no disk; the game's log is only read, once the player agreed, and no name or chat is kept (ADR-0013).
-- `poe2-screen` has no internal dependency, no network, no disk; the app takes one picture of the game per key press, or several a second around the mouse while the army mode is on, and never writes or sends one (ADR-0015, ADR-0019).
+- `poe2-screen` has no internal dependency, no network, no disk; the app takes several pictures of the game a second while the stash mode or the army mode is on, none otherwise, and never writes or sends one (ADR-0015, ADR-0019, ADR-0022).
 - `poe2-army` has no internal dependency, no network, no disk; its model is an estimate of ours, the one exception to ADR-0001 (ADR-0016).
 - `poe2-mcp` does only the protocol (no internal dependency); in `poe2 mcp` mode, stdout carries only MCP messages.
 - The binary stays thin: a function of `poe2-app` that can be tested on its own moves
