@@ -24,7 +24,7 @@ import desktop
 from fake_game import TITLE
 from stage import CASES, InUse, Mismatch, NotRun, Stage
 
-FUNCTIONS = {"card": "Item card", "keys": "Keys", "hideout": "Hideout", "prices": "Prices", "guide": "Guide panel", "first": "First run"}
+FUNCTIONS = {"card": "Item card", "keys": "Keys", "hideout": "Hideout", "prices": "Prices", "stash": "Stash mode", "guide": "Guide panel", "first": "First run"}
 USUAL_NAME = "poe2-desktop.exe"
 OLD_LOCK = 600  # seconds after which a lock was left by a program that stopped
 
@@ -155,6 +155,7 @@ class Bench:
             if self.app.prices_state()[0] == "off":
                 stage.press(self.app.keys["prices"])
                 stage.wait_for("the prices on their way", lambda: self.app.prices_state()[0] != "off", 5)
+                stage.press(self.app.keys["prices"])  # its mode is off again
         print("waiting for the prices and the pictures: a few minutes the first time")
         self.app.wait_for_prices()
 
@@ -294,6 +295,7 @@ def read_options():
     parser.add_argument("--identity", default="dev.poe2manager.overlaycheck", help="identifier of the build: its data folder")
     parser.add_argument("--pob-src", type=Path, help="src folder of Path of Building 2")
     parser.add_argument("--build", type=Path, help="a build of Path of Building 2, to have verdicts on the cards")
+    parser.add_argument("--stash", type=Path, help="stash.json: pictures of a stash that answers the mouse, for the cases of its mode")
     parser.add_argument("--pictures", type=Path, help="folder of screenshots of the game: one more case for each")
     options = parser.parse_args()
     if options.pictures:
@@ -303,6 +305,7 @@ def read_options():
     if not options.app or not options.out:
         parser.error("--app and --out are needed")
     options.app, options.out = options.app.resolve(), options.out.resolve()
+    options.stash = options.stash and options.stash.resolve()
     if any((folder / ".git").exists() for folder in (options.out, *options.out.parents)):
         parser.error("--out is inside a repository: the pictures of the game must never be committed")
     options.lock = (options.lock or options.out / "desktop-in-use.txt").resolve()

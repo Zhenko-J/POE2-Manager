@@ -6,6 +6,8 @@ description is the situation. It takes a `Stage` (see `stage.py`): `game` shows 
 windows and puts the PC back as it was.
 """
 
+import json
+import os
 import random
 import re
 import time
@@ -504,13 +506,11 @@ def offline_card(stage):
 def offline_prices(stage):
     """The key of the prices without any network."""
     stage.game()
-    stage.press(stage.app.keys["prices"])
-    said = lambda: stage.app.page(PRICES).evaluate("document.getElementById('totals').innerText").strip()
-    stage.wait_for("something over the game", lambda: stage.app.shown("prices"), 5)
-    stage.wait_for("the reason", lambda: "again" in said(), 20)
-    stage.pause(0.3)
-    stage.proof()
-    return said()
+    with stash_mode(stage) as page:
+        stage.wait_for("the reason", lambda: "again" in page.evaluate(TOTALS), 20)
+        stage.pause(0.3)
+        stage.proof_with(page)
+        return page.evaluate(TOTALS)
 
 
 # --- The way to the hideout ------------------------------------------------------------------------
@@ -630,13 +630,41 @@ LABELS = """(() => {
 })()"""
 
 
-def show_prices(stage):
-    """Presses the key, and answers how long the prices took."""
-    at = stage.press(stage.app.keys["prices"], hold=0.08)
-    stage.wait_for("something over the game", lambda: stage.app.shown("prices"), 10)
-    seen = time.time() - at
-    stage.pause(0.15)
-    return seen
+TOTALS = "(document.getElementById('totals')?.innerText ?? '').trim().replaceAll('\\n', ' · ')"
+
+
+@contextmanager
+def stash_mode(stage):
+    """The mode, from a press of its key to the next one. Answers the page that draws over the game."""
+    key = stage.app.keys["prices"]
+    stage.press(key, hold=0.08)
+    try:
+        stage.wait_for("something over the game", lambda: stage.app.shown("prices"), 10)
+        yield stage.app.page(PRICES)
+    finally:
+        if stage.app.shown("prices") and stage.windows[0].is_ready():
+            stage.front(stage.windows[0])
+            stage.keys_taken()
+            stage.press(key, hold=0.08)
+    stage.wait_for("nothing left over the game", lambda: not stage.app.shown("prices"), 2)
+
+
+def written(page):
+    """The labels with a price: the others are only marks."""
+    return [one for one in page.evaluate(LABELS) if one["text"]]
+
+
+def wait_for_prices(stage, page):
+    """The prices, once no more of them come, and how long the first ones took."""
+    start = time.monotonic()
+    labels = stage.wait_for("a price", lambda: written(page), 15)
+    seen = time.monotonic() - start
+    while True:
+        stage.pause(0.8)
+        now = written(page)
+        if len(now) == len(labels):
+            return now, seen
+        labels = now
 
 
 @lru_cache
@@ -710,11 +738,10 @@ def compare(placed, labels, values, divine, case_side):
 
 
 def judge_prices(stage, placed, values, divine):
-    seen = show_prices(stage)
-    page = stage.app.page(PRICES)
-    labels = page.evaluate(LABELS)
-    said = page.evaluate("document.getElementById('totals').innerText.replaceAll('\\n', ' · ')")
-    stage.proof()
+    with stash_mode(stage) as page:
+        labels, seen = wait_for_prices(stage, page)
+        said = page.evaluate(TOTALS)
+        stage.proof_with(page)
     height = stage.windows[0].client.height
     right, wrong, missed, extra = compare(placed, labels, values, divine, height * scenes.CASE)
     stage.measure(shown_after_s=seen, right=len(right), wrong=wrong, missed=missed, on_nothing=extra, totals=said)
@@ -737,20 +764,21 @@ def labels_in_a_window(stage):
     return judge_prices(stage, *stash(stage, rect=Rect(left, top, left + 1600, top + 900), mode="windowed"))
 
 
-@case("prices/interrupted", "the item's card; then the prices at the next press, not at the one after", app="prices")
+@case("prices/interrupted", "the item's card each time; one press more or less changes nothing to the next", app="prices")
 def interrupted(stage):
     """The key of the prices, and the key of the item before the prices came: five times."""
     stage.game([CURRENCY])
+    key = stage.app.keys["prices"]
     for wait in (0.02, 0.1, 0.2, 0.3, 0.45):
-        stage.press(stage.app.keys["prices"], hold=0.02)
+        stage.press(key, hold=0.02)
         stage.pause(wait)
         stage.check()
-        stage.pause(0.6)
         stage.press("escape")
-        stage.pause(0.4)
-        show_prices(stage)
-        stage.press("escape")
-        stage.pause(0.4)
+        stage.wait_for("the mark of the mode", lambda: stage.app.shown("prices"), 3)
+        stage.press(key, hold=0.02)
+        stage.wait_for("nothing left over the game", lambda: not stage.app.shown("prices"), 2)
+        stage.pause(0.3)
+        stage.expect(not stage.app.shown("prices"), "the prices came back")
     return "five times out of five"
 
 
@@ -760,43 +788,37 @@ def black(stage):
     return sentence(stage, "black", "indowed")
 
 
-@case("prices/nothing-priced", "a sentence that says so", app="prices")
+@case("prices/nothing-priced", "the mark of the mode alone, with the key that stops it", app="prices")
 def nothing_priced(stage):
     """A game that shows no item."""
-    return sentence(stage, "grey", "No item")
+    return sentence(stage, "grey", "Stop it with")
 
 
 def sentence(stage, colour, words):
     stage.game(colour=colour)
-    show_prices(stage)
-    said = stage.app.page(PRICES).evaluate("document.getElementById('totals').innerText.trim()")
-    stage.proof()
+    with stash_mode(stage) as page:
+        stage.pause(0.8)
+        said = page.evaluate(TOTALS)
+        stage.proof_with(page)
     stage.expect(words in said, f"it says: {said!r}")
     return said
 
 
-WAYS_OUT["second-press"] = ("the same key again", lambda stage: stage.press(stage.app.keys["prices"], hold=0.08))
-
-
-def prices_hidden_by(way):
-    def hidden(stage):
-        stash(stage, wanted=8)
-        times = []
-        for _ in range(1 if way == "other-window" else 3):
-            show_prices(stage)
-            stage.proof()
-            stage.pause(0.3)
-            times.append(time_to_leave(stage, "prices", way))
-            stage.pause(0.3)
-            stage.expect(not stage.app.shown("prices"), "the prices came back")
-        stage.measure(slowest_s=max(times))
-        return f"gone each time, {max(times):.2f} s at most"
-
-    return hidden
-
-
-for _way, (_words, _) in WAYS_OUT.items():
-    case(f"prices/hidden-by-{_way}", "the prices leave within 2 seconds, and stay away", app="prices", situation=f"Prices on the screen, then {_words}.")(prices_hidden_by(_way))
+@case("prices/other-window", "nothing over the other window; the prices again with the game", app="prices")
+def prices_beside(stage):
+    """Another window comes in front of the prices, then the game again."""
+    stash(stage, wanted=8)
+    with stash_mode(stage) as page:
+        wait_for_prices(stage, page)
+        left = time_to_leave(stage, "prices", "other-window")
+        stage.pause(0.5)
+        stage.expect(not stage.app.shown("prices"), "the prices came back over the other window")
+        stage.front(stage.windows[0])
+        back = time.monotonic()
+        stage.wait_for("the prices again", lambda: stage.app.shown("prices") and written(page), 3)
+        back = time.monotonic() - back
+        stage.measure(gone_after_s=left, back_after_s=back)
+    return f"gone after {left:.2f} s, back after {back:.2f} s"
 
 
 def add_pictures(folder):
@@ -812,16 +834,228 @@ def prices_on(file):
             width, height = picture.size
         smaller = min(1, screen.width / width, screen.height / height)
         stage.game(picture=file, rect=Rect(screen.left, screen.top, screen.left + round(width * smaller), screen.top + round(height * smaller)))
-        seen = show_prices(stage)
-        page = stage.app.page(PRICES)
-        labels = page.evaluate(LABELS)
-        said = page.evaluate("document.getElementById('totals').innerText.replaceAll('\\n', ' · ')")
-        stage.proof()
+        with stash_mode(stage) as page:
+            labels, seen = wait_for_prices(stage, page)
+            said = page.evaluate(TOTALS)
+            stage.proof_with(page)
         stage.measure(shown_after_s=seen, labels=[one["text"] for one in labels], drawn_at=round(smaller, 3))
         stage.expect(labels, f"no price: {said}")
         return f"{len(labels)} prices after {seen:.1f} s. {said}"
 
     return on_picture
+
+
+# --- The stash mode --------------------------------------------------------------------------------
+
+CARD_TEXT = "document.getElementById('card').hidden ? '' : document.getElementById('card').innerText"
+CARD_BOX = """(() => {
+  const card = document.getElementById("card");
+  if (card.hidden) return null;
+  const { left, top, right, bottom } = card.getBoundingClientRect(), scale = window.devicePixelRatio;
+  return [left, top, right, bottom].map((side) => side * scale);
+})()"""
+MARKS = "document.querySelectorAll('#labels .unseen').length"
+
+
+@contextmanager
+def open_stash(stage):
+    """The mode over the pictures of `--stash`, with an empty list. Answers the page, and the tabs."""
+    file = stage.options.stash
+    if not file:
+        raise NotRun("no pictures of a stash (--stash)")
+    tabs = json.loads(file.read_text("utf-8"))["tabs"]
+    with Image.open(file.parent / tabs[0]["picture"]) as picture:
+        width, height = picture.size
+    screen = desktop.primary_screen()
+    if screen.width < width or screen.height < height:
+        raise NotRun("the pictures of the stash are larger than the screen")
+    stage.app.main("remove_from_stash")
+    stage.game(stash=file, rect=Rect(screen.left, screen.top, screen.left + width, screen.top + height))
+    away(stage)
+    with stash_mode(stage) as page:
+        yield page, tabs
+
+
+def is_over(label, rect, edge=4):
+    left, top, width, height = rect
+    return left + edge < label["left"] < left + width - edge and top + edge < label["top"] < top + height - edge
+
+
+def away(stage):
+    game = stage.windows[0].client
+    stage.aim((game.left + game.right) / 2, game.top + game.height * 0.6)
+
+
+def next_tab(stage):
+    game = stage.windows[0].client
+    stage.click(game.left + 300, game.top + 60)
+    away(stage)
+
+
+def tab_of(stage, name):
+    return next((tab for tab in stage.app.main("get_stash")["tabs"] if tab["name"] == name), None)
+
+
+def item_at(stage, place, title):
+    """The item of the list the app has there."""
+    for item in stage.app.main("get_stash")["items"]:
+        there = item["place"] or {}
+        if item["title"] == title and all(there.get(side) == value for side, value in (place or {}).items()):
+            return item
+    return None
+
+
+@case("stash/tab", "its name, its size, a mark on each item not seen yet; recorded in the app", app="prices")
+def stash_tab(stage):
+    """A tab of gear, just opened."""
+    with open_stash(stage) as (page, tabs):
+        start = time.monotonic()
+        name = tabs[0]["name"]
+        tab = stage.wait_for(f"the tab {name} in the list of the app", lambda: tab_of(stage, name), 10)
+        known = time.monotonic() - start
+        marks = stage.wait_for("a mark on the items", lambda: page.evaluate(MARKS), 3)
+        stage.proof_with(page)
+        said = page.evaluate(TOTALS)
+        width = stage.windows[0].client.width
+        lost = [one for one in page.evaluate(LABELS) if width * 0.36 < one["left"] < width * 0.65]
+        stage.expect(not lost, f"on the scenery, between the stash and the inventory: {lost}")
+        stage.expect(tab["columns"] == tabs[0]["columns"], f"{tab['columns']} columns")
+        stage.expect(marks == len(tab["unknown"]), f"{marks} marks for {len(tab['unknown'])} places not read")
+        stage.measure(recorded_after_s=known, marks=marks)
+    return f"{name}, {marks} items to look at, after {known:.1f} s. {said}"
+
+
+@case("stash/hover", "a card with its name in 3 seconds, away from the game's own; kept at its place, at once the second time", app="prices")
+def stash_hover(stage):
+    """The mouse goes on each item, leaves, and comes back."""
+    with open_stash(stage) as (page, tabs):
+        stage.wait_for("the tab in the list of the app", lambda: tab_of(stage, tabs[0]["name"]), 10)
+        seen = []
+        for number, item in enumerate(tabs[0]["hovered"]):
+            game, (left, top, width, height) = stage.windows[0].client, item["rect"]
+            on = (game.left + left + width / 2, game.top + top + height / 2)
+            shown = lambda: item["title"].lower() in page.evaluate(CARD_TEXT).lower()
+            times = []
+            for _ in range(2):
+                stage.aim(*on)
+                start = time.monotonic()
+                stage.wait_for(f"the card of {item['title']}", shown, 6)
+                times.append(time.monotonic() - start)
+                stage.pause(0.3)
+                box = page.evaluate(CARD_BOX)
+                over = box[0] < left + width and left < box[2] and box[1] < top + height and top < box[3]
+                stage.expect(not over, f"the card {box} is over the item {item['rect']}")
+                on_panel = [one for one in page.evaluate(LABELS) if is_over(one, item["panel"])]
+                stage.expect(not on_panel, f"over the panel of the game: {on_panel}")
+                if len(times) == 1:
+                    stage.proof_with(page, f"-{number}")
+                text = page.evaluate(CARD_TEXT)
+                away(stage)
+                stage.wait_for("the card gone", lambda: not page.evaluate(CARD_TEXT), 2)
+            if item["place"]:
+                kept = item_at(stage, item["place"], item["title"])
+                stage.expect(kept, f"{item['title']} is not in the list of the app, or not at its place")
+                missing = [mod for mod in item["mods"] if mod not in kept["text"]]
+                stage.expect(not missing, f"not read: {missing}")
+            seen.append(f"{item['title']}: {times[0]:.1f} s, then {times[1]:.1f} s ({' / '.join(text.split(chr(10)))})")
+            stage.measure(**{f"card_{number}_s": times[0], f"card_{number}_again_s": times[1]})
+    return "; ".join(seen)
+
+
+@case("stash/key", "one copy, its card; the item stays at its place in the list, once", app="prices")
+def stash_key(stage):
+    """The key of the item, pressed on an item of the stash while the mode is on."""
+    with open_stash(stage) as (page, tabs):
+        stage.wait_for("the tab in the list of the app", lambda: tab_of(stage, tabs[0]["name"]), 10)
+        item = next(one for one in tabs[0]["hovered"] if "text" in one and one["place"])
+        game, (left, top, width, height) = stage.windows[0].client, item["rect"]
+        stage.aim(game.left + left + width / 2, game.top + top + height / 2)
+        stage.wait_for("its card", lambda: item["title"].lower() in page.evaluate(CARD_TEXT).lower(), 6)
+        card = stage.check()
+        stage.expect(item["title"] in card.said(), f"the card says: {card.said()}")
+        kept = item_at(stage, item["place"], item["title"])
+        alike = [one for one in stage.app.main("get_stash")["items"] if one["title"] == item["title"]]
+        stage.expect(kept and kept["source"] == "copied", f"in the list: {[(one['source'], one['place']) for one in alike]}")
+        stage.expect(len(alike) == 1, f"{len(alike)} times in the list")
+        stage.proof_with(page)
+    return f"{card.said()} · in the list: {kept['source']}, {kept['place']}"
+
+
+@case("stash/tabs", "no price of the last tab left on the next one; each tab kept, and known again", app="prices")
+def stash_tabs(stage):
+    """From a tab to the next ones, then the first one again."""
+    with open_stash(stage) as (page, tabs):
+        seen, first = [], None
+        for turn in [*tabs, tabs[0]]:
+            left_at = lambda: [one for one in page.evaluate(LABELS) if one["left"] < stage.windows[0].client.height * 0.6]
+            if turn["name"] is None:
+                stage.wait_for("nothing left on the closed stash", lambda: not left_at(), 3)
+            else:
+                tab = stage.wait_for(f"the tab {turn['name']} in the list", lambda: tab_of(stage, turn["name"]), 12)
+                stage.pause(1.5)
+                held = [one for one in stage.app.main("get_stash")["items"] if (one["place"] or {}).get("tab") == tab["id"]]
+                stage.proof_with(page, f"-{turn['name']}")
+                seen.append(f"{turn['name']}: {len(held)} items, {len(tab['unknown'])} to look at, {len(left_at())} marks")
+                stage.measure(**{turn["name"]: sorted(f"{one['title']} ×{one['count']}" for one in held)})
+                first = first or tab["id"]
+            before = [(round(one["left"]), round(one["top"])) for one in left_at()]
+            start = time.monotonic()
+            next_tab(stage)
+            stage.wait_for("the last prices gone", lambda: not before or [(round(one["left"]), round(one["top"])) for one in left_at()] != before, 3)
+            seen[-1] += f", gone {time.monotonic() - start:.2f} s after the mouse went to click" if turn["name"] else ""
+        names = [tab["name"] for tab in stage.app.main("get_stash")["tabs"]]
+        stage.expect(sorted(names) == sorted(one["name"] for one in tabs if one["name"]), f"the tabs of the list: {names}")
+        stage.expect(tab_of(stage, tabs[0]["name"])["id"] == first, "the first tab was taken for another one")
+    return "; ".join(seen)
+
+
+@case("stash/mouse-stays", "the tab without a grid is priced and kept, the mouse still on its name", app="prices")
+def stash_mouse_stays(stage):
+    """A click on the name of each tab, down to one without a grid, and the mouse left there."""
+    with open_stash(stage) as (page, tabs):
+        game = stage.windows[0].client
+        for at, turn in enumerate(tabs):
+            if at:
+                stage.click(game.left + 300, game.top + 60)
+            tab = stage.wait_for(f"the tab {turn['name']} in the list", lambda turn=turn: tab_of(stage, turn["name"]), 12)
+            if tab["columns"] == 0:
+                break
+        stage.expect(tab["columns"] == 0, "no tab without a grid in the pictures")
+        kept = lambda: [one for one in stage.app.main("get_stash")["items"] if (one["place"] or {}).get("tab") == tab["id"]]
+        stage.wait_for("its items in the list", kept, 8)
+        stage.pause(0.5)
+        stage.proof_with(page)
+        return f"{turn['name']}: {len(kept())} items, {len(written(page))} prices over the game"
+
+
+@case("stash/cost", "less than a tenth of the processor at rest, less than a quarter while hovering", app="prices")
+def stash_cost(stage):
+    """The processor used by the app: without the mode, with it, and while the mouse goes over the items."""
+
+    def used(seconds, act=lambda: None):
+        before, start = stage.app.tree.busy(), time.monotonic()
+        while time.monotonic() - start < seconds:
+            act()
+            stage.pause(0.1)
+        return (stage.app.tree.busy() - before) / (time.monotonic() - start) / os.cpu_count() * 100
+
+    with open_stash(stage) as (page, tabs):
+        stage.wait_for("the tab in the list of the app", lambda: tab_of(stage, tabs[0]["name"]), 10)
+        stage.pause(3)
+        rest = used(6)
+        places, turn = [item["rect"] for item in tabs[0]["hovered"]], count()
+
+        def hover():
+            left, top, width, height = places[next(turn) % len(places)]
+            game = stage.windows[0].client
+            stage.aim(game.left + left + width / 2, game.top + top + height / 2)
+            stage.pause(1)
+
+        busy = used(9, hover)
+    without = used(4)
+    stage.measure(without=without, at_rest=rest, hovering=busy)
+    stage.expect(rest - without < 10 and busy - without < 25, f"{rest:.1f} % at rest, {busy:.1f} % while hovering, {without:.1f} % without the mode")
+    return f"{without:.1f} % of the processor without the mode, {rest:.1f} % with it, {busy:.1f} % while hovering"
 
 
 # --- The panel of the guide ------------------------------------------------------------------------

@@ -584,6 +584,12 @@ class ProgramTree:
         kernel32.QueryInformationJobObject(self._job, 1, ctypes.byref(counts), ctypes.sizeof(counts), None)
         return counts.active
 
+    def busy(self):
+        """Seconds of processor they used together since they started."""
+        counts = JOBCOUNTS()
+        kernel32.QueryInformationJobObject(self._job, 1, ctypes.byref(counts), ctypes.sizeof(counts), None)
+        return (counts.times[0] + counts.times[1]) / 1e7
+
     def end(self, wait=5):
         kernel32.TerminateJobObject(self._job, 1)
         end = time.monotonic() + wait
