@@ -1098,6 +1098,8 @@ export default {
   "In the game, press this key and move the mouse over your stash": "En el juego, pulsa esta tecla y pasa el ratón por tu alijo",
   "Not read yet: {0#}": "Sin leer: {0}",
   "Not read yet: in the game, move the mouse over it": "Sin leer: en el juego, pasa el ratón por encima",
+  "Not read yet: open it in the game": "Sin leer: ábrelo en el juego",
+  "Empty: {0}": "Vacío: {0}",
   "Remove this tab…": "Quitar esta pestaña…",
   "Remove this tab and its items from the list?": "¿Quitar esta pestaña y sus objetos de la lista?",
   "Keep the items you check in game": "Guardar los objetos que compruebas en el juego",

@@ -1098,6 +1098,8 @@ export default {
   "In the game, press this key and move the mouse over your stash": "ゲーム内でこのキーを押し、スタッシュの上でマウスを動かしてください",
   "Not read yet: {0#}": "未読み取り：{0}",
   "Not read yet: in the game, move the mouse over it": "未読み取り：ゲーム内でこの上にマウスを動かしてください",
+  "Not read yet: open it in the game": "未読み取り：ゲーム内で開いてください",
+  "Empty: {0}": "空き：{0}",
   "Remove this tab…": "このタブを外す…",
   "Remove this tab and its items from the list?": "このタブとその中のアイテムをリストから外しますか？",
   "Keep the items you check in game": "ゲーム内で確認したアイテムを残す",

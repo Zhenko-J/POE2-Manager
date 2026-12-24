@@ -1098,6 +1098,8 @@ export default {
   "In the game, press this key and move the mouse over your stash": "게임에서 이 키를 누르고 보관함 위로 마우스를 움직이세요",
   "Not read yet: {0#}": "아직 읽지 않음: {0}",
   "Not read yet: in the game, move the mouse over it": "아직 읽지 않음: 게임에서 이 위로 마우스를 움직이세요",
+  "Not read yet: open it in the game": "아직 읽지 않음: 게임에서 여세요",
+  "Empty: {0}": "비어 있음: {0}",
   "Remove this tab…": "이 탭 제거…",
   "Remove this tab and its items from the list?": "이 탭과 그 안의 아이템을 목록에서 제거할까요?",
   "Keep the items you check in game": "게임에서 확인한 아이템 보관",

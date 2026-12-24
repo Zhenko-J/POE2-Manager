@@ -1098,6 +1098,8 @@ export default {
   "In the game, press this key and move the mouse over your stash": "В игре нажмите эту клавишу и проведите мышью по тайнику",
   "Not read yet: {0#}": "Ещё не прочитано: {0}",
   "Not read yet: in the game, move the mouse over it": "Ещё не прочитано: в игре наведите мышь на это место",
+  "Not read yet: open it in the game": "Ещё не прочитано: откройте в игре",
+  "Empty: {0}": "Пусто: {0}",
   "Remove this tab…": "Убрать эту вкладку…",
   "Remove this tab and its items from the list?": "Убрать эту вкладку и её предметы из списка?",
   "Keep the items you check in game": "Хранить предметы, проверенные в игре",

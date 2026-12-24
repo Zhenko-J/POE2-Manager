@@ -1097,6 +1097,8 @@ Place unknown
 In the game, press this key and move the mouse over your stash
 Not read yet: {0#}
 Not read yet: in the game, move the mouse over it
+Not read yet: open it in the game
+Empty: {0}
 Remove this tab…
 Remove this tab and its items from the list?
 Keep the items you check in game

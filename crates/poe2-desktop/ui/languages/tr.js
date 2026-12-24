@@ -1098,6 +1098,8 @@ export default {
   "In the game, press this key and move the mouse over your stash": "Oyunda bu tuşa bas ve fareyi deponun üzerinde gezdir",
   "Not read yet: {0#}": "Henüz okunmadı: {0}",
   "Not read yet: in the game, move the mouse over it": "Henüz okunmadı: oyunda fareyi üzerinde gezdir",
+  "Not read yet: open it in the game": "Henüz okunmadı: oyunda aç",
+  "Empty: {0}": "Boş: {0}",
   "Remove this tab…": "Bu sekmeyi kaldır…",
   "Remove this tab and its items from the list?": "Bu sekme ve içindeki eşyalar listeden kaldırılsın mı?",
   "Keep the items you check in game": "Oyunda kontrol ettiğin eşyaları sakla",

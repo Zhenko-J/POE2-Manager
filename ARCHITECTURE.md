@@ -362,6 +362,10 @@ overlay never waits. *Update prices* uses poe.ninja only (`PriceRequest::Referen
 the list (ADR-0005), *Find similar items* only opens the player's browser.
 `stash.js` draws the tabs of the answer of `get_stash`: an item with a `place` goes in the grid of its tab (`stash-grid.js`),
 one without, or in a tab that is gone, under *Place unknown*. The `unknown` places of a tab are drawn as "not read yet".
+A tab without a grid (`columns` 0) is drawn from the data alone, no tab is known by name in the page. Places are then
+`x, y, w, h`, shares of the panel whose shape is `ratio`; `slots` are its empty frames, each with the `item` that goes there or
+null, and an item whose middle is in a slot takes its place; `pages` (`id, name, read`) are the parts the game shows one at a
+time, `page` saying which one a place is in. Everything is optional: an item without a place goes in a row under the drawing.
 Many `stash-updated` in a row make one reading, and a node is made again only when its item changed. A list without any tab, as
 saved before them, is drawn as one list. `prices.js` and `stash.js` are ready for a price searched on hover, with a notice of its own; the app
 does not do it, and the page says nothing of it while `get_price_settings` has no `hover_search`.

@@ -1098,6 +1098,8 @@ export default {
   "In the game, press this key and move the mouse over your stash": "Drücke im Spiel diese Taste und fahre mit der Maus über deine Truhe",
   "Not read yet: {0#}": "Noch nicht gelesen: {0}",
   "Not read yet: in the game, move the mouse over it": "Noch nicht gelesen: Fahre im Spiel mit der Maus darüber",
+  "Not read yet: open it in the game": "Noch nicht gelesen: Öffne es im Spiel",
+  "Empty: {0}": "Leer: {0}",
   "Remove this tab…": "Dieses Fach entfernen…",
   "Remove this tab and its items from the list?": "Dieses Fach und seine Gegenstände aus der Liste entfernen?",
   "Keep the items you check in game": "Im Spiel geprüfte Gegenstände behalten",

@@ -1098,6 +1098,8 @@ export default {
   "In the game, press this key and move the mouse over your stash": "ในเกม กดปุ่มนี้แล้วเลื่อนเมาส์ไปบนคลังเก็บของของคุณ",
   "Not read yet: {0#}": "ยังไม่ได้อ่าน: {0}",
   "Not read yet: in the game, move the mouse over it": "ยังไม่ได้อ่าน: ในเกม เลื่อนเมาส์ไปบนไอเทมนี้",
+  "Not read yet: open it in the game": "ยังไม่ได้อ่าน: เปิดดูในเกม",
+  "Empty: {0}": "ว่าง: {0}",
   "Remove this tab…": "เอาแท็บนี้ออก…",
   "Remove this tab and its items from the list?": "เอาแท็บนี้และไอเทมในแท็บออกจากรายการหรือไม่?",
   "Keep the items you check in game": "เก็บไอเทมที่คุณตรวจสอบในเกม",

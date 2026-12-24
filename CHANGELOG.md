@@ -10,7 +10,8 @@ versions [Semantic Versioning](https://semver.org).
 - **A simpler app.** Seven words in the menu instead of seven sections and a column of numbers. Home puts your character facing
   the build you follow, and says the one thing to do next.
 - **Your stash in the app.** Your tabs as in the game, each item at its place with its picture, its stack and its price; the
-  total of each tab and of all of them, and a filter that looks everywhere at once. It takes the place of *Items I checked*.
+  total of each tab and of all of them, and a filter that looks everywhere at once. The tabs the game draws in their own way,
+  as the one for currency, are drawn that way. It takes the place of *Items I checked*.
 - Two thirds of the text is gone. A picture, a number or a word says it; what is still worth knowing is under a "?".
 - Your character and the build you want are side by side on one page, *Compare*. Paste anything in either: a Path of Building
   code, a pobb.in or poe.ninja link, or choose a file. No folder to find, no order to follow.

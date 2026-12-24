@@ -27,8 +27,10 @@ now: something better in your stash, or your place in the campaign.
 
 **Stash.** What you have in the game, tab by tab, each item at its place with its picture, its stack and its price. It is filled
 in the game: press the key of the prices, move the mouse over your items.
-- It opens on the tab you were in last. Above the grid: when it was seen, what it holds, what it is worth. A tab that is not a
-  grid, for currency, shows its items from the dearest to the cheapest.
+- It opens on the tab you were in last. Above the grid: when it was seen, what it holds, what it is worth.
+- A tab the game draws in its own way, as the one for currency, is drawn the same way: each item where it was seen. When the app
+  knows the tab, its empty slots are there too, dim, and the mouse says what goes in each; its parts are buttons above it, and
+  one never opened in the game says so. An item whose place was not seen is under the drawing.
 - A dashed place with a "?" holds something the app has not read yet: move the mouse over it in the game.
 - Click an item: its mods, its price, what it changes for you, then *Find similar items* or *Craft*. A green arrow marks what
   beats what you wear.

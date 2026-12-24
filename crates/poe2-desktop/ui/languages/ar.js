@@ -1098,6 +1098,8 @@ export default {
   "In the game, press this key and move the mouse over your stash": "في اللعبة، اضغط هذا المفتاح ومرّر الفأرة فوق مخزنك",
   "Not read yet: {0#}": "لم تُقرأ بعد: {0}",
   "Not read yet: in the game, move the mouse over it": "لم يُقرأ بعد: في اللعبة، مرّر الفأرة فوقه",
+  "Not read yet: open it in the game": "لم يُقرأ بعد: افتحه في اللعبة",
+  "Empty: {0}": "فارغ: {0}",
   "Remove this tab…": "إزالة هذا التبويب…",
   "Remove this tab and its items from the list?": "هل تريد إزالة هذا التبويب وعناصره من القائمة؟",
   "Keep the items you check in game": "احتفظ بالعناصر التي تفحصها في اللعبة",
