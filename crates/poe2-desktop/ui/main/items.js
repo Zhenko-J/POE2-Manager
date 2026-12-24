@@ -208,7 +208,7 @@ export function renderItems(sheet, does, other = null) {
   }
 
   const gear = el("div", "gear", ...slots.filter((slot) => PLACES[slot]).map((slot) => tiles.get(slot)));
-  if (toChange) gear.append(el("div", "gear-legend", el("span", "gear-mark", "≠"), el("span", "", `${toChange} to change`)));
+  if (toChange) gear.append(el("div", "gear-legend", el("span", "gear-mark", "≠"), el("span", "", `Not like the target: ${toChange}`)));
   const elsewhere = el("div", "gear-others", ...slots.filter((slot) => !PLACES[slot]).map((slot) => tiles.get(slot)));
   const panel = el("section", "panel gear-panel", gear, elsewhere);
   panel.addEventListener("pointerleave", () => show(selectedSlot));

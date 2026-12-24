@@ -1,7 +1,7 @@
 // Loot filter page: looks by price, items chosen one by one, and the rules of the player's own
 // filter. The app writes a copy; the player's file is never changed (ADR-0012).
 
-import { button, el, failed, fold, help, iconButton, loading, segments, swap, tip } from "./dom.js";
+import { button, el, failed, fold, help, iconButton, loading, note, segments, swap, tip } from "./dom.js";
 import { ago } from "./format.js";
 import { icon } from "./icons.js";
 import { closest } from "./language.js";
@@ -54,6 +54,7 @@ export function createLoot(invoke) {
   let latestFind = 0;
   let made = null; // the copy written last: { name, when }
   let unwritten = false; // choices changed since, during this visit
+  let writing = false;
   let problem = ""; // why the choices or the copy could not be written
 
   const root = el("div", "loot-tab stack");
@@ -89,7 +90,7 @@ export function createLoot(invoke) {
   function changed({ prices = false } = {}) {
     save();
     unwritten = true;
-    drawState();
+    if (!writing) drawState();
     if (prices && piles) sortAgain();
   }
 
@@ -147,7 +148,10 @@ export function createLoot(invoke) {
     label.htmlFor = picker.id;
     const parts = [label, picker];
     if (!plan.source) parts.push(help("Without a filter to start from, the items not listed here keep the look of the game."));
-    parts.push(iconButton("refresh", "Look again", start), el("span", "muted small", "Your own file is never changed."));
+    parts.push(iconButton("refresh", "Look again", async () => {
+      await start();
+      root.querySelector("#loot-source")?.focus(); // the button pressed is gone
+    }), el("span", "muted small", "Your own file is never changed."));
     if (gone) parts.push(el("span", "gap", "The filter you chose is not in the folder any more."));
     redraw(filterBox, ...parts);
 
@@ -503,8 +507,7 @@ export function createLoot(invoke) {
     if (problem) return swap(writeStatus, el("span", "status error", problem));
     if (!made) return swap(writeStatus, el("span", "muted", "Not written yet"));
     if (unwritten) return swap(writeStatus, el("span", "gap", "Changes not written yet"));
-    const said = tip(el("span", "", `Written ${ago(made.when * 1000)}`), `${made.name}\n${new Date(made.when * 1000).toLocaleString(language)}`);
-    said.tabIndex = 0;
+    const said = note(el("span", "", `Written ${ago(made.when * 1000)}`), `${made.name}\n${new Date(made.when * 1000).toLocaleString(language)}`);
     // Said in full just after the writing.
     swap(writeStatus, el("span", "positive row", icon("check"), said), ...(doneBox.firstChild ? [] : [help(IN_THE_GAME)]));
   }
@@ -520,17 +523,20 @@ export function createLoot(invoke) {
   }
 
   async function writeFilter() {
-    write.disabled = true;
+    const wasUnwritten = unwritten;
+    writing = write.disabled = true;
+    unwritten = false; // what changes from here on is not in this copy
     swap(writeStatus, el("span", "muted", "Reading the prices and writing your filter…"));
+    let why = "";
     try {
       made = await invoke("write_loot_filter", { plan });
-      unwritten = false;
       drawDone();
-      drawState();
     } catch (error) {
-      drawState(failure(error));
+      unwritten ||= wasUnwritten;
+      why = failure(error);
     }
-    write.disabled = false;
+    writing = write.disabled = false;
+    drawState(why);
     if (document.activeElement === document.body) write.focus(); // lost while it was disabled
   }
 
@@ -541,7 +547,7 @@ export function createLoot(invoke) {
       if (!started) open();
       else if (plan) {
         drawOwnList();
-        if (!write.disabled) drawState(problem);
+        if (!writing) drawState(problem);
       }
       return root;
     },

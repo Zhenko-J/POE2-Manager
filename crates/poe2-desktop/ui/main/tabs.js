@@ -4,7 +4,7 @@
 import { button, el } from "./dom.js";
 import { icon } from "./icons.js";
 
-export const SECTIONS = [
+const SECTIONS = [
   { id: "home", label: "Home", pages: [{ id: "home", label: "Home" }] },
   {
     id: "compare",

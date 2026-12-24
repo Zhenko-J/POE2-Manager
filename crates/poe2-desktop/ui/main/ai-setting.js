@@ -5,7 +5,7 @@ import { button, el, help, option, swap } from "./dom.js";
 
 export const PROVIDERS = [
   { id: "chatgpt", label: "ChatGPT plan (sign in)" },
-  { id: "claude", label: "Claude (API key)", keys: "platform.claude.com", plan: "Claude", note: " Anthropic keeps requests for 30 days." },
+  { id: "claude", label: "Claude (API key)", keys: "platform.claude.com", plan: "Claude", note: "Anthropic keeps requests for 30 days." },
   { id: "openai", label: "OpenAI (API key)", keys: "platform.openai.com" },
   { id: "gemini", label: "Gemini (API key)", keys: "aistudio.google.com", plan: "Gemini" },
 ];
@@ -77,7 +77,7 @@ export function aiSection(invoke, onChange) {
     ];
   }
 
-  function keyControls({ id, keys, plan, note = "" }) {
+  function keyControls({ id, keys, plan, note }) {
     const stored = saved[id];
     const input = el("input", "text-input");
     Object.assign(input, {
@@ -95,8 +95,9 @@ export function aiSection(invoke, onChange) {
     input.addEventListener("keydown", (event) => event.key === "Enter" && save.click());
     const forget = button("action", "Forget", () => run(() => invoke("set_ai_key", { provider: id, key: "" }), "Key forgotten"));
     return [
-      option("API key", input, `The key is encrypted for your Windows account and only sent to this provider.${note}`, save, ...(stored ? [forget] : [])),
+      option("API key", input, "The key is encrypted for your Windows account and only sent to this provider.", save, ...(stored ? [forget] : [])),
       ...(stored ? [] : [el("p", "muted small", `Create the key on ${keys}: the provider bills you for each question.`)]),
+      ...(note ? [el("p", "muted small", note)] : []),
       ...(plan && !stored ? [el("p", "muted small", `With a ${plan} subscription, use “Copy for my AI app” instead.`)] : []),
     ];
   }
@@ -105,7 +106,7 @@ export function aiSection(invoke, onChange) {
     select.value = saved.provider ?? "";
     const provider = PROVIDERS.find(({ id }) => id === saved.provider);
     if (!provider) swap(details);
-    else swap(details, ...(provider.id === "chatgpt" ? chatgptControls() : keyControls(provider)));
+    else swap(details, el("p", "muted small", WHAT_IS_SENT), ...(provider.id === "chatgpt" ? chatgptControls() : keyControls(provider)));
   }
 
   async function load() {
@@ -122,5 +123,5 @@ export function aiSection(invoke, onChange) {
   select.addEventListener("change", () => run(() => invoke("set_ai_provider", { provider: select.value || null })));
   load();
 
-  return el("section", "", option("Ask AI", select, WHAT_IS_SENT), details, status);
+  return el("section", "", option("Ask AI", select, "Optional: ask an AI about your character"), details, status);
 }

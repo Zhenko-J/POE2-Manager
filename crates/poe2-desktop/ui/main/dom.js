@@ -32,6 +32,14 @@ export function swap(parent, ...nodes) {
   if (typeof from === "number") used.setSelectionRange(from, to);
 }
 
+/** Draws `nodes` in `parent` again: the keyboard stays on the control it was on. */
+export function renew(parent, ...nodes) {
+  const controls = () => [...parent.querySelectorAll("button, summary, select, input")];
+  const at = controls().indexOf(document.activeElement);
+  swap(parent, ...nodes);
+  if (at >= 0 && !parent.contains(document.activeElement)) controls()[at]?.focus({ preventScroll: true });
+}
+
 /** A titled panel. */
 export function card(title, ...children) {
   const node = el("section", "card");
@@ -68,22 +76,24 @@ function showTip(node, text) {
     document.addEventListener("keydown", (event) => event.key === "Escape" && hideTip());
     // What it is about can be drawn again, or scroll away, under the pointer.
     document.addEventListener("pointermove", () => owner && !owner.isConnected && hideTip());
-    document.addEventListener("scroll", hideTip, true);
+    // The keyboard scrolls the page to what it reaches: the tooltip follows.
+    document.addEventListener("scroll", () => (owner && owner === document.activeElement ? placeTip() : hideTip()), true);
   }
   owner = node;
   bubble.textContent = text;
   bubble.hidden = false;
   node.setAttribute("aria-describedby", bubble.id);
-  // Once the text is in the language of the player: its size changes.
-  requestAnimationFrame(() => {
-    if (owner !== node) return;
-    const at = node.getBoundingClientRect();
-    const { width, height } = bubble.getBoundingClientRect();
-    const left = Math.min(Math.max(GAP, at.left + at.width / 2 - width / 2), window.innerWidth - width - GAP);
-    const above = at.top - height - GAP;
-    bubble.style.left = `${left}px`;
-    bubble.style.top = `${above > GAP ? above : at.bottom + GAP}px`;
-  });
+  requestAnimationFrame(placeTip); // once the text is in the language of the player: its size changes
+}
+
+function placeTip() {
+  if (!owner) return;
+  const at = owner.getBoundingClientRect();
+  const { width, height } = bubble.getBoundingClientRect();
+  const left = Math.min(Math.max(GAP, at.left + at.width / 2 - width / 2), window.innerWidth - width - GAP);
+  const above = at.top - height - GAP;
+  bubble.style.left = `${left}px`;
+  bubble.style.top = `${above > GAP ? above : at.bottom + GAP}px`;
 }
 
 /** Explains `node` under the pointer and at the keyboard: one or two short sentences. */
@@ -92,6 +102,12 @@ export function tip(node, text) {
   for (const name of ["pointerenter", "focus"]) node.addEventListener(name, show);
   for (const name of ["pointerleave", "blur"]) node.addEventListener(name, hideTip);
   return node;
+}
+
+/** The same on a plain text, which the keyboard then reaches too. */
+export function note(node, text) {
+  node.tabIndex = 0;
+  return tip(node, text);
 }
 
 /** A round "?" that says `text`. */

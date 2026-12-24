@@ -2,7 +2,7 @@
 // next. Two lines come under it only when they serve now: something better already found in the
 // game, and the campaign while the player is in it. Everything else has its own page.
 
-import { button, el, empty, failed, gain, loading, swap, tip } from "./dom.js";
+import { button, el, empty, failed, gain, loading, note, renew, swap } from "./dom.js";
 import { icon } from "./icons.js";
 import { itemNames, picture } from "./pictures.js";
 import { renderVersus } from "./versus.js";
@@ -21,6 +21,8 @@ export function createHome(invoke, { go, openSource, openTarget, targetItem, upg
   const root = el("div", "home-tab stack", news, versus, next, also);
   let state = null;
   let better = []; // items checked in the game, better than what the character wears now
+  let compared = null; // the character `better` was found for
+  let reading = 0; // a newer reading makes the older one useless
   let campaign = null; // where the player is in the campaign, once they turned the guide on
 
   function card(kind, title, ...parts) {
@@ -64,7 +66,7 @@ export function createHome(invoke, { go, openSource, openTarget, targetItem, upg
 
   function replace({ slot, item, example }) {
     const worn = item ? figure(item.rarity, el("span", "slot-item", shortName(item)), picture(itemNames(item), "next-picture"), icon("gear")) : figure("empty", el("span", "", "empty slot"), icon("gear"));
-    const wanted = figure("rare", tip(el("span", "slot-item", "A decent rare"), "What a rare you can buy today would bring, not the item of the target"), icon("upgrade"));
+    const wanted = figure("rare", note(el("span", "slot-item", "A decent rare"), "What a rare you can buy today would bring, not the item of the target"), icon("upgrade"));
     return card(
       "",
       item ? "Replace this first" : "Fill this empty slot first",
@@ -89,11 +91,11 @@ export function createHome(invoke, { go, openSource, openTarget, targetItem, upg
   }
 
   function drawNext() {
-    swap(next, ...(state.sheet ? [nextThing()] : []));
+    renew(next, ...(state.sheet ? [nextThing()] : []));
   }
 
   function drawAlso() {
-    swap(also, ...(state.sheet && better.length ? [ownedLine(better)] : []), ...(campaign?.here ? [campaignLine(campaign)] : []));
+    renew(also, ...(state.sheet && better.length ? [ownedLine(better)] : []), ...(campaign?.here ? [campaignLine(campaign)] : []));
   }
 
   function draw() {
@@ -112,29 +114,32 @@ export function createHome(invoke, { go, openSource, openTarget, targetItem, upg
       const parts = [renderVersus({ ...state, targetError }, does)];
       // No character yet is where everybody starts, not a failure.
       if (state.fatal && !/^No (character|PoB2 build)/.test(state.fatal)) parts.push(el("section", "panel", failed(state.fatal)));
-      swap(versus, ...parts);
+      renew(versus, ...parts);
     }
     drawNext();
   }
 
   /** The checked items that beat the worn ones: only those compared with the character as it is now. */
   async function readBetter() {
-    if (!state.sheet) return;
+    if (!state.sheet) return [];
     const { items } = await invoke("get_stash");
     const found = items.filter((item) => item.kind === "upgrade" && item.verdict);
     const build = found.length ? await invoke("get_build_id") : null;
-    better = found.filter((item) => item.build === build).sort((a, b) => b.verdict.gain - a.verdict.gain);
+    return found.filter((item) => item.build === build).sort((a, b) => b.verdict.gain - a.verdict.gain);
   }
 
   async function readCampaign() {
     const { on, guide } = await invoke("get_guide");
-    campaign = on ? guide : null;
+    return on ? guide : null;
   }
 
   async function readAlso() {
-    for (const result of await Promise.allSettled([readBetter(), readCampaign()])) {
-      if (result.reason) console.error("cannot read a line of the home page", result.reason);
-    }
+    const current = ++reading;
+    const [checked, place] = await Promise.allSettled([readBetter(), readCampaign()]);
+    for (const { reason } of [checked, place]) if (reason) console.error("cannot read a line of the home page", reason);
+    if (current !== reading) return; // a newer reading has the answer
+    better = checked.value ?? [];
+    campaign = place.value ?? null;
     if (root.isConnected) drawAlso();
   }
 
@@ -142,6 +147,8 @@ export function createHome(invoke, { go, openSource, openTarget, targetItem, upg
     /** `now`: `{ sheet, fatal, target, targetError }`. */
     show(now) {
       state = now;
+      if (compared !== state.sheet) better = []; // found for another character
+      compared = state.sheet;
       draw();
       drawAlso();
       readAlso();

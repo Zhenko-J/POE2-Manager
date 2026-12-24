@@ -9,7 +9,7 @@ import { createArmy } from "./army.js";
 import { createAsk } from "./ask.js";
 import { renderCompare } from "./compare.js";
 import { createCraft } from "./craft.js";
-import { button, el, empty, failed, loading, segments, swap } from "./dom.js";
+import { button, el, empty, failed, loading, renew, segments, swap } from "./dom.js";
 import { createGuide } from "./guide.js";
 import { createHome } from "./home.js";
 import { renderItems } from "./items.js";
@@ -229,7 +229,9 @@ function renderContent() {
   content.className = state.active === "tree" ? "fill" : "";
   const ofTarget = state.target && ["items", "skills"].includes(state.active);
   if (!state.sheet && !ofTarget && NEEDS_CHARACTER.includes(state.active)) swap(content, noCharacter());
-  else swap(content, activeContent());
+  // The same page drawn again, after a save for instance: the keyboard stays where it was.
+  else (content.dataset.shows === state.active ? renew : swap)(content, activeContent());
+  content.dataset.shows = state.active;
 }
 
 function renderAll() {

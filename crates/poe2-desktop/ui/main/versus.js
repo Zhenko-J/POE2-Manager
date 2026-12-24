@@ -1,7 +1,7 @@
 // The two characters face to face: the player's own and the build they follow, with the numbers
 // that decide a fight between them. Values come from PoB2, nothing is computed here.
 
-import { button, el, fold, iconButton, tip } from "./dom.js";
+import { button, el, fold, iconButton, note, tip } from "./dom.js";
 import { ago, dateTime, percent, whole } from "./format.js";
 import { icon } from "./icons.js";
 import { picture } from "./pictures.js";
@@ -44,8 +44,7 @@ function trouble(warnings, isMine) {
   // Red is for the player's own character: the target is only read.
   const worst = isMine && warnings.some((one) => one.severity === "critical") ? "critical" : "warning";
   const node = button(`trouble ${worst}`, null);
-  node.append(icon("warning"), el("span", "", String(warnings.length)));
-  node.setAttribute("aria-label", `Warnings · ${warnings.length}`);
+  node.append(icon("warning"), el("span", "", warnings.length === 1 ? "1 warning" : `${warnings.length} warnings`));
   return [tip(node, warnings.map((one) => one.message).join("\n"))];
 }
 
@@ -63,10 +62,10 @@ function face(role, sheet, onChange) {
   const name = character.ascendancy ?? character.class_name;
   const parts = [head, el("div", `face-class cls-${slug(character.class_name)}`, name), el("div", "", `Level ${character.level}`)];
   if (character.main_skill) parts.push(el("div", "face-skill", picture([character.main_skill], "inline"), el("span", "gem-name active", character.main_skill)));
+  else parts.push(el("div", "face-skill gap", "No main skill"));
   if (file && !target) {
     const saved = el("div", "muted small", `Saved ${ago(file.modified_unix * 1000)}`);
-    saved.tabIndex = 0;
-    parts.push(tip(saved, `${dateTime(file.modified_unix)}\nChanged your gear since? Save the build again in Path of Building 2.`));
+    parts.push(note(saved, `${file.name}\n${dateTime(file.modified_unix)}\nChanged your gear since? Save the build again in Path of Building 2.`));
   }
   const notes = sheet.conversion_warnings ?? [];
   if (notes.length) {
@@ -86,7 +85,7 @@ function bar(value, most, className) {
 /** One stat, the player's on the left and the target's on the right, each with its bar. */
 function statRow([label, name, read, why], sheet, target) {
   const [mine, theirs] = [read(sheet), target ? read(target) : 0];
-  if (!Math.round(mine) && !Math.round(theirs)) return [];
+  if (name !== "damage" && !Math.round(mine) && !Math.round(theirs)) return [];
   const title = el("span", `versus-label c-${name}`, label);
   if (why) title.title = why;
   if (!target) return [el("span", "versus-value", whole(mine)), title];

@@ -32,6 +32,12 @@ export function money(text) {
   return [...(ORBS[unit] ? [picture([ORBS[unit]], "inline")] : []), el("span", "", `${count} ${unit}`.trim())];
 }
 
+/** Which offers make the price: `counted` of the `alike` ones, from the cheapest. */
+function offersText(counted, alike) {
+  if (counted < alike) return `The ${counted} cheapest of ${alike} like yours`;
+  return alike === 1 ? "1 offer like yours" : `${alike} offers like yours`;
+}
+
 /** From `low` to `high`, the unit written once when it is the same. */
 function priceRange(low, high) {
   const [from, to] = [split(low.text), split(high.text)];
@@ -221,10 +227,11 @@ export function createMarket(invoke, onOption) {
   function worthNodes() {
     if (!board?.data) return [];
     const { offers: read, total, league } = board.data;
-    const range = askedFor(sorted().fits);
+    const { fits } = sorted();
+    const range = askedFor(fits);
     if (!range) return [el("strong", "market-price-big muted", "No price")];
     const how = help(`Asking prices, not sales. From the cheapest to the middle price of those like yours. Read: ${read.length} of the ${total} for sale, ${league}`);
-    const facts = el("div", "row muted", el("span", "", range.count === 1 ? "1 offer like yours" : `${range.count} offers like yours`), "·", el("span", "", "asking prices"), how);
+    const facts = el("div", "row muted", el("span", "", offersText(range.count, fits.length)), "·", el("span", "", "asking prices"), how);
     if (loosened(asked, choice)) facts.append(el("span", "gap", "Search again to see more"));
     return [el("strong", "market-price-big", ...priceRange(range.low, range.high)), facts];
   }
@@ -308,7 +315,7 @@ export function createMarket(invoke, onOption) {
       choice.mayMiss = on;
       choiceChanged();
     });
-    spare.replaceChildren(box, el("span", "", "One may be missing"));
+    spare.replaceChildren(box, el("span", "", "Also those that miss one"));
     parts.push(spare);
     if (unmatched) parts.push(el("p", "muted small", `Mods the trade site cannot search: ${unmatched}`));
     lines.replaceChildren(...parts);
@@ -456,7 +463,7 @@ export function createMarket(invoke, onOption) {
       const nodes = fits.map(offerNode);
       // Where the price given above stops.
       const { count } = askedFor(fits);
-      if (sort === "price" && count < fits.length) nodes.splice(count, 0, el("li", "market-rule", el("span", "", "More expensive")));
+      if (sort === "price" && count < fits.length) nodes.splice(count, 0, el("li", "market-rule", el("span", "", "More expensive, not counted")));
       const order = segments("Sort", SORTS, sort, (id) => {
         sort = id;
         drawOffers();

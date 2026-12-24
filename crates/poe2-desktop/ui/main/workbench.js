@@ -1,7 +1,7 @@
 // "Try a change" on the Craft page: 1 choose a change, 2 see how it is done, its chance and its
 // cost, 3 go on from the changed item, on a copy. Nothing is done in the game.
 
-import { button, el, empty, failed, fold, gain, help, loading, segments, swap, tip } from "./dom.js";
+import { button, el, empty, failed, fold, gain, help, loading, note, renew, segments, swap } from "./dom.js";
 import { whole } from "./format.js";
 
 /** Ways shown before "Show all the ways". */
@@ -28,18 +28,10 @@ export function costText(cost) {
 }
 
 /** The cheapest first; those without a known cost keep their order, after the others. */
-export function byCost(ways, prices) {
+function byCost(ways, prices) {
   return ways
     .map((way, index) => ({ way, index, cost: costOf(way, prices) }))
     .sort((a, b) => (a.cost?.exalted ?? Infinity) - (b.cost?.exalted ?? Infinity) || a.index - b.index);
-}
-
-/** Draws `nodes` in `parent` again: the keyboard stays on the control it was on. */
-export function renew(parent, ...nodes) {
-  const controls = () => [...parent.querySelectorAll("button, summary, select, input")];
-  const at = controls().indexOf(document.activeElement);
-  swap(parent, ...nodes);
-  if (at >= 0 && !parent.contains(document.activeElement)) controls()[at]?.focus({ preventScroll: true });
 }
 
 function triesText(tries) {
@@ -62,6 +54,9 @@ export function createWorkbench({ ask, orbs, dearer, pricesOf, optIn, onTry, onA
   let kind = null; // add, replace, remove or improve
   let wish = null; // the change being worked out
   let run = 0;
+  let words = ""; // looked for among the affixes
+  let finder = null; // where they are typed
+  let wasTyping = false; // when the bench was emptied
 
   const chooser = el("div", "craft-step-body");
   const level = el("div");
@@ -125,9 +120,14 @@ export function createWorkbench({ ask, orbs, dearer, pricesOf, optIn, onTry, onA
     const what = el("div", "row craft-what", placePicker());
     if (kinds.length > 1) what.append(segments("Change", kinds, kind, (id) => turnTo(id)));
     const parts = [what];
+    if (!data.choices.length) parts.push(el("p", "muted small", "PoB2 does not know the affixes of this kind of item: only removing one or raising its value can be worked out."));
     if (kind === "add" || kind === "replace") parts.push(...affixPicker(kept));
     if (kind === "improve") parts.push(valuePicker(kept));
     renew(chooser, ...parts);
+    if (wasTyping && finder?.isConnected) {
+      if (document.activeElement === document.body) finder.focus({ preventScroll: true });
+      wasTyping = false;
+    }
     if (kind === "remove") plan({ kind, index: place.index });
   }
 
@@ -177,15 +177,19 @@ export function createWorkbench({ ask, orbs, dearer, pricesOf, optIn, onTry, onA
     });
     if (kept) rows.find((row) => row.id === kept.id)?.take(kept.level);
     const list = el("div", "craft-choices", ...rows.map((row) => row.node));
-    const words = el("input", "text-input");
-    words.type = "search";
-    words.placeholder = "Find an affix";
-    words.setAttribute("aria-label", "Find an affix");
-    words.addEventListener("input", () => {
-      const asked = words.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const field = (finder = el("input", "text-input"));
+    field.type = "search";
+    field.placeholder = "Find an affix";
+    field.setAttribute("aria-label", "Find an affix");
+    const sift = () => {
+      words = field.value; // measured again, or on another line: still there
+      const asked = words.toLowerCase().split(/\s+/).filter(Boolean);
       for (const row of rows) row.node.hidden = !asked.every((word) => row.words.includes(word));
-    });
-    return [words, list];
+    };
+    field.value = words;
+    field.addEventListener("input", sift);
+    sift();
+    return [field, list];
   }
 
   function atLeast(control, ...more) {
@@ -217,11 +221,9 @@ export function createWorkbench({ ask, orbs, dearer, pricesOf, optIn, onTry, onA
     field.placeholder = String(value);
     const show = () => field.value && plan({ kind, index: place.index, value: Number(field.value) });
     field.addEventListener("change", show);
-    if (kept) {
-      field.value = String(kept.value);
-      show();
-    }
-    return atLeast(field, el("span", "muted", `${low} – ${high}`), button("action", "Show", show));
+    field.value = String(kept?.value ?? high);
+    show();
+    return atLeast(field, el("span", "muted", `${low} – ${high}`));
   }
 
   // --- 2: how it is done ---
@@ -261,7 +263,7 @@ export function createWorkbench({ ask, orbs, dearer, pricesOf, optIn, onTry, onA
     const table = el("table", "stat-table", el("tbody", "", ...shown.map((entry) => wayRow(entry, counted))));
     if (counted) {
       const tries = el("th", "num", "Tries ", help("Average over many players, each try on an item like this one: you can be luckier, or need many more."));
-      table.prepend(el("thead", "", el("tr", "", el("th", "", data.estimated ? el("span", "tag", "estimate") : ""), el("th", "num", "Chance"), tries, el("th", "num", "Cost"), el("th"))));
+      table.prepend(el("thead", "", el("tr", "", el("th", "", data.estimated ? el("span", "tag", "PoE2DB estimate") : ""), el("th", "num", "Chance"), tries, el("th", "num", "Cost"), el("th"))));
     }
     const parts = [table];
     if (sorted.length > shown.length) parts.push(el("div", "", button("action quiet", "Show all the ways", () => drawWays(ways, prices, true))));
@@ -290,7 +292,7 @@ export function createWorkbench({ ask, orbs, dearer, pricesOf, optIn, onTry, onA
 
   function recipeStep(step) {
     const line = el("div", "row", el("span", "", step.title), help(step.why));
-    if (step.chance !== null) line.append(tip(el("strong", "", chanceText(step.chance)), "Chance of one try, once the steps before have worked."));
+    if (step.chance !== null) line.append(note(el("strong", "", chanceText(step.chance)), "Chance of one try, once the steps before have worked."));
     const node = el("li", "", line);
     if (step.uses.length) node.append(orbs(step.uses));
     node.append(...dearer(step.better));
@@ -299,9 +301,14 @@ export function createWorkbench({ ask, orbs, dearer, pricesOf, optIn, onTry, onA
 
   return {
     node,
-    /** Forgets everything: another item is shown. */
-    reset() {
+    /** Forgets what was measured; `another`: for a new item, so the words typed go too. */
+    reset(another = false) {
       run += 1;
+      wasTyping ||= Boolean(finder) && document.activeElement === finder;
+      if (another) {
+        words = "";
+        wasTyping = false;
+      }
       data = place = kind = wish = null;
       swap(node);
     },

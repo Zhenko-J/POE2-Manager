@@ -2,7 +2,7 @@
 // without an AI connected, the question and the character are copied for the player's own AI app.
 
 import { PROVIDERS, WHAT_IS_SENT } from "./ai-setting.js";
-import { button, el, empty, failed, fold, help, iconButton, loading, swap, tip } from "./dom.js";
+import { button, el, empty, failed, fold, iconButton, loading, swap, tip } from "./dom.js";
 import { icon } from "./icons.js";
 
 const IDEAS = ["What should I upgrade first?", "What is my weakest point?", "Which checked item should I wear?", "How do I reach my target?"];
@@ -69,7 +69,8 @@ export function createAsk(invoke, openSettings) {
     "div",
     "ask-composer",
     box,
-    el("div", "ask-foot", el("span", "ask-note muted small", el("span", "", "An AI can be wrong. Your character is sent with the question."), help(WHAT_IS_SENT)), who, copyToo, clear),
+    el("div", "ask-foot", el("span", "ask-note"), who, copyToo, clear),
+    el("p", "muted small", el("span", "", "An AI can be wrong."), " ", el("span", "", WHAT_IS_SENT)),
   );
 
   // Without one: two ways out.

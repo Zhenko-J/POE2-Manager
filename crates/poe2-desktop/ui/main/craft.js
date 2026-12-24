@@ -2,12 +2,12 @@
 // the next step, a change to try, the other ways, what can still come. The item is a worn one, the last
 // one checked in the game, or a pasted text. Advice only: the player does every step.
 
-import { button, change, el, empty, failed, fold, gain, help, iconButton, loading, modCell, segments, swap, tip } from "./dom.js";
+import { button, change, el, empty, failed, fold, gain, help, iconButton, loading, modCell, note, renew, segments, swap } from "./dom.js";
 import { icon } from "./icons.js";
 import { createItemPicker } from "./item-picker.js";
 import { picture } from "./pictures.js";
 import { GOALS } from "./upgrades.js";
-import { chanceText, costOf, costText, createWorkbench, renew } from "./workbench.js";
+import { chanceText, costOf, costText, createWorkbench } from "./workbench.js";
 
 const NOTHING = { state: "unknown" }; // a currency without a known price
 const NO_UNIQUE = "Uniques cannot be crafted";
@@ -19,6 +19,7 @@ export function createCraft(invoke, { go }) {
   let source = null; // see item-picker.js
   let trail = []; // the sources before each change tried on a copy
   let run = 0; // a newer request makes the older answer useless
+  let regain = false; // the button just pressed is gone: the keyboard goes back to the views
   let result = null; // { report } or { error }
   let view = "next"; // what the side panel shows
   let openWay = null; // title of the way unfolded
@@ -44,6 +45,7 @@ export function createCraft(invoke, { go }) {
     onTry(text) {
       trail.push(source);
       source = { text, slot: source.slot };
+      regain = true;
       load();
     },
     onAim: () => result?.report && drawItem(result.report),
@@ -56,6 +58,7 @@ export function createCraft(invoke, { go }) {
     source = next;
     view = "next";
     prices.clear();
+    bench.reset(true);
     load();
   }
 
@@ -137,6 +140,7 @@ export function createCraft(invoke, { go }) {
           })
           .catch((error) => {
             console.error("no material prices", error);
+            for (const one of names) prices.delete(one); // asked again at the next drawing
             return {};
           });
         batch = { names, found };
@@ -192,12 +196,13 @@ export function createCraft(invoke, { go }) {
   function tierMark({ tier, tiers }) {
     if (!tier) return el("span", "muted", result.report.slot ? "special" : "–");
     const mark = el("span", `craft-tier${tier === 1 ? " best" : ""}`, el("b", "", `T${tier}`), el("span", "muted", `/${tiers}`));
-    return tip(mark, "Tier: 1 is the best");
+    mark.title = "Tier: 1 is the best";
+    return mark;
   }
 
   function affixRow(affix) {
     const text = modCell(affix, !affix.useful);
-    if (affix.fractured) text.append(" ", tip(el("span", "tag craft-from", "fractured"), "This affix is locked for good: nothing can remove it or change its value."));
+    if (affix.fractured) text.append(" ", note(el("span", "tag craft-from", "fractured"), "This affix is locked for good: nothing can remove it or change its value."));
     return el(
       "tr", isAimed(affix.side, affix.text) ? "selected" : "",
       text,
@@ -239,7 +244,7 @@ export function createCraft(invoke, { go }) {
   function drawItem(report) {
     const about = el("div", "craft-about");
     if (!report.name.includes(report.base)) about.append(el("span", "item-base", report.base));
-    about.append(report.item_level ? el("span", "", `Item level ${report.item_level}`) : tip(el("span", "gap", "Item level unknown"), "Some tiers may be out of reach."));
+    about.append(report.item_level ? el("span", "", `Item level ${report.item_level}`) : note(el("span", "gap", "Item level unknown"), "Some tiers may be out of reach."));
     if (report.slot && !source.slot) about.append(el("span", "", `measured in ${report.slot}`));
     const parts = [el("div", `item-header ${report.rarity}`, el("div", "item-name", report.name), about), itemTable(report)];
     if (!report.certain) {
@@ -255,6 +260,7 @@ export function createCraft(invoke, { go }) {
     const back = (count) => {
       source = trail[trail.length - count];
       trail.length -= count;
+      regain = true;
       load();
     };
     return [
@@ -291,7 +297,7 @@ export function createCraft(invoke, { go }) {
     const found = chances.report?.orbs.find((one) => one.uses.join() === uses.join());
     if (!found) return [];
     return [
-      fact("Chance", el("strong", "", chanceText(found.better)), el("span", "tag", "estimate")),
+      fact("Chance", el("strong", "", chanceText(found.better)), el("span", "tag", "PoE2DB estimate")),
       fact("On average", gain(found.damage, found.survival)),
     ];
   }
@@ -301,7 +307,7 @@ export function createCraft(invoke, { go }) {
 
   function dearer(names) {
     if (!names.length) return [];
-    return [el("div", "craft-dearer", tip(el("span", "muted small", "Or better"), "Dearer versions that never give the lowest tiers"), orbs(names, "small"))];
+    return [el("div", "craft-dearer", note(el("span", "muted small", "Or better"), "Dearer versions that never give the lowest tiers"), orbs(names, "small"))];
   }
 
   const titled = (tag, className, step) => el(tag, `craft-titled ${className}`.trim(), el("span", "", step.title), " ", help(step.why));
@@ -395,7 +401,7 @@ export function createCraft(invoke, { go }) {
     const title = el(
       "h3", "panel-title craft-odds-title",
       el("span", "", "What an orb brings on average"),
-      el("span", "tag", "estimate"),
+      el("span", "tag", "PoE2DB estimate"),
       help(`Community estimates published by PoE2DB, partly from before version 1.0: trust the order, not the exact numbers.${missed}`),
     );
     const tries = el("th", "num", "Tries ", help("Tries: how many orbs give 8 chances in 10 of a better item, each used on an item like this one."));
@@ -480,6 +486,10 @@ export function createCraft(invoke, { go }) {
     }));
     picker.draw(sheet.items, source);
     swap(body, ...page());
+    if (regain && views.isConnected) {
+      regain = false;
+      if (document.activeElement === document.body) views.querySelector(".active")?.focus({ preventScroll: true });
+    }
   }
 
   return {

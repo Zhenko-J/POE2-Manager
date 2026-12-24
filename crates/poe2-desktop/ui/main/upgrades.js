@@ -77,6 +77,7 @@ export function createUpgrades(invoke, { go, targetItem, onNews }) {
   let run = 0; // a newer run makes the older one stop
   const results = new Map(); // slot -> { report } or { error }
   const rows = new Map(); // slot -> its line, kept so that the keyboard stays on it
+  let wasTyping = false; // the budget, when its panel was drawn again
   let drawn = {}; // the slot, the result and the view shown on the right
 
   const goals = el("div");
@@ -201,7 +202,7 @@ export function createUpgrades(invoke, { go, targetItem, onNews }) {
     const made = report[shown];
     const lines = [];
     if (shown === "mods") lines.push(el("div", "row upgrades-alone", el("span", "", "Each mod alone"), help("Measured on a blank item: the item you wear may already have the mod.")));
-    else lines.push(gain(made.damage, made.survival), el("span", "muted small", shown === "best" ? "The best you can wear" : "A decent rare, like this one"));
+    else lines.push(gain(made.damage, made.survival), el("span", "muted small", shown === "best" ? "The best you can wear" : "A decent rare with these mods"));
     return el("div", "upgrades-answer", ...lines);
   }
 
@@ -310,7 +311,12 @@ export function createUpgrades(invoke, { go, targetItem, onNews }) {
     // The results of the other slots must not take the budget field away while the player types.
     const result = results.get(chosen);
     if (drawn.slot !== chosen || drawn.result !== result || drawn.view !== view) {
+      wasTyping ||= document.activeElement === budget;
       swap(detail, ...panel(chosen, result));
+      if (wasTyping && budget.isConnected) {
+        wasTyping = false;
+        if (document.activeElement === document.body) budget.focus({ preventScroll: true });
+      }
       drawn = { slot: chosen, result, view };
     }
     swap(body, ranking, detail);
@@ -353,9 +359,11 @@ export function createUpgrades(invoke, { go, targetItem, onNews }) {
     /** The page for the player's `sheet`; computes again when the character has changed. */
     show(live) {
       if (live !== sheet) {
+        const used = document.activeElement !== budget && root.contains(document.activeElement);
         sheet = live;
         rows.clear();
         start();
+        if (used && document.activeElement === document.body) list.querySelector(".selected")?.focus({ preventScroll: true });
       } else {
         // The target can have changed since.
         drawn = {};
