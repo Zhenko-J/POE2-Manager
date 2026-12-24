@@ -18,7 +18,8 @@ buys, sells, whispers or moves anything for you.
   breaks, and its price.
 - **How to improve an item.** Every way to craft it, with its chance and its average cost, on paper before you spend.
 - **What separates me from this build?** Paste a PoB2 code, a pobb.in or poe.ninja link, or a `.build` file.
-- **What is it worth?** Prices on your stash tabs, a list of the items you checked, a loot filter with looks by price.
+- **What is it worth?** Prices on your stash tabs and on the item under the mouse, your stash in the app, tab by tab, a loot
+  filter with looks by price.
 - **Where do I go next?** A campaign guide that follows you, and your chance to win a battle of the Conquerors.
 - **Ask AI**, only if you want it, with your own ChatGPT plan or API key.
 
@@ -46,17 +47,20 @@ Play windowed or in *Windowed Fullscreen*. These keys work only while the game i
 | Key | What it does |
 |---|---|
 | **Check an item**: `Shift` + the key left of `1` (`F6` on the keyboards that do not have it) | A card beside the item: better or worse for your character, by how much, what it breaks (resistances, attributes, spirit), and its price. Press again on a magic or rare item to open its search on the trade site |
-| **Prices on the screen**: `F2` | The price on every item of the open stash tab and of your inventory, and the total |
+| **Your stash**: `F2`, once to start, once to stop | The price on every item of the open tab and of your inventory. What the mouse goes over is kept in the app, at its place, with its usual price if it was checked before. A dot marks what was not looked at yet |
 | **Read a battle**: `F3` | Fills in the Army page from the mission or the battlefield, and says your chance to win |
 | **Go to your hideout**: `F5` | Writes `/hideout` in the chat, nothing else. A message you were typing would be sent |
 
-One key press is one copy or one picture of the game's window. On an unidentified unique, the card lists every unique it
+One key press is one copy of an item. While the stash mode is on, the app looks at the game's window; it sends nothing to it, and
+its own windows are not on your stream or screenshots. On an unidentified unique, the card lists every unique it
 could be, with its effect and its price. [What each page does](docs/pages.md).
 
 ## Known limits
 
-- The card of an item was tried once in the real game. Prices on the screen, the other keys, the campaign guide and the
+- The card of an item was tried once in the real game. Your stash, the other keys, the campaign guide and the
   Army page were tested on samples only: [what is left to check](docs/in-game-checks.md).
+- An item under the mouse is read by Windows. It needs Windows' language pack when the game is in Russian, Japanese,
+  Korean, Chinese or Thai; the key that checks an item works in every language.
 - *What to replace* does not cover jewels, flasks and charms.
 - Crafting chances are community estimates. The chance to win a battle is an estimate of ours, not Path of Building's.
 - Translations had no native reader yet: corrections are welcome in `crates/poe2-desktop/ui/languages/`.

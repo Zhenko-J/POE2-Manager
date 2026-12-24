@@ -7,6 +7,11 @@ versions [Semantic Versioning](https://semver.org).
 
 ### In the game
 
+- **Your stash.** F2 starts it, F2 stops it. The price is written on each item of the open tab, and follows when you change tab.
+  Move the mouse over an item: a small card says what similar ones are usually asked for, and the item goes in the list of
+  the app, at its place in its tab. Orange dots show what you did not look at yet. A magic or rare item needs one press of the
+  key that checks it before it has a price; the app remembers it.
+- The price of a magic or rare item is now the middle of what is asked, the absurd offers left out, not the cheapest one.
 - Every key works from the start: F2 shows the prices, F3 reads a battle, F5 goes to your hideout, and Shift with the key
   left of 1 still checks an item. Change or remove them in the settings.
 - The card of an item stands beside the panel instead of over it, shows the name at once, and leaves when you move on.
