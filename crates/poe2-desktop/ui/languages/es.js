@@ -985,6 +985,7 @@ export default {
   "Worse": "Peor",
   "Fixed": "Corregido",
   "{0} does not answer": "{0} no responde",
+  "the trade site does not answer": "el sitio de comercio no responde",
   "OK": "Aceptar",
   "Press again: search on the trade site": "Pulsa otra vez: buscar en el sitio de comercio",
   "No item under the cursor": "Ningún objeto bajo el cursor",

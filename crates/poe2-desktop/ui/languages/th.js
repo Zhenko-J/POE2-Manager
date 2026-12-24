@@ -985,6 +985,7 @@ export default {
   "Worse": "แย่กว่า",
   "Fixed": "แก้แล้ว",
   "{0} does not answer": "{0} ไม่ตอบสนอง",
+  "the trade site does not answer": "เว็บไซต์แลกเปลี่ยนไม่ตอบสนอง",
   "OK": "ตกลง",
   "Press again: search on the trade site": "กดอีกครั้ง: ค้นหาบนเว็บไซต์แลกเปลี่ยน",
   "No item under the cursor": "ไม่มีไอเทมที่ชี้อยู่",

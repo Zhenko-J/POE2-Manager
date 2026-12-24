@@ -51,7 +51,8 @@ guide panel that took the clicks of the fight, a message about full screen shown
 - Windows over the game are shown without asking for the front, let the clicks through, and grow with the game: on a
   4K screen at 100 % they are as easy to read as on a 1080p one.
 - The number of a stack is judged by its ink too: the art under it can have the shape of a digit, but it is neither as
-  white as the digits nor as well apart from what is around it. Items are placed to a part of a pixel, and a drawing of
+  white as the digits nor as well apart from what is around it. A 1 has to be clear, for the art is full of upright
+  strokes, and a unique is always one item. Items are placed to a part of a pixel, and a drawing of
   the game no longer hides the item beside it.
 - The largest tabs (24 columns) draw items at half their size and their numbers at three quarters. An orb there gives the
   span of its versions: II and III are too small to be told. In the unique tab, items on cards are read too.

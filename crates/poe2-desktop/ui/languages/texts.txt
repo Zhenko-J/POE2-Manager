@@ -985,6 +985,7 @@ Equal
 Worse
 Fixed
 {0} does not answer
+the trade site does not answer
 OK
 Press again: search on the trade site
 No item under the cursor

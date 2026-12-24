@@ -985,6 +985,7 @@ export default {
   "Worse": "悪い",
   "Fixed": "解消",
   "{0} does not answer": "{0} が応答しません",
+  "the trade site does not answer": "トレードサイトが応答しません",
   "OK": "OK",
   "Press again: search on the trade site": "もう一度押すとトレードサイトで検索",
   "No item under the cursor": "カーソルの下にアイテムがありません",

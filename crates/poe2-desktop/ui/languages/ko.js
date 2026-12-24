@@ -985,6 +985,7 @@ export default {
   "Worse": "더 나쁨",
   "Fixed": "해결됨",
   "{0} does not answer": "{0}에서 응답이 없습니다",
+  "the trade site does not answer": "거래 사이트에서 응답이 없습니다",
   "OK": "확인",
   "Press again: search on the trade site": "다시 누르면 거래 사이트에서 검색",
   "No item under the cursor": "커서 아래에 아이템이 없습니다",

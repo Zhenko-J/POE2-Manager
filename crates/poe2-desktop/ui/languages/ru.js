@@ -985,6 +985,7 @@ export default {
   "Worse": "Хуже",
   "Fixed": "Исправлено",
   "{0} does not answer": "{0} не отвечает",
+  "the trade site does not answer": "сайт торговли не отвечает",
   "OK": "ОК",
   "Press again: search on the trade site": "Нажмите ещё раз: поиск на сайте торговли",
   "No item under the cursor": "Под курсором нет предмета",

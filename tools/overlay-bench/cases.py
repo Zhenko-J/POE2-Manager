@@ -734,6 +734,23 @@ def labels_in_a_window(stage):
     return judge_prices(stage, *stash(stage, rect=Rect(left, top, left + 1600, top + 900), mode="windowed"))
 
 
+@case("prices/interrupted", "the item's card; then the prices at the next press, not at the one after", app="prices")
+def interrupted(stage):
+    """The key of the prices, and the key of the item before the prices came: five times."""
+    stage.game([CURRENCY])
+    for wait in (0.02, 0.1, 0.2, 0.3, 0.45):
+        stage.press(stage.app.keys["prices"], hold=0.02)
+        stage.pause(wait)
+        stage.check()
+        stage.pause(0.6)
+        stage.press("escape")
+        stage.pause(0.4)
+        show_prices(stage)
+        stage.press("escape")
+        stage.pause(0.4)
+    return "five times out of five"
+
+
 @case("prices/black", "a sentence that says which display option to choose", app="prices")
 def black(stage):
     """A game whose picture is black, as in exclusive full screen."""

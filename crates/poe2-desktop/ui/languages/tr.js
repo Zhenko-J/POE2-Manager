@@ -985,6 +985,7 @@ export default {
   "Worse": "Daha kötü",
   "Fixed": "Düzeltildi",
   "{0} does not answer": "{0} yanıt vermiyor",
+  "the trade site does not answer": "takas sitesi yanıt vermiyor",
   "OK": "Tamam",
   "Press again: search on the trade site": "Tekrar bas: takas sitesinde ara",
   "No item under the cursor": "İmlecin altında eşya yok",

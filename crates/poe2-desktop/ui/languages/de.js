@@ -985,6 +985,7 @@ export default {
   "Worse": "Schlechter",
   "Fixed": "Behoben",
   "{0} does not answer": "{0} antwortet nicht",
+  "the trade site does not answer": "die Handelsseite antwortet nicht",
   "OK": "OK",
   "Press again: search on the trade site": "Noch einmal drücken: auf der Handelsseite suchen",
   "No item under the cursor": "Kein Gegenstand unter dem Mauszeiger",

@@ -298,7 +298,10 @@ impl White {
         let share = (ink.white / usual.white).min(ink.apart / usual.apart / APART);
         // In grey, on an item out of reach.
         let grey = known.is_none() && seen.alike >= DIGIT;
-        if grey || (share >= AS_WHITE && seen.alike >= POOR_DIGIT) {
+        // The art is full of upright strokes: a 1 has to be clear.
+        let is_stroke = seen.digit.value == 1;
+        let enough = if is_stroke { DIGIT } else { POOR_DIGIT };
+        if grey || (share >= AS_WHITE && seen.alike >= enough) {
             Sure::Digit
         } else if share >= AS_WHITE * MAYBE {
             Sure::Maybe
@@ -557,6 +560,21 @@ mod tests {
         }
 
         assert_eq!(read_count(&screen, (0.0, 0.0), CASE), Written::Count(20));
+    }
+
+    #[test]
+    fn an_upright_stroke_of_the_art_is_not_a_one() {
+        let mut screen = item("5", 0);
+        let is_white = |x: &usize| (0..30).any(|y| screen.rgba[(y * 200 + x) * 4] > 100);
+        let end = (0..60).rev().find(is_white).expect("the digit");
+        for y in 5..19 {
+            for x in end + 5..end + 8 {
+                let at = (y * screen.width + x) * 4;
+                screen.rgba[at..at + 3].fill(230);
+            }
+        }
+
+        assert_eq!(read_count(&screen, (0.0, 0.0), CASE), Written::Unclear);
     }
 
     #[test]

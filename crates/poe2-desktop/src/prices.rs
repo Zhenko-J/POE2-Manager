@@ -249,10 +249,8 @@ impl<N: Transport, T: TradeTransport> Prices<N, T> {
                 Err(error) => PriceLine::unknown("No price", &error.to_string()),
             }
         } else {
-            PriceLine::unknown(
-                "No reference price for this item",
-                "the trade price search is off (Settings)",
-            )
+            // Nothing to say: the card offers the search on the site.
+            PriceLine::unknown("", "")
         };
         Ok(PriceAnswer {
             line,
@@ -442,9 +440,39 @@ mod tests {
 
         assert_eq!(trade.0.get(), 0);
         assert_eq!(answer.line.state, PriceState::Unknown);
+        assert_eq!(answer.line.headline, "", "the link says it all");
         let url = answer.search_url.expect("link");
         assert!(url.starts_with(TRADE_SEARCH_PREFIX), "{url}");
         assert!(url.contains("/Now?q="), "{url}");
+    }
+
+    /// A trade site that does not answer.
+    struct Silent;
+    impl TradeTransport for Silent {
+        fn send(&self, url: &str, _: Option<&str>) -> Result<TradeResponse, MarketError> {
+            Err(MarketError::Http {
+                url: url.to_owned(),
+                reason: "io: refused (os error 10061)".to_owned(),
+            })
+        }
+    }
+
+    #[test]
+    fn a_trade_site_that_does_not_answer_is_said_beside_the_link() {
+        let mut prices = Prices {
+            ninja: NinjaClient::new(Ninja),
+            trade: TradeClient::new(Silent, 0),
+            options: PriceOptions {
+                league: None,
+                trade_search: true,
+            },
+        };
+
+        let answer = prices.answer(&rare(), 1_000);
+
+        assert_eq!(answer.line.headline, "No price");
+        assert_eq!(answer.line.detail, "the trade site does not answer");
+        assert!(answer.search_url.is_some());
     }
 
     #[test]

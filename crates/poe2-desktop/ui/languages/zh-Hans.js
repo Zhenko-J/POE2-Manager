@@ -985,6 +985,7 @@ export default {
   "Worse": "更差",
   "Fixed": "已解决",
   "{0} does not answer": "{0} 没有响应",
+  "the trade site does not answer": "交易网站没有响应",
   "OK": "确定",
   "Press again: search on the trade site": "再按一次：在交易网站搜索",
   "No item under the cursor": "鼠标下没有物品",

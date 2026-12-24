@@ -88,9 +88,8 @@ window.__TAURI__.event.listen("report", ({ payload: message }) => {
   byId("candidates").hidden = !message.candidates.length;
   byId("candidates").replaceChildren(...message.candidates.map(candidate));
 
-  // Nothing found, but a search to open: the hint says it all.
-  const said = price && !(price.state === "unknown" && message.hint);
-  byId("price").hidden = !said;
+  // Without a price to look for, the search to open says it all.
+  byId("price").hidden = !price?.headline;
   byId("price").className = price?.state ?? "";
   put("price-headline", price?.headline);
   put("price-detail", price?.detail);

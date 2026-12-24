@@ -201,7 +201,11 @@ pub fn label(shortcut: &Shortcut) -> String {
         }
     }
     let key = shortcut.key.to_string();
-    let printed = virtual_key(shortcut.key).and_then(win::printed_on_key);
+    // "5" would be the one above the letters.
+    let is_numpad = key.starts_with("Numpad");
+    let printed = virtual_key(shortcut.key)
+        .filter(|_| !is_numpad)
+        .and_then(win::printed_on_key);
     let place = printed
         .filter(|c| left_of_one() == Some(shortcut.key) && !c.is_alphabetic())
         .map_or("", |_| " (left of 1)");
@@ -281,6 +285,16 @@ mod tests {
         }
         let f5 = parse("shift+F5").expect("a function key").key;
         assert_eq!((virtual_key(f5), super::number(f5)), (None, Some(0x74)));
+    }
+
+    #[test]
+    fn a_key_of_the_numpad_is_not_named_as_the_one_above_the_letters() {
+        for (name, said) in [
+            ("ctrl+numpad5", "Ctrl + Numpad5"),
+            ("ctrl+numpadadd", "Ctrl + NumpadAdd"),
+        ] {
+            assert_eq!(label(&parse(name).expect(name)), said);
+        }
     }
 
     #[test]

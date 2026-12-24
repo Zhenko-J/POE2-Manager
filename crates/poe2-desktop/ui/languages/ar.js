@@ -985,6 +985,7 @@ export default {
   "Worse": "أسوأ",
   "Fixed": "تم حلّها",
   "{0} does not answer": "{0} لا يستجيب",
+  "the trade site does not answer": "موقع التجارة لا يستجيب",
   "OK": "حسنًا",
   "Press again: search on the trade site": "اضغط مرة أخرى: البحث في موقع التجارة",
   "No item under the cursor": "لا يوجد عنصر تحت المؤشر",

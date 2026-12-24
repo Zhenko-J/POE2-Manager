@@ -596,11 +596,9 @@ fn read(tools: &Tools, picture: &Picture) -> ScreenView {
     if seen.iter().all(|item| item.found.left >= inventory)
         && let Some(tab) = left_of(picture, inventory)
     {
-        let (large, cards) = thread::scope(|scope| {
-            let cards = scope.spawn(|| unique_cards(tools, &tab));
-            let large = items(tools, &tab, HALF, HALF_NUMBERS);
-            (large, cards.join().unwrap_or_default())
-        });
+        // One after the other: each takes half of the processor, the game needs the rest.
+        let large = items(tools, &tab, HALF, HALF_NUMBERS);
+        let cards = unique_cards(tools, &tab);
         seen.extend(if cards.len() > large.len() {
             cards
         } else {
@@ -620,6 +618,8 @@ fn read(tools: &Tools, picture: &Picture) -> ScreenView {
             continue;
         };
         let (count, each) = match written {
+            // Uniques do not stack: what was read is a part of the drawing.
+            _ if rolls => (1.0, false),
             Written::Count(count) => (f64::from(count), false),
             Written::Unclear => (1.0, true),
             // A stack has a number, a key has none: the total only says it can be more.
@@ -628,7 +628,7 @@ fn read(tools: &Tools, picture: &Picture) -> ScreenView {
         if let Some(place) = place_of(size, found.left, found.top) {
             let sum = sums.entry(place).or_default();
             sum.value += span.low * count;
-            let is_missed = written == Written::Nothing && !rolls;
+            let is_missed = !rolls && written == Written::Nothing;
             sum.at_least |= each || is_missed || !span.is_exact();
             sum.about |= rolls;
         }
@@ -719,10 +719,15 @@ fn show(
     while !screen.drawn.load(Ordering::SeqCst) && start.elapsed() < DRAWN {
         thread::sleep(DRAWING);
     }
+    if !screen.is_wanted(number) {
+        return Ok(()); // another key was pressed meanwhile
+    }
     screen.visible.store(true, Ordering::SeqCst);
     set_shown(&window, true);
     if !screen.is_wanted(number) {
-        hide(app); // another key was pressed meanwhile
+        // The same, just now. Nothing is shown: the next press must not be taken as "hide it".
+        screen.visible.store(false, Ordering::SeqCst);
+        hide(app);
         return Ok(());
     }
     start = Instant::now();
