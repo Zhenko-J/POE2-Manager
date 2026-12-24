@@ -1229,5 +1229,9 @@ export default {
   "Seen {0}": "Просмотрено: {0}",
   "Place unknown": "Место неизвестно",
   "{0} × {1#}": "{0} × {1}",
-  "In the game, press this key and move the mouse over your stash": "В игре нажмите эту клавишу и проведите мышью по тайнику"
+  "In the game, press this key and move the mouse over your stash": "В игре нажмите эту клавишу и проведите мышью по тайнику",
+  "Not read yet: {0#}": "Ещё не прочитано: {0}",
+  "Not read yet: in the game, move the mouse over it": "Ещё не прочитано: в игре наведите мышь на это место",
+  "Remove this tab…": "Убрать эту вкладку…",
+  "Remove this tab and its items from the list?": "Убрать эту вкладку и её предметы из списка?"
 };

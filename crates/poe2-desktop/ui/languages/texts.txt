@@ -1229,3 +1229,7 @@ Seen {0}
 Place unknown
 {0} × {1#}
 In the game, press this key and move the mouse over your stash
+Not read yet: {0#}
+Not read yet: in the game, move the mouse over it
+Remove this tab…
+Remove this tab and its items from the list?

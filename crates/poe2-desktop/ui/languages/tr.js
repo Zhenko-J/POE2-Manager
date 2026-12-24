@@ -1229,5 +1229,9 @@ export default {
   "Seen {0}": "Son görülme: {0}",
   "Place unknown": "Yeri bilinmiyor",
   "{0} × {1#}": "{0} × {1}",
-  "In the game, press this key and move the mouse over your stash": "Oyunda bu tuşa bas ve fareyi deponun üzerinde gezdir"
+  "In the game, press this key and move the mouse over your stash": "Oyunda bu tuşa bas ve fareyi deponun üzerinde gezdir",
+  "Not read yet: {0#}": "Henüz okunmadı: {0}",
+  "Not read yet: in the game, move the mouse over it": "Henüz okunmadı: oyunda fareyi üzerinde gezdir",
+  "Remove this tab…": "Bu sekmeyi kaldır…",
+  "Remove this tab and its items from the list?": "Bu sekme ve içindeki eşyalar listeden kaldırılsın mı?"
 };

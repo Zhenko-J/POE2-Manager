@@ -98,6 +98,15 @@ export function layOut(tab, nodes) {
   return { placed: placed.map(({ node }) => node), loose: loose.map(({ node }) => node) };
 }
 
+/** The places of `tab` that hold something the app has not read: the mouse has not been over it yet. */
+export function unread(tab) {
+  return (tab.unknown ?? []).filter((place) => fits(place, tab)).map(({ column, row, width, height }) => {
+    const node = el("div", "stash-unread", "?");
+    node.style.gridArea = `${row + 1} / ${column + 1} / span ${height || 1} / span ${width || 1}`;
+    return tip(node, "Not read yet: in the game, move the mouse over it");
+  });
+}
+
 /** The frame of the grid of `tab`, empty. */
 export function frame(tab) {
   const node = el("div", tab.columns > NORMAL_COLUMNS ? "stash-grid large" : "stash-grid");

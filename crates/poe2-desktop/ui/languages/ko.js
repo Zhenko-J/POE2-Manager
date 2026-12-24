@@ -1229,5 +1229,9 @@ export default {
   "Seen {0}": "{0} 확인함",
   "Place unknown": "위치 모름",
   "{0} × {1#}": "{0} × {1}",
-  "In the game, press this key and move the mouse over your stash": "게임에서 이 키를 누르고 보관함 위로 마우스를 움직이세요"
+  "In the game, press this key and move the mouse over your stash": "게임에서 이 키를 누르고 보관함 위로 마우스를 움직이세요",
+  "Not read yet: {0#}": "아직 읽지 않음: {0}",
+  "Not read yet: in the game, move the mouse over it": "아직 읽지 않음: 게임에서 이 위로 마우스를 움직이세요",
+  "Remove this tab…": "이 탭 제거…",
+  "Remove this tab and its items from the list?": "이 탭과 그 안의 아이템을 목록에서 제거할까요?"
 };

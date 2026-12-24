@@ -1229,5 +1229,9 @@ export default {
   "Seen {0}": "شوهد {0}",
   "Place unknown": "مكان غير معروف",
   "{0} × {1#}": "{0} × {1}",
-  "In the game, press this key and move the mouse over your stash": "في اللعبة، اضغط هذا المفتاح ومرّر الفأرة فوق مخزنك"
+  "In the game, press this key and move the mouse over your stash": "في اللعبة، اضغط هذا المفتاح ومرّر الفأرة فوق مخزنك",
+  "Not read yet: {0#}": "لم تُقرأ بعد: {0}",
+  "Not read yet: in the game, move the mouse over it": "لم يُقرأ بعد: في اللعبة، مرّر الفأرة فوقه",
+  "Remove this tab…": "إزالة هذا التبويب…",
+  "Remove this tab and its items from the list?": "هل تريد إزالة هذا التبويب وعناصره من القائمة؟"
 };

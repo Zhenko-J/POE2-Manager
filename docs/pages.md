@@ -25,6 +25,7 @@ now: something better in your stash, or your place in the campaign.
 in the game: press the key of the stash, move the mouse over your items.
 - It opens on the tab you were in last. Above the grid: when it was seen, what it holds, what it is worth. A tab that is not a
   grid, for currency, shows its items from the dearest to the cheapest.
+- A dashed place with a "?" holds something the app has not read yet: move the mouse over it in the game.
 - Click an item: its mods, its price, what it changes for you, then *Find similar items* or *Craft*. A green arrow marks what
   beats what you wear.
 - *All* is one list of everything: what beats what you wear first, then by price.
@@ -32,6 +33,7 @@ in the game: press the key of the stash, move the mouse over your items.
 - *Place unknown* holds the items checked with the key, and those of a list made before the tabs were known.
 - The sums only count the items with a price, and these are asking prices, not sales.
 - Under the grid: the text for the search box of the game's stash.
+- At the bottom: take one tab out of the list, or empty it. Nothing moves in the game.
 
 **More**
 - *Campaign*: where to go next, and the permanent bonuses you missed. It reads the log the game writes, once you agree.

@@ -9,7 +9,7 @@ import { rawText } from "./items.js";
 import { hasKey, keyCap } from "./keys.js";
 import { itemTile, money } from "./market.js";
 import { createSearchText } from "./search-text.js";
-import { ALL, NOWHERE, cell, followArrows, frame, inWords, layOut, pictured, reach, sortOut, tabEntry, worthOf } from "./stash-grid.js";
+import { ALL, NOWHERE, cell, followArrows, frame, inWords, layOut, pictured, reach, sortOut, tabEntry, unread, worthOf } from "./stash-grid.js";
 
 /** The mouse can go over several items a second: the page is read again once for all of them. */
 const GATHER_MS = 250;
@@ -49,7 +49,8 @@ export function createStash(invoke, go, openKeys) {
   let lines = LINES;
   let shown = false; // the page has been opened: until then nothing is computed
   let checking = false;
-  let emptying = false; // the player is asked to confirm
+  let asking = null; // what the player is asked to confirm: ALL, or the id of a tab
+  let removable = null; // id of the tab that is open, when it is one of the game
   let loads = 0;
   let timer = null;
   const refused = new Set(); // `id build` pairs PoB2 refused: not tried again for this build
@@ -63,11 +64,8 @@ export function createStash(invoke, go, openKeys) {
   // Where the price search is turned on: Price check, on the first item that lacks a price.
   const rares = button("action", "Price rare items", () => go("market", { text: items.find(lacksPrice).text }));
   const reprice = iconButton("refresh", "Update prices", updatePrices);
-  const clear = button("action quiet", "Empty the list…", () => {
-    emptying = true;
-    draw();
-    foot.querySelector(".stash-sure button")?.focus();
-  });
+  const clear = button("action quiet", "Empty the list…", () => ask(ALL));
+  const drop = button("action quiet", "Remove this tab…", () => ask(removable));
   const search = el("input", "text-input stash-filter");
   search.type = "search";
   search.placeholder = "Filter";
@@ -228,30 +226,40 @@ export function createStash(invoke, go, openKeys) {
     renew(worth, ...parts);
   }
 
-  function drawFoot() {
-    if (!items.length) {
-      swap(foot, keep);
+  /** Asks before taking `what` out of the list: everything, or a tab. */
+  function ask(what) {
+    asking = what;
+    draw();
+    foot.querySelector(".stash-sure button")?.focus();
+  }
+
+  /** `tab`: the one that is open, when it is one of the game. */
+  function drawFoot(tab) {
+    if (asking === null || (asking !== ALL && asking !== tab?.id)) {
+      const ends = kept("ends", "", () => el("div", "row stash-ends"));
+      removable = tab?.id ?? null;
+      swap(ends, ...(tab ? [drop] : []), ...(items.length ? [clear] : []));
+      swap(foot, keep, ...(items.length ? [keyCap("check")] : []), ...(ends.childElementCount ? [ends] : []));
       return;
     }
-    if (!emptying) {
-      swap(foot, keep, keyCap("check"), clear);
-      return;
-    }
+    const all = asking === ALL;
     const cancel = button("action", "Cancel", () => {
-      emptying = false;
+      asking = null;
       draw();
-      clear.focus();
+      (all ? clear : drop).focus();
     });
-    const sure = button("action", "Remove all", () => {
-      emptying = false;
-      act(() => invoke("remove_from_stash", {}));
+    const sure = button("action", all ? "Remove all" : "Remove", () => {
+      asking = null;
+      act(() => (all ? invoke("remove_from_stash", {}) : invoke("remove_stash_tab", { id: tab.id })));
     });
-    renew(foot, el("div", "row stash-sure", el("span", "gap", `Remove all ${items.length} items from the list?`), cancel, sure));
+    const question = all ? `Remove all ${items.length} items from the list?` : "Remove this tab and its items from the list?";
+    renew(foot, el("div", "row stash-sure", el("span", "gap", question), cancel, sure));
   }
 
   /** Opens the tab `id`, on the item `item` when there is one. */
   function open(id, item = null) {
     opened = id;
+    asking = null;
     selected = item;
     lines = LINES;
     draw();
@@ -280,6 +288,7 @@ export function createStash(invoke, go, openKeys) {
   function drawHead(tab, found) {
     const parts = [el("h2", "", nameOf(tab)), el("span", "muted small", counted(found))];
     if (tab.read) parts.push(el("span", "muted small", `Seen ${ago(tab.read * 1000)}`));
+    if (tab.unknown?.length) parts.push(el("span", "small stash-left", `Not read yet: ${tab.unknown.length}`));
     const sum = worthOf(found);
     if (sum) parts.push(el("strong", "stash-price", ...money(inWords(sum))));
     swap(head, ...parts);
@@ -298,7 +307,8 @@ export function createStash(invoke, go, openKeys) {
     const parts = [];
     if (tab.columns && tab.rows) {
       const grid = kept(`grid ${tab.id}`, `${tab.columns} ${tab.rows}`, () => frame(tab));
-      swap(grid, ...placed);
+      grid.classList.toggle("filtered", Boolean(filter));
+      swap(grid, ...kept(`unread ${tab.id}`, JSON.stringify(tab.unknown), () => unread(tab)), ...placed);
       parts.push(grid);
     }
     if (loose.length) {
@@ -340,8 +350,8 @@ export function createStash(invoke, go, openKeys) {
       return;
     }
     toggle.checked = saving;
-    if (!items.length) {
-      emptying = false;
+    if (!items.length && !tabs.length) {
+      asking = null;
       const key = hasKey("stash") ? keyCap("stash") : button("action primary", "Choose the key", openKeys);
       drawFoot();
       swap(root, el("section", "panel", empty("stash", "In the game, press this key and move the mouse over your stash", key)), status, ...below());
@@ -361,7 +371,7 @@ export function createStash(invoke, go, openKeys) {
     // What the detail shows first is what matters most in the tab.
     const chosen = inside.find((item) => item.id === selected) ?? order[0]?.item;
     drawBar(items.filter(matches));
-    drawFoot();
+    drawFoot(tab);
     if (tabs.length) drawTabs(held, id);
     if (tab) {
       drawHead(tab, inside.filter(matches));

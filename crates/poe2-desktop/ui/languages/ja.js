@@ -1229,5 +1229,9 @@ export default {
   "Seen {0}": "最終確認：{0}",
   "Place unknown": "場所不明",
   "{0} × {1#}": "{0} × {1}",
-  "In the game, press this key and move the mouse over your stash": "ゲーム内でこのキーを押し、スタッシュの上でマウスを動かしてください"
+  "In the game, press this key and move the mouse over your stash": "ゲーム内でこのキーを押し、スタッシュの上でマウスを動かしてください",
+  "Not read yet: {0#}": "未読み取り：{0}",
+  "Not read yet: in the game, move the mouse over it": "未読み取り：ゲーム内でこの上にマウスを動かしてください",
+  "Remove this tab…": "このタブを外す…",
+  "Remove this tab and its items from the list?": "このタブとその中のアイテムをリストから外しますか？"
 };

@@ -1229,5 +1229,9 @@ export default {
   "Seen {0}": "{0}查看",
   "Place unknown": "位置未知",
   "{0} × {1#}": "{0} × {1}",
-  "In the game, press this key and move the mouse over your stash": "在游戏中按此键，然后将鼠标移过你的仓库"
+  "In the game, press this key and move the mouse over your stash": "在游戏中按此键，然后将鼠标移过你的仓库",
+  "Not read yet: {0#}": "尚未读取：{0}",
+  "Not read yet: in the game, move the mouse over it": "尚未读取：在游戏中将鼠标移到它上面",
+  "Remove this tab…": "移除此页…",
+  "Remove this tab and its items from the list?": "要从列表中移除此页及其中的物品吗？"
 };

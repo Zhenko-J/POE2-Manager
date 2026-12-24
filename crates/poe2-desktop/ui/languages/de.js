@@ -1229,5 +1229,9 @@ export default {
   "Seen {0}": "Zuletzt gesehen: {0}",
   "Place unknown": "Platz unbekannt",
   "{0} × {1#}": "{0} × {1}",
-  "In the game, press this key and move the mouse over your stash": "Drücke im Spiel diese Taste und fahre mit der Maus über deine Truhe"
+  "In the game, press this key and move the mouse over your stash": "Drücke im Spiel diese Taste und fahre mit der Maus über deine Truhe",
+  "Not read yet: {0#}": "Noch nicht gelesen: {0}",
+  "Not read yet: in the game, move the mouse over it": "Noch nicht gelesen: Fahre im Spiel mit der Maus darüber",
+  "Remove this tab…": "Dieses Fach entfernen…",
+  "Remove this tab and its items from the list?": "Dieses Fach und seine Gegenstände aus der Liste entfernen?"
 };

@@ -1229,5 +1229,9 @@ export default {
   "Seen {0}": "เห็นล่าสุด {0}",
   "Place unknown": "ไม่ทราบตำแหน่ง",
   "{0} × {1#}": "{0} × {1}",
-  "In the game, press this key and move the mouse over your stash": "ในเกม กดปุ่มนี้แล้วเลื่อนเมาส์ไปบนคลังเก็บของของคุณ"
+  "In the game, press this key and move the mouse over your stash": "ในเกม กดปุ่มนี้แล้วเลื่อนเมาส์ไปบนคลังเก็บของของคุณ",
+  "Not read yet: {0#}": "ยังไม่ได้อ่าน: {0}",
+  "Not read yet: in the game, move the mouse over it": "ยังไม่ได้อ่าน: ในเกม เลื่อนเมาส์ไปบนไอเทมนี้",
+  "Remove this tab…": "เอาแท็บนี้ออก…",
+  "Remove this tab and its items from the list?": "เอาแท็บนี้และไอเทมในแท็บออกจากรายการหรือไม่?"
 };
