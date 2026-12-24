@@ -42,7 +42,7 @@ const SVG = "http://www.w3.org/2000/svg";
 /** The icon `name`, for the eyes only: what is around it says the same thing. */
 export function icon(name, className = "") {
   const node = document.createElementNS(SVG, "svg");
-  node.setAttribute("class", `icon ${className}`.trim());
+  node.setAttribute("class", `icon icon-${name} ${className}`.trim());
   node.setAttribute("viewBox", "0 0 24 24");
   node.setAttribute("aria-hidden", "true");
   const path = document.createElementNS(SVG, "path");

@@ -1,6 +1,7 @@
 // What a fresh installation needs: Path of Building 2, and the new versions of the app (ADR-0017).
 
-import { button, el } from "./dom.js";
+import { button, el, fold, help, iconButton, onOff, option } from "./dom.js";
+import { icon } from "./icons.js";
 
 const failure = (error) => String(error).slice(0, 300);
 
@@ -33,59 +34,69 @@ export function createSetup(invoke, onNews) {
     }
   }
 
-  /** The folder field, with the result of what was tried. */
+  /** The folder field, with the result of what was tried. `use` answers whether it was found. */
   function folderPart() {
     const status = el("p", "status small");
+    status.setAttribute("role", "status");
+    const say = (text, bad) => {
+      status.className = `status small${bad ? " error" : ""}`;
+      status.textContent = text;
+    };
     const folder = el("input", "text-input");
     Object.assign(folder, { type: "text", spellcheck: false, dir: "ltr", placeholder: "Folder of Path of Building 2", value: setup?.pob_found ? setup.pob : "" });
     folder.setAttribute("aria-label", "Folder of Path of Building 2");
-    const use = async (path) => {
-      status.className = "status small";
-      status.textContent = "Looking for Path of Building 2…";
+    async function use(path) {
+      say("Looking for Path of Building 2…");
       try {
         await invoke("set_pob_folder", { folder: path });
-        status.textContent = "Found: the app starts again.";
+        say("Found: the app starts again.");
+        return true;
       } catch (error) {
-        status.className = "status small error";
-        status.textContent = failure(error);
+        say(failure(error), true);
+        return false;
       }
-    };
-    return { status, folder, use };
+    }
+    folder.addEventListener("keydown", (event) => event.key === "Enter" && use(folder.value));
+    return { status, folder, use, say };
   }
 
   function missingPanel() {
-    const { status, folder, use } = folderPart();
+    const { status, folder, use, say } = folderPart();
+    const elsewhere = fold("Already installed elsewhere", el("div", "row", folder, button("action", "Use this folder", () => use(folder.value))));
+    const step = (number, text, action) => el("li", "setup-step", el("span", "setup-number", number), el("span", "", text), action);
     return el(
       "section",
       "panel setup-missing",
-      el("h2", "panel-title", "One thing is missing: Path of Building 2"),
-      el("p", "", "This free program does all the calculations. The app uses the one installed on this computer and never changes it."),
+      el("h2", "setup-title", el("span", "", "Path of Building 2 is missing"), help("This free program does all the calculations. The app uses the one installed on this computer and never changes it.")),
       el(
         "ol",
-        "setup-steps",
-        el("li", "", el("span", "", "Download it and install it, with the choices it proposes."), " ", button("action primary", "Open the download page", () => invoke("open_pob_page").catch((error) => { status.textContent = failure(error); }))),
-        el("li", "", el("span", "", "Come back here."), " ", button("action", "It is installed: look for it", () => use(""))),
+        "setup-way",
+        step("1", "Download and install it", button("action primary", "Open the download page", () => invoke("open_pob_page").catch((error) => say(failure(error), true)))),
+        step("2", "Come back here", button("action", "Look for it", async () => {
+          if (!(await use(""))) elsewhere.open = true; // not in the usual places: the player says where
+        })),
       ),
-      el("details", "", el("summary", "muted", "It is already installed somewhere else"), el("div", "setting-row", folder, button("action", "Use this folder", () => use(folder.value)))),
       status,
+      elsewhere,
     );
   }
 
   function newsPanel() {
-    const status = el("p", "status small");
+    const status = el("span", "muted small", "Close the game first");
+    status.setAttribute("role", "status");
     const install = button("action primary", "Install it now", async () => {
       install.disabled = true;
-      status.className = "status small";
+      status.className = "muted small";
       status.textContent = "Downloading… the app closes, then comes back by itself.";
       try {
         await invoke("install_update");
       } catch (error) {
-        status.className = "status small error";
+        status.className = "negative small";
         status.textContent = failure(error);
         install.disabled = false;
       }
     });
-    return el("section", "panel todo", el("h2", "panel-title", `Version ${version} of the app is ready`), el("p", "muted", "It takes about a minute. Close the game first."), el("div", "setting-row", install), status);
+    return el("section", "panel also", icon("upgrade"), el("div", "row also-text", el("b", "", `Version ${version} of the app is ready`), status), install);
   }
 
   return {
@@ -99,36 +110,31 @@ export function createSetup(invoke, onNews) {
     /** The newer version to install, or null. */
     news: () => newsNode,
 
-    /** The section of the settings. */
+    /** The part of the advanced settings. */
     section() {
-      const node = el("section", "panel", el("h2", "panel-title", "Installation"));
-      const { status, folder, use } = folderPart();
-      const about = el("p", "muted small");
-      const box = el("input");
-      box.type = "checkbox";
-      box.addEventListener("change", async () => {
+      const { status, folder, use, say } = folderPart();
+      const updates = onOff("Look for a new version at each start", null, async (on) => {
         try {
-          await invoke("set_look_for_updates", { on: box.checked });
+          await invoke("set_look_for_updates", { on });
+          updates.show(on);
+          say("");
         } catch (error) {
-          status.className = "status small error";
-          status.textContent = failure(error);
+          say(failure(error), true);
         }
       });
-      const updates = el("label", "loot-tick", box, el("span", "", "Look for a new version at each start"));
-      node.append(
-        el("div", "setting-row", el("span", "setting-label", "Path of Building 2"), folder, button("action", "Use this folder", () => use(folder.value)), button("action", "Look for it", () => use(""))),
-        updates,
-        about,
-        status,
-      );
       return {
-        node,
+        node: el(
+          "section",
+          "",
+          option("Path of Building 2", folder, null, button("action", "Use this folder", () => use(folder.value)), iconButton("search", "Look for it", () => use(""))),
+          updates.row,
+          status,
+        ),
         show() {
           if (!setup) return;
           folder.value = setup.pob;
-          box.checked = setup.look_for_updates;
-          updates.hidden = !setup.updates;
-          about.textContent = setup.updates ? `Version ${setup.version}` : `Version ${setup.version} · built from the sources, it does not update itself`;
+          updates.show(setup.look_for_updates);
+          updates.row.hidden = !setup.updates;
         },
       };
     },

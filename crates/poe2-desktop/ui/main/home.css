@@ -1,6 +1,7 @@
 /* Home: the two characters face to face, then the next thing to do. */
 .home-tab { max-width: 1200px; }
 .versus { display: grid; grid-template-columns: minmax(190px, 1fr) minmax(400px, 2fr) minmax(190px, 1fr); gap: var(--s5); align-items: start; padding: var(--s5); background: linear-gradient(90deg, rgba(216, 180, 106, 0.12), transparent 35%, transparent 65%, rgba(116, 202, 191, 0.1)), var(--panel); }
+[dir="rtl"] .versus { background: linear-gradient(-90deg, rgba(216, 180, 106, 0.12), transparent 35%, transparent 65%, rgba(116, 202, 191, 0.1)), var(--panel); }
 .versus.waiting { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; }
 .face { display: grid; align-content: start; gap: var(--s1); min-width: 0; overflow-wrap: anywhere; }
 .face.target { justify-items: end; text-align: end; }
@@ -16,10 +17,11 @@
 .trouble .icon { width: 14px; height: 14px; }
 .versus-middle { display: grid; justify-items: center; gap: var(--s4); min-width: 0; }
 .versus-vs { font-size: 28px; font-weight: 600; }
-.versus-numbers { display: grid; grid-template-columns: auto minmax(40px, 1fr) auto minmax(40px, 1fr) auto; gap: var(--s2) var(--s3); align-items: center; width: 100%; }
+.versus-numbers { display: grid; grid-template-columns: 56px minmax(40px, 1fr) 110px minmax(40px, 1fr) 56px; gap: var(--s2) var(--s3); align-items: center; width: 100%; }
 .versus-numbers.alone { grid-template-columns: 1fr 1fr; }
 .versus-numbers.alone > .versus-label { justify-self: start; }
 .versus-numbers.alone > .versus-resistances { grid-column: auto; }
+.versus-middle > .fold { width: 100%; text-align: center; }
 .versus-value { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: end; }
 .versus-value.theirs { text-align: start; }
 .versus-label { justify-self: center; text-align: center; font-weight: 600; }
@@ -27,6 +29,7 @@
 .versus-bar.mine { justify-content: flex-end; }
 .versus-fill { border-radius: 4px; background: currentColor; }
 .fill-damage { color: var(--offence); } .fill-survival { color: var(--defence); } .fill-life { color: var(--str); }
+.fill-str { color: var(--str); } .fill-dex { color: var(--dex); } .fill-int, .fill-mana { color: var(--int); }
 .fill-es { color: var(--es); } .fill-spirit { color: var(--spirit); }
 .versus-resistances { grid-column: span 2; display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); font-weight: 600; font-variant-numeric: tabular-nums; }
 .versus-resistances.mine { justify-content: flex-end; }
@@ -60,8 +63,6 @@
 .also > .icon { width: 22px; height: 22px; color: var(--accent); }
 .also-text { flex: 1; gap: var(--s1) var(--s3); }
 
-/* A fresh installation. */
-.setup-steps { display: grid; gap: var(--s3); padding-inline-start: 20px; }
 .setup-error { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 @media (max-width: 1000px) {

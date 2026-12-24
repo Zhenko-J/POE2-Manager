@@ -3,7 +3,7 @@
 // The panel is built once and re-attached on each visit, so what was typed is kept.
 
 import { aiSection } from "./ai-setting.js";
-import { button, el } from "./dom.js";
+import { button, el, fold } from "./dom.js";
 import { keysSection } from "./keys-setting.js";
 import { languageSection } from "./language-setting.js";
 import { setupLiveSourceBar } from "./live.js";
@@ -88,6 +88,21 @@ function targetSection() {
   };
 }
 
+/** The end of the page: the version, and whose game and pictures these are (ADR-0007). */
+function about(invoke) {
+  const version = el("p");
+  invoke("get_setup")
+    .then((setup) => { version.textContent = `Version ${setup.version}${setup.updates ? "" : " · built from the sources, it does not update itself"}`; })
+    .catch((error) => console.error("cannot read the version", error));
+  return el(
+    "footer",
+    "settings-about muted small",
+    version,
+    el("p", "", "All pictures belong to Grinding Gear Games."),
+    el("p", "", "Not affiliated with or endorsed by Grinding Gear Games."),
+  );
+}
+
 /**
  * Builds the settings, and `targetNode`, shown by the "Follow a build" page. `onTargetChange()`
  * runs after the target was set or cleared, `onAiChange(settings)` with the AI settings now saved,
@@ -98,7 +113,9 @@ export function createSettings(invoke, { installation, onTargetChange, onAiChang
   const prices = pricesSection(invoke);
   const parts = { language: languageSection(invoke), keys: keys.node, live: liveSection(), prices: prices.node, pictures: pictureSection(invoke), ai: aiSection(invoke, onAiChange), installation };
   const target = targetSection();
-  const node = el("div", "settings-tab", null, ...Object.values(parts));
+  const advanced = fold("Advanced", prices.league, parts.pictures, parts.ai, parts.installation);
+  advanced.classList.add("panel", "settings-advanced");
+  const node = el("div", "settings-tab", null, parts.language, parts.keys, parts.live, parts.prices, advanced, about(invoke));
   // The engine reloads the live character after a source change and emits "sheet-updated",
   // so the live bar only needs to show the source it is now on.
   const showLive = setupLiveSourceBar(node, invoke, async () => {});
@@ -116,9 +133,14 @@ export function createSettings(invoke, { installation, onTargetChange, onAiChang
       showTargetBar(source, error);
       target.show(name || null);
     },
-    /** Brings a section into view: a name of `parts`. */
+    /** Brings a section into view, ready for the keyboard: a name of `parts`. */
     reveal(section) {
-      parts[section]?.scrollIntoView({ block: "start" });
+      const part = parts[section];
+      if (!part) return;
+      const closed = part.closest("details");
+      if (closed) closed.open = true;
+      part.scrollIntoView({ block: "start" });
+      part.querySelector("select, input, .action")?.focus({ preventScroll: true });
     },
   };
 }

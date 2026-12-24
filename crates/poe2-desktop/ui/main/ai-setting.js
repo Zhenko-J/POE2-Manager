@@ -1,16 +1,19 @@
-// "Ask AI" section of the Settings tab: who answers (ADR-0008). A saved key never comes back
-// to this page: it only knows whether there is one.
+// "Ask AI" in the advanced settings: who answers (ADR-0008), then only what that choice needs. A
+// saved key never comes back to this page: it only knows whether there is one.
 
-import { button, el } from "./dom.js";
+import { button, el, help, option, swap } from "./dom.js";
 
 export const PROVIDERS = [
   { id: "chatgpt", label: "ChatGPT plan (sign in)" },
-  { id: "claude", label: "Claude (API key)", keys: "platform.claude.com", note: " Anthropic keeps requests for 30 days." },
+  { id: "claude", label: "Claude (API key)", keys: "platform.claude.com", plan: "Claude", note: " Anthropic keeps requests for 30 days." },
   { id: "openai", label: "OpenAI (API key)", keys: "platform.openai.com" },
-  { id: "gemini", label: "Gemini (API key)", keys: "aistudio.google.com" },
+  { id: "gemini", label: "Gemini (API key)", keys: "aistudio.google.com", plan: "Gemini" },
 ];
+/** What leaves this computer, and when. */
+export const WHAT_IS_SENT =
+  "Sent when you press Ask, never before: your question, your character, your target and the items you checked. No account name, no file name.";
 
-/** Builds the section. `onChange(settings)` runs with what is now saved. */
+/** Builds it. `onChange(settings)` runs with what is now saved. */
 export function aiSection(invoke, onChange) {
   let saved = { provider: null, chatgpt: null };
   let waiting = false; // for the browser
@@ -18,14 +21,13 @@ export function aiSection(invoke, onChange) {
   const select = el("select", "action");
   select.id = "ai-provider";
   for (const { id, label } of [{ id: "", label: "Nobody (off)" }, ...PROVIDERS]) {
-    const option = el("option", "", label);
-    option.value = id;
-    select.append(option);
+    const node = el("option", "", label);
+    node.value = id;
+    select.append(node);
   }
-  const label = el("label", "setting-label", "Who answers");
-  label.htmlFor = select.id;
-  const details = el("div", "");
+  const details = el("div", "option-more");
   const status = el("p", "status small");
+  status.setAttribute("role", "status");
 
   function say(text, kind = "") {
     status.textContent = text;
@@ -43,51 +45,41 @@ export function aiSection(invoke, onChange) {
     }
   }
 
+  async function signIn() {
+    waiting = true;
+    say("");
+    show();
+    details.querySelector("button")?.focus();
+    await run(async () => {
+      try {
+        await invoke("sign_in_chatgpt");
+      } finally {
+        waiting = false;
+      }
+    }, "You're using your ChatGPT plan");
+  }
+
   function chatgptControls() {
-    if (waiting) {
-      return [
-        el("div", "setting-row", null, el("span", "status", "Finish signing in in your browser…"), button("action", "Cancel", () => invoke("cancel_chatgpt_sign_in"))),
-      ];
-    }
-    if (saved.chatgpt !== null) {
-      return [
-        el(
-          "div",
-          "setting-row",
-          null,
-          el("span", "setting-label", "Signed in"),
-          el("span", "", saved.chatgpt || "ChatGPT account"),
-          button("action", "Manage usage", () => run(() => invoke("open_chatgpt_usage"))),
-          button("action", "Sign out", () => run(() => invoke("sign_out_chatgpt"), "Signed out")),
-        ),
-        el("p", "muted small", "Your questions use your ChatGPT plan or credits. You can limit this app in your ChatGPT settings."),
-      ];
+    if (waiting) return [el("div", "row", el("span", "muted", "Finish signing in in your browser…"), button("action", "Cancel", () => invoke("cancel_chatgpt_sign_in")))];
+    if (saved.chatgpt === null) {
+      return [el("div", "row", button("action primary", "Continue with ChatGPT", signIn), help("OpenAI's own page opens in your browser: this app never sees your password. Your questions then use your ChatGPT plan."))];
     }
     return [
       el(
         "div",
-        "setting-row",
-        null,
-        button("action primary", "Continue with ChatGPT", async () => {
-          waiting = true;
-          say("");
-          show();
-          await run(async () => {
-            try {
-              await invoke("sign_in_chatgpt");
-            } finally {
-              waiting = false;
-            }
-          }, "You're using your ChatGPT plan");
-        }),
+        "row",
+        el("span", "muted", "Signed in"),
+        el("span", "ai-account", saved.chatgpt || "ChatGPT account"),
+        help("Your questions use your ChatGPT plan or credits. You can limit this app in your ChatGPT settings."),
+        button("action", "Manage usage", () => run(() => invoke("open_chatgpt_usage"))),
+        button("action", "Sign out", () => run(() => invoke("sign_out_chatgpt"), "Signed out")),
       ),
-      el("p", "muted small", "OpenAI's own page opens in your browser: this app never sees your password. Your questions then use your ChatGPT plan."),
     ];
   }
 
-  function keyControls(provider) {
+  function keyControls({ id, keys, plan, note = "" }) {
+    const stored = saved[id];
     const input = el("input", "text-input");
-    const stored = saved[provider.id];
     Object.assign(input, {
       id: "ai-key",
       type: "password",
@@ -95,26 +87,25 @@ export function aiSection(invoke, onChange) {
       spellcheck: false,
       placeholder: stored ? "A key is saved. Paste another to replace it." : "Paste your API key",
     });
-    const keyLabel = el("label", "setting-label", "API key");
-    keyLabel.htmlFor = input.id;
     const save = button("action", "Save", () => {
       const key = input.value;
       input.value = "";
-      if (key.trim()) run(() => invoke("set_ai_key", { provider: provider.id, key }), "Key saved");
+      if (key.trim()) run(() => invoke("set_ai_key", { provider: id, key }), "Key saved");
     });
-    const row = el("div", "setting-row", null, keyLabel, input, save);
-    if (stored) row.append(button("action", "Forget", () => run(() => invoke("set_ai_key", { provider: provider.id, key: "" }), "Key forgotten")));
+    input.addEventListener("keydown", (event) => event.key === "Enter" && save.click());
+    const forget = button("action", "Forget", () => run(() => invoke("set_ai_key", { provider: id, key: "" }), "Key forgotten"));
     return [
-      row,
-      el("p", "muted small", `Create the key on ${provider.keys}: the provider bills you for each question. The key is encrypted for your Windows account and only sent to this provider.${provider.note ?? ""}`),
+      option("API key", input, `The key is encrypted for your Windows account and only sent to this provider.${note}`, save, ...(stored ? [forget] : [])),
+      ...(stored ? [] : [el("p", "muted small", `Create the key on ${keys}: the provider bills you for each question.`)]),
+      ...(plan && !stored ? [el("p", "muted small", `With a ${plan} subscription, use “Copy for my AI app” instead.`)] : []),
     ];
   }
 
   function show() {
     select.value = saved.provider ?? "";
     const provider = PROVIDERS.find(({ id }) => id === saved.provider);
-    if (!provider) details.replaceChildren();
-    else details.replaceChildren(...(provider.id === "chatgpt" ? chatgptControls() : keyControls(provider)));
+    if (!provider) swap(details);
+    else swap(details, ...(provider.id === "chatgpt" ? chatgptControls() : keyControls(provider)));
   }
 
   async function load() {
@@ -131,15 +122,5 @@ export function aiSection(invoke, onChange) {
   select.addEventListener("change", () => run(() => invoke("set_ai_provider", { provider: select.value || null })));
   load();
 
-  return el(
-    "section",
-    "panel",
-    null,
-    el("h2", "panel-title", "Ask AI (optional)"),
-    el("p", "muted small", "Everything else in this app works without it. When you ask a question, your character's numbers, gear, skills and checked items go to the provider you choose; no account name or file name does."),
-    el("div", "setting-row", null, label, select),
-    details,
-    el("p", "muted small", "Claude and Gemini subscriptions cannot be used by another app. With one of them, use “Copy for my AI app” in the Ask AI tab."),
-    status,
-  );
+  return el("section", "", option("Ask AI", select, WHAT_IS_SENT), details, status);
 }

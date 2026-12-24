@@ -75,7 +75,7 @@ export function createHome(invoke, { go, openSource, openTarget, upgrades, setup
     const serious = state.sheet.warnings.filter((one) => one.severity === "critical");
     if (serious.length) return broken(serious);
     const best = upgrades.best();
-    if (!best) return card("", "Replace this first", failed("Your gear could not be tested."));
+    if (!best) return card("", "Replace this first", failed("Your gear could not be tested", button("action", "See why", () => go("upgrades"))));
     if (best.pending) return card("", "What to replace first", loading(`Testing your gear: ${best.done} of ${best.total}`));
     if (best.strong) return card("", "Nothing urgent", empty("check", "Your gear is already strong", button("action", "All slots", () => go("upgrades")), button("action", "Improve an item", () => go("craft"))));
     return replace(best);

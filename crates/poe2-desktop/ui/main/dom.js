@@ -163,6 +163,41 @@ export function field(label, control, ...more) {
   return el("div", "setting-row", name, control, ...more);
 }
 
+/** One setting: its name, what is worth knowing about it, and its control at the end of the row. */
+export function option(label, control, about, ...more) {
+  const row = field(label, control, ...more);
+  row.classList.add("option");
+  if (about) row.firstChild.after(help(about));
+  return row;
+}
+
+/**
+ * An on/off setting. `onMove(on)` runs when the player moves the switch, which stays where it was
+ * until `show(on)`: nothing is said to be on before it is saved.
+ */
+export function onOff(label, about, onMove) {
+  const box = el("input", "switch");
+  box.type = "checkbox";
+  box.setAttribute("role", "switch");
+  const said = el("span", "option-state muted", "Off");
+  said.setAttribute("aria-hidden", "true"); // the switch says it already
+  const row = option(label, box, about);
+  box.before(said);
+  box.addEventListener("change", () => {
+    const wanted = box.checked;
+    box.checked = !wanted;
+    onMove(wanted);
+  });
+  return {
+    row,
+    box,
+    show(on) {
+      box.checked = on;
+      said.textContent = on ? "On" : "Off";
+    },
+  };
+}
+
 /** What is not needed every day, closed. */
 export function fold(title, ...children) {
   return el("details", "fold", el("summary", "", title), ...children);

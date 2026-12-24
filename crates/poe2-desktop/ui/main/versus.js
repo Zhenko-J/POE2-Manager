@@ -18,12 +18,22 @@ const STATS = [
   ["Energy Shield", "es", (sheet) => sheet.defences.energy_shield],
   ["Spirit", "spirit", (sheet) => sheet.defences.spirit],
 ];
+// Useful now and then: behind a click.
+const MORE_STATS = [
+  ["Strength", "str", (sheet) => sheet.attributes.strength],
+  ["Dexterity", "dex", (sheet) => sheet.attributes.dexterity],
+  ["Intelligence", "int", (sheet) => sheet.attributes.intelligence],
+  ["Mana", "mana", (sheet) => sheet.defences.mana],
+  ["Unreserved Spirit", "spirit", (sheet) => sheet.defences.spirit_unreserved],
+];
 const RESISTANCES = [
   ["Fire", "fire"],
   ["Cold", "cold"],
   ["Lightning", "lightning"],
   ["Chaos", "chaos"],
 ];
+
+let moreOpen = false;
 
 /** A class name as a CSS class suffix (`Dark Witch` -> `dark-witch`). */
 const slug = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
@@ -102,14 +112,16 @@ function resistances({ resistances: all }, className) {
 }
 
 function numbers(sheet, target) {
-  return el(
-    "div",
-    target ? "versus-numbers" : "versus-numbers alone",
-    ...STATS.flatMap((stat) => statRow(stat, sheet, target)),
-    resistances(sheet, "mine"),
-    el("span", "versus-label muted", "Resistances"),
-    ...(target ? [resistances(target, "")] : []),
-  );
+  const grid = (...parts) => el("div", target ? "versus-numbers" : "versus-numbers alone", ...parts);
+  const rows = (stats) => stats.flatMap((stat) => statRow(stat, sheet, target));
+  const rest = fold("More numbers", grid(...rows(MORE_STATS)));
+  // Drawn again at each save: open stays open.
+  rest.open = moreOpen;
+  rest.addEventListener("toggle", () => { moreOpen = rest.open; });
+  return [
+    grid(...rows(STATS), resistances(sheet, "mine"), el("span", "versus-label muted", "Resistances"), ...(target ? [resistances(target, "")] : [])),
+    rest,
+  ];
 }
 
 /** The place of a character that is not there yet. `problem`: why it could not be read. */
@@ -128,7 +140,7 @@ export function renderVersus({ sheet, target, targetError }, does) {
   const other = target
     ? face("target", target, does.openTarget)
     : invitation("target", "target", "A build from pobb.in, poe.ninja or Path of Building 2", targetError, "Choose a target", does.openTarget);
-  const middle = el("div", "versus-middle", sheet ? numbers(sheet, target) : el("div", "versus-vs muted", "VS"));
+  const middle = el("div", "versus-middle", ...(sheet ? numbers(sheet, target) : [el("div", "versus-vs muted", "VS")]));
   if (sheet && target) middle.append(button("action", "See the differences", does.compare));
   return el("section", sheet ? "panel versus" : "panel versus waiting", you, middle, other);
 }
