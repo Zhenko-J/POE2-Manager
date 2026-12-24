@@ -15,7 +15,7 @@ const VALUE_TOLERANCE: f64 = 0.2;
 /// mods is nearly unique and would find nothing.
 const MODS_BEFORE_ONE_MAY_MISS: usize = 4;
 /// Below this number of priced listings the price is shown as uncertain.
-const FEW_LISTINGS: usize = 5;
+pub const FEW_LISTINGS: usize = 5;
 
 /// A search ready to send or to open, with the words that describe it.
 #[derive(Debug, Clone, PartialEq)]
@@ -199,12 +199,17 @@ pub struct Usual {
     pub range: (f64, f64),
 }
 
+/// The middle one of `count` prices in order; the lower one of two: the dearest offer is not the usual one.
+fn middle_of(count: usize) -> usize {
+    count.saturating_sub(1) / 2
+}
+
 /// The usual price of `prices`, the absurd ones left out. `None`: none can be converted.
 #[must_use]
 pub fn usual_price(prices: &[AskingPrice], rates: &CurrencyOverview) -> Option<Usual> {
     let mut values: Vec<f64> = prices.iter().filter_map(|p| value_of(p, rates)).collect();
     values.sort_by(f64::total_cmp);
-    let middle = |values: &[f64]| values.get(values.len() / 2).copied();
+    let middle = |values: &[f64]| values.get(middle_of(values.len())).copied();
     let first = middle(&values)?;
     values.retain(|value| (first / ABSURD..=first * ABSURD).contains(value));
     Some(Usual {
@@ -233,7 +238,11 @@ pub fn trade_price_line(
     let prices = check.cheapest();
     let Some(cheapest) = prices.first() else {
         return PriceLine::unknown(
-            "No similar item for sale",
+            if check.total == 0 {
+                "No similar item for sale"
+            } else {
+                "Offers without a price"
+            },
             &format!("trade site, {criteria}, {league}"),
         );
     };
@@ -276,7 +285,7 @@ fn typical(prices: &[AskingPrice], rates: Option<&CurrencyOverview>) -> String {
     {
         return format_value(usual.value, rates);
     }
-    asked(&prices[prices.len() / 2], None)
+    asked(&prices[middle_of(prices.len())], None)
 }
 
 #[cfg(test)]
@@ -413,7 +422,7 @@ mod tests {
         check.listings.truncate(2);
         let line = trade_price_line(&check, "same 2 mods", "Standard", None);
         assert_eq!(
-            line.headline, "about 20 exalted",
+            line.headline, "about 1 exalted",
             "no rates: the site's order"
         );
         assert!(line.detail.contains("uncertain"), "{line:?}");
@@ -431,8 +440,12 @@ mod tests {
         let usual = usual_price(&prices, &rates).expect("a price");
 
         let said = [usual.value, usual.range.0, usual.range.1].map(|v| (v / one).round());
-        assert_eq!(said.map(|v| v as i32), [12, 9, 15]);
+        assert_eq!(said.map(|v| v as i32), [10, 9, 15]);
         assert_eq!(usual_price(&[], &rates), None);
+        // Of two offers, the dearest is not the usual one.
+        let two = [prices[1].clone(), prices[6].clone()];
+        let usual = usual_price(&two, &rates).expect("a price");
+        assert!((usual.value - one).abs() < 1e-9, "{usual:?}");
     }
 
     #[test]

@@ -1250,5 +1250,7 @@ export default {
   "Press {0} to find its price": "{0} 키를 누르면 가격을 찾습니다",
   "asked {0} to {1}": "희망 가격 {0}~{1}",
   "Windows cannot read the language of your game here": "이 PC의 Windows는 게임 언어를 읽을 수 없습니다",
-  "Lines that could not be read on the screen: {0#}": "화면에서 읽을 수 없었던 줄: {0}"
+  "Lines that could not be read on the screen: {0#}": "화면에서 읽을 수 없었던 줄: {0}",
+  "Offers without a price": "가격 없는 매물만 있음",
+  "too few to be sure": "수가 적어 확실하지 않음"
 };

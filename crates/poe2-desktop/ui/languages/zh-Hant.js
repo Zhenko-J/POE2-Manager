@@ -1250,5 +1250,7 @@ export default {
   "Press {0} to find its price": "按 {0} 查詢價格",
   "asked {0} to {1}": "開價 {0} 至 {1}",
   "Windows cannot read the language of your game here": "這台電腦的 Windows 無法辨識遊戲的語言",
-  "Lines that could not be read on the screen: {0#}": "螢幕上無法讀取的行：{0}"
+  "Lines that could not be read on the screen: {0#}": "螢幕上無法讀取的行：{0}",
+  "Offers without a price": "有出售，但未標價",
+  "too few to be sure": "數量太少，不確定"
 };

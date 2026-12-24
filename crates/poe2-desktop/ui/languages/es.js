@@ -1250,5 +1250,7 @@ export default {
   "Press {0} to find its price": "Pulsa {0} para buscar su precio",
   "asked {0} to {1}": "se piden de {0} a {1}",
   "Windows cannot read the language of your game here": "Windows no puede leer aquí el idioma de tu juego",
-  "Lines that could not be read on the screen: {0#}": "Líneas que no se han podido leer en pantalla: {0}"
+  "Lines that could not be read on the screen: {0#}": "Líneas que no se han podido leer en pantalla: {0}",
+  "Offers without a price": "Ofertas sin precio",
+  "too few to be sure": "muy pocos para estar seguro"
 };

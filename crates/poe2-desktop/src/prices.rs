@@ -18,7 +18,7 @@ use anyhow::{Context, Result};
 use poe2_advisor::{ItemHeader, Rarity};
 use poe2_assistant::{
     market::{PriceLine, pick_league, reference_price},
-    trade::{similar_search, trade_price_line, usual_range},
+    trade::{FEW_LISTINGS, similar_search, trade_price_line, usual_range},
 };
 use poe2_market::{
     CurrencyOverview, DEFAULT_USER_AGENT, MarketError, NinjaClient, TradeCheck, TradeClient,
@@ -238,11 +238,14 @@ impl<N: Transport, T: TradeTransport> Prices<N, T> {
                         detail: match check.total {
                             0 => String::new(),
                             total => {
-                                let range = rates
-                                    .as_ref()
-                                    .and_then(|rates| usual_range(&check.cheapest(), rates));
+                                let asked = check.cheapest();
+                                let range =
+                                    rates.as_ref().and_then(|rates| usual_range(&asked, rates));
                                 let range = range.map(|range| format!(", {range}"));
-                                format!("{total} similar for sale{}", range.unwrap_or_default())
+                                let is_few = !asked.is_empty() && asked.len() < FEW_LISTINGS;
+                                let few = if is_few { ", too few to be sure" } else { "" };
+                                let range = range.unwrap_or_default();
+                                format!("{total} similar for sale{range}{few}")
                             }
                         },
                         ..line

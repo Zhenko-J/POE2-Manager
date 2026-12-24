@@ -1250,3 +1250,5 @@ Press {0} to find its price
 asked {0} to {1}
 Windows cannot read the language of your game here
 Lines that could not be read on the screen: {0#}
+Offers without a price
+too few to be sure

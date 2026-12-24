@@ -1250,5 +1250,7 @@ export default {
   "Press {0} to find its price": "Нажмите {0}, чтобы узнать цену",
   "asked {0} to {1}": "просят от {0} до {1}",
   "Windows cannot read the language of your game here": "Windows здесь не умеет читать язык вашей игры",
-  "Lines that could not be read on the screen: {0#}": "Строк, которые не удалось прочитать на экране: {0}"
+  "Lines that could not be read on the screen: {0#}": "Строк, которые не удалось прочитать на экране: {0}",
+  "Offers without a price": "Предложения без цены",
+  "too few to be sure": "слишком мало, чтобы быть уверенным"
 };

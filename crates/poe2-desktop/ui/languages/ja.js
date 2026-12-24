@@ -1250,5 +1250,7 @@ export default {
   "Press {0} to find its price": "{0} を押すと価格を調べます",
   "asked {0} to {1}": "希望価格 {0}～{1}",
   "Windows cannot read the language of your game here": "この PC の Windows はゲームの言語を読み取れません",
-  "Lines that could not be read on the screen: {0#}": "画面で読み取れなかった行：{0}"
+  "Lines that could not be read on the screen: {0#}": "画面で読み取れなかった行：{0}",
+  "Offers without a price": "価格のない出品のみ",
+  "too few to be sure": "少なすぎて確かではありません"
 };

@@ -1250,5 +1250,7 @@ export default {
   "Press {0} to find its price": "Fiyatını bulmak için {0} tuşuna bas",
   "asked {0} to {1}": "istenen {0} ile {1} arası",
   "Windows cannot read the language of your game here": "Windows burada oyununun dilini okuyamıyor",
-  "Lines that could not be read on the screen: {0#}": "Ekranda okunamayan satır: {0}"
+  "Lines that could not be read on the screen: {0#}": "Ekranda okunamayan satır: {0}",
+  "Offers without a price": "Fiyatsız ilanlar",
+  "too few to be sure": "emin olmak için çok az"
 };

@@ -1012,7 +1012,7 @@ export default {
   "Your stash and your inventory, and what you hover goes in your stash list. Press again to stop. The first time takes a minute or two.": "คลังเก็บของและช่องเก็บของของคุณ ไอเทมที่คุณชี้เมาส์จะเข้าไปในรายการคลังเก็บของ กดอีกครั้งเพื่อหยุด ครั้งแรกใช้เวลาหนึ่งถึงสองนาที",
   "Read a battle": "อ่านการรบ",
   "Fills in the Army page.": "กรอกหน้า \"กองทัพ\"",
-  "Writes /hideout in the chat.": "พิมพ์ /hideout ในแชท",
+  "Writes /hideout in the chat.": "พิมพ์ /hideout ในแชต",
   "Press a key…": "กดปุ่ม…",
   "Click a key to change it.": "คลิกที่ปุ่มเพื่อเปลี่ยน",
   "You type with this key: hold Ctrl with it, or use F1 to F11": "ปุ่มนี้ใช้พิมพ์: กด Ctrl ร่วมด้วย หรือใช้ F1 ถึง F11",
@@ -1250,5 +1250,7 @@ export default {
   "Press {0} to find its price": "กด {0} เพื่อค้นหาราคา",
   "asked {0} to {1}": "ตั้งราคา {0} ถึง {1}",
   "Windows cannot read the language of your game here": "Windows บนเครื่องนี้อ่านภาษาของเกมคุณไม่ได้",
-  "Lines that could not be read on the screen: {0#}": "บรรทัดที่อ่านจากหน้าจอไม่ได้: {0}"
+  "Lines that could not be read on the screen: {0#}": "บรรทัดที่อ่านจากหน้าจอไม่ได้: {0}",
+  "Offers without a price": "มีข้อเสนอแต่ไม่ระบุราคา",
+  "too few to be sure": "น้อยเกินกว่าจะแน่ใจ"
 };
