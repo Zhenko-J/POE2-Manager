@@ -225,7 +225,7 @@ kbd { padding: 1px 8px; border: 1px solid var(--border-strong); border-bottom-wi
 .picker-paste { flex: 0 1 220px; min-width: 140px; height: 32px; resize: none; overflow: hidden; white-space: nowrap; }
 
 /* Keys chosen in the settings. */
-.key-row { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--border); }
+.key-row { display: flex; gap: 16px; align-items: center; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--border); }
 .key-text { flex: 1; min-width: 0; }
 .key-title { font-weight: 600; }
 .key-buttons { display: flex; gap: 8px; flex: none; }

@@ -880,7 +880,7 @@ export default {
   "The open tab and your inventory. The first time takes a minute or two.": "แท็บที่เปิดอยู่และช่องเก็บของของคุณ ครั้งแรกใช้เวลาหนึ่งถึงสองนาที",
   "Army mode": "โหมดกองทัพ",
   "Over the game: move the mouse over the troops. Press again to stop.": "แสดงทับบนหน้าจอเกม: ชี้ที่หน่วยรบ กดอีกครั้งเพื่อหยุด",
-  "Writes /hideout in the chat.": "พิมพ์ /hideout ในแชท",
+  "Writes /hideout in the chat.": "พิมพ์ /hideout ในแชต",
   "Press a key…": "กดปุ่ม…",
   "You type with this key: hold Ctrl with it, or use F1 to F11": "ปุ่มนี้ใช้พิมพ์: กด Ctrl ร่วมด้วย หรือใช้ F1 ถึง F11",
   "Windows uses this key: choose another one": "Windows ใช้ปุ่มนี้อยู่: เลือกปุ่มอื่น",
