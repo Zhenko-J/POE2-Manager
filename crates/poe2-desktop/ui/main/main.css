@@ -125,6 +125,7 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--accent); }
 .badge { color: var(--rare); }
 .main-badge { border-color: #3c6b66; background: #12302c; color: var(--gem); }
 .consent { margin: var(--s2) 0; padding: var(--s2) var(--s3); border: 1px solid var(--accent); border-radius: var(--r-small); background: var(--panel-2); }
+.consent-text { display: grid; gap: var(--s1); max-width: 72ch; margin-bottom: var(--s2); }
 kbd { padding: 1px 8px; border: 1px solid var(--border-strong); border-bottom-width: 2px; border-radius: 4px; background: var(--panel-2); color: var(--accent); font: inherit; font-weight: 600; white-space: nowrap; }
 
 /* A change, always with its sign. */

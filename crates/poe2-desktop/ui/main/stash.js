@@ -8,6 +8,7 @@ import { icon } from "./icons.js";
 import { rawText } from "./items.js";
 import { hasKey, keyCap } from "./keys.js";
 import { itemTile, money } from "./market.js";
+import { BOTH_NOTICE, HOVER_NOTICE, consentBox } from "./prices.js";
 import { createSearchText } from "./search-text.js";
 import { ALL, NOWHERE, cell, followArrows, frame, inWords, layOut, pictured, reach, sortOut, tabEntry, unread, worthOf } from "./stash-grid.js";
 
@@ -21,7 +22,7 @@ const LINES = 200;
 /** Magic and rare items: no price list has them, and they can be crafted. */
 const isRolled = (item) => item.rarity === "magic" || item.rarity === "rare";
 
-const lacksPrice = (item) => isRolled(item) && !item.price;
+const lacksPrice = (item) => isRolled(item) && !item.price && !item.waiting;
 
 /** How many `items` there are. A sum leaves out those without a price: never said to be the worth of all of them. */
 function counted(items) {
@@ -43,6 +44,8 @@ export function createStash(invoke, go, openKeys) {
   let build = null; // the player's character; an item compared with another one is outdated
   let saving = false;
   let priced = true; // the price search is on: rare items get a price when they are checked
+  let hovers; // the search on hover is on; undefined when the app cannot do it
+  let consent = null; // its notice, while the player reads it
   let opened = null; // the tab the player chose; until then, the one seen last in the game
   let selected = null; // item id
   let wanted = null; // id of an item another page asked for, until the list is read
@@ -62,8 +65,17 @@ export function createStash(invoke, go, openKeys) {
   toggle.type = "checkbox";
   toggle.addEventListener("change", () => act(() => invoke("set_stash_saving", { on: toggle.checked })));
   const keep = el("label", "stash-keep", toggle, el("span", "", "Keep what I check"));
-  // Where the price search is turned on: Price check, on the first item that lacks a price.
-  const rares = button("action", "Price rare items", () => go("market", { text: items.find(lacksPrice).text }));
+  // Turns the search on hover on; without it, Price check does, on the first item that lacks a price.
+  const rares = button("action", "Price rare items", () => {
+    if (hovers === undefined) return go("market", { text: items.find(lacksPrice).text });
+    consent = consent ? null : consentBox("stash-notice", priced ? HOVER_NOTICE : BOTH_NOTICE, searchOnHover, () => {
+      consent = null;
+      draw();
+      rares.focus();
+    });
+    draw();
+    consent?.focus();
+  });
   const reprice = iconButton("refresh", "Update prices", updatePrices);
   const clear = button("action quiet", "Empty the list…", () => ask(ALL));
   const drop = button("action quiet", "Remove this tab…", () => ask(removable));
@@ -172,7 +184,7 @@ export function createStash(invoke, go, openKeys) {
     const mark = el("span", "stash-mark");
     if (better) mark.append(tip(el("span", "tag stash-better", icon("upgrade"), el("span", "", "Better")), "Better than what you wear"));
     if (worn) mark.append(tip(el("span", "tag muted", "Worn"), "Same name and base as an item you wear. A second copy of a unique lands here too."));
-    const price = item.price ? el("span", "stash-price", ...money(item.price.headline)) : el("span", "stash-price muted small", "No price");
+    const price = item.price ? el("span", "stash-price", ...money(item.price.headline)) : el("span", "stash-price muted small", item.waiting ? "…" : "No price");
     node.append(itemTile(pictured(item), item.rarity), name, mark, el("span", "stash-gain", ...gainOf(item)), price);
     return node;
   }
@@ -193,7 +205,7 @@ export function createStash(invoke, go, openKeys) {
     const header = el("div", `item-header ${item.rarity}`, el("div", "item-name", item.count > 1 ? `${item.title} × ${item.count}` : item.title));
     if (item.base) header.append(el("div", "item-base", item.base));
     const { price, verdict } = item;
-    const parts = [header, price ? el("strong", "stash-value", ...money(price.headline)) : el("strong", "stash-value muted", "No price")];
+    const parts = [header, price ? el("strong", "stash-value", ...money(price.headline)) : el("strong", "stash-value muted", item.waiting ? "Looking for its price…" : "No price")];
     if (price) parts.push(el("p", "muted small", `${price.detail} · ${ago(price.checked * 1000)}`));
     if (verdict) parts.push(el("div", "row", el("span", "", `Against your ${verdict.slot}`), ...gainOf(item)));
     parts.push(...(item.notes ?? []).map((text) => el("p", "muted small", text)));
@@ -223,7 +235,8 @@ export function createStash(invoke, go, openKeys) {
     const about = filter ? [] : [el("span", "", counted(found))];
     if (sum) about.push(...(about.length ? ["·"] : []), note(el("span", "", "asking prices"), "Asking prices, not sales."));
     parts.push(el("span", "row muted small", ...about));
-    if (!priced && items.some(lacksPrice)) parts.push(rares);
+    if (!(hovers ?? priced) && items.some(lacksPrice)) parts.push(rares);
+    else consent = null;
     renew(worth, ...parts);
   }
 
@@ -299,7 +312,7 @@ export function createStash(invoke, go, openKeys) {
   function drawGrid(tab, held, chosen) {
     const nodes = held.map((entry) => {
       const { item, better } = entry;
-      const key = JSON.stringify([item.title, item.base, item.rarity, item.count, item.price, better]);
+      const key = JSON.stringify([item.title, item.base, item.rarity, item.count, item.price, item.waiting, better]);
       const node = marked(kept(`cell ${item.id}`, key, () => cell(item, better, () => choose(item.id))), item === chosen);
       node.classList.toggle("off", !matches(item));
       return { item, node };
@@ -392,7 +405,7 @@ export function createStash(invoke, go, openKeys) {
       const key = JSON.stringify([chosen, from?.name, price && ago(price.checked * 1000)]);
       swap(detail, kept("detail", key, () => detailPanel(chosen, from)));
     } else swap(detail);
-    swap(root, bar, status, ...(tabs.length ? [row] : []), body, ...below());
+    swap(root, bar, ...(consent ? [consent] : []), status, ...(tabs.length ? [row] : []), body, ...below());
     forget();
   }
 
@@ -412,10 +425,26 @@ export function createStash(invoke, go, openKeys) {
 
   async function readOption() {
     try {
-      priced = (await invoke("get_price_settings")).trade_search;
+      ({ trade_search: priced, hover_search: hovers } = await invoke("get_price_settings"));
     } catch (error) {
       console.error("cannot read the price settings", error);
     }
+  }
+
+  /** The player has read the notice: both options, since the search on hover uses the first one. */
+  async function searchOnHover() {
+    let warning;
+    try {
+      const { league } = await invoke("get_price_settings");
+      warning = await invoke("set_price_settings", { league, tradeSearch: true, hoverSearch: true });
+    } catch (error) {
+      say(String(error).slice(0, 200), "error");
+      return;
+    }
+    say(warning ?? "", "warn");
+    await readOption();
+    draw();
+    (row.querySelector(".active") ?? search).focus(); // the button of the notice is gone
   }
 
   /** The names in the language of the player, so that the filter finds what the page shows. */
@@ -543,8 +572,8 @@ export function createStash(invoke, go, openKeys) {
   return {
     /** The page; its items are compared with the player's `live` sheet, when there is one. */
     show(live) {
-      const before = priced;
-      readOption().then(() => priced !== before && items && draw()); // it may have changed since
+      const before = `${priced} ${hovers}`;
+      readOption().then(() => `${priced} ${hovers}` !== before && items && draw()); // it may have changed since
       if (live !== sheet || !shown) {
         sheet = live;
         if (live) searchText.show(live);

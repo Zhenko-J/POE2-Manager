@@ -107,6 +107,7 @@ identical
 Item text
 Slot
 Stat
+Change
 Gear
 {0#} to change
 Stats
@@ -340,7 +341,6 @@ about {0}
 less than 0.01
 stack of {0}, {1} each, {2}
 cheapest {0}, {1} similar for sale ({2}).
-{0#} similar for sale
 Asking prices, {0}
 same type
 same {0#} mod
@@ -729,6 +729,8 @@ Sisters of Garukhan
 Power {0#}
 about {0#} lost
 no loss
+only the target
+only you
 On: the app shows the asking price of similar items.
 quality {0#}%
 Manage usage
@@ -737,40 +739,18 @@ Victory likely
 Too close to call
 Defeat likely
 Defeat very likely
-Not enough power
-Enemy
 Kill first:
-Your chance to win the battles of the Conquerors, whom to kill first, and where to place your troops.
-Press this key in the game
-Move the mouse over your troops
-Then over the enemy's troops
-Choose the key that starts the reading in the game.
-In the game, this key starts and stops the reading of the troops.
 How many
 Your troops
-Regular
-Veteran
-Elite
-Change the rank
-Correct the number
-Not seen in the last battle: not counted
-Last battle
 A siege weapon takes one of your eight places: protect it.
-The number of an enemy is missing: click on its “?” to write it, or move the mouse over it again in the game.
-Your chance to win if it dies early
 In reserve:
-An estimate, without your own fighting: you can turn a close battle.
 Choose the key
-Best placement
-Move the mouse over the other enemies too.
-No enemy to kill first.
-In the game, press this key, then move the mouse over the enemy's troops.
-In the game, press this key, then move the mouse over your troops.
-Remove all your troops?
 Reading your character, then thinking…
 Nothing there
 Price it
+You and the target
 Only you
+Nothing to change
 The item is full: these can only take the place of an affix it already has.
 No free prefix: the ones below can only take the place of another prefix.
 Go to your hideout
@@ -779,112 +759,6 @@ See my gear
 Follow another build
 One you wear
 Find better
-Better
-Worn
-1 item
-{0#} items
-{0#} of {1#} priced
-Reading your list…
-Where to go next
-Bonuses you missed
-Ticked while you play
-Reads the game's log on this computer: logs\Client.txt
-Keeps areas entered, connections to the game and bonuses received, with dates
-Ignores chat and character names, in the same file
-Sends nothing, online or to the game
-Game log not found: start the game once, or give its folder
-Still not found
-Character {0#}
-The one read in the game's log, not the one of Home. Click to choose another.
-Quest:
-Enter an area: it shows here
-not visited
-Missed bonuses
-No bonus missed
-{0#} more to check
-1 of these {0#} is taken: tick which
-{0#} of these {1#} are taken: tick which
-taken?
-Tick those you already took
-The game's log says that you received these points, not where.
-Permanent bonuses of the areas you have been to. They are ticked by themselves when the game says that you received them.
-All bonuses
-In the game: Options, Game, then choose this filter. Already chosen? Choose another one, then this one again.
-Currency, runes, gems
-Uniques
-Item
-Show or hide
-Not written yet
-Changes not written yet
-Written {0}
-exalted
-Advanced
-Sent when you press Ask, never before: your question, your character, your target and the items you checked. No account name, no file name.
-Optional: ask an AI about your character
-With a {0} subscription, use “Copy for my AI app” instead.
-An AI can be wrong.
-Question:
-What is my weakest point?
-Which checked item should I wear?
-How do I reach my target?
-Download and install it
-Already installed elsewhere
-Close the game first
-Come back here
-No passive tree to compare
-failed
-The price shows over the game
-Total
-All
-Show more
-Tab {0#}
-Seen {0}
-Place unknown
-{0} × {1#}
-In the game, press this key and move the mouse over your stash
-Not read yet: {0#}
-Not read yet: in the game, move the mouse over it
-Remove this tab…
-Remove this tab and its items from the list?
-Keep the items you check in game
-In game: hover an item, press
-Equal
-Worse
-Fixed
-{0} does not answer
-the trade site does not answer
-OK
-Press again: search on the trade site
-No item under the cursor
-The game copied no text: press again
-Another program holds the clipboard: press again
-Released too soon: hold {0} a little longer
-Windows blocked the key: press again
-The game runs as administrator: start POE2 Manager as administrator too
-The calculation stopped: restart POE2 Manager
-This is not an item the app can read
-No verdict: add your character in POE2 Manager
-No verdict: your character could not be read
-No verdict: your character cannot wear it, or it was not read
-Compared with your former save: the last one could not be read
-Not identified: the {0#} best for you, of {1#} possible
-Getting the prices ready…
-Getting the prices ready: {0#}%
-The prices did not arrive: press again later
-Prices from {0#} hours ago
-The game hides the app. In its display options, choose Windowed Fullscreen.
-Check an item
-The item under the cursor. Press again to open its search on the trade site.
-Prices on the screen
-The open tab and your inventory. The first time takes a minute or two.
-Army mode
-Over the game: move the mouse over the troops. Press again to stop.
-Writes /hideout in the chat.
-Press a key…
-You type with this key: hold Ctrl with it, or use F1 to F11
-Windows uses this key: choose another one
-Here, hold only Ctrl or only Shift
-Another program uses {0}: choose another key in the settings
 No key
 Usual key
 This key cannot be used: choose another one.
@@ -932,7 +806,6 @@ built from the sources, it does not update itself
 not listed there: {0#} (magic and rare items: check them again in game)
 No free suffix: the ones below can only take the place of another suffix.
 The names in the looks are only examples.
-Compared with the same runes and anoint
 Requires level {0#}, you are level {1#}: you cannot wear it yet
 this build was made with a newer Path of Building 2: update yours, then try again
 identify it first: its mods are hidden
@@ -959,7 +832,6 @@ The picture of the game is black: choose Windowed Fullscreen in the game's displ
 Windows did not give a picture of the game
 Not saved to your list: {0}
 No portrait of the troops: {0}
-The portraits of the troops are being downloaded: the reading starts by itself.
 No item with a known price here
 no picture of any priced item
 item pictures cannot be downloaded for now
@@ -1034,26 +906,6 @@ Upgrade
 More
 Differences
 Price check
-Paste a code or a link
-Path of Building code, pobb.in, poe.ninja, .build file
-Open a file…
-Use my last Path of Building save
-Reading…
-This file is empty.
-Pasted code
-Step
-Not the same class: you are {0}, the target is {1}.
-The target is level {0#}, you are level {1#}: keep what is already better.
-Gems
-Passives
-Change first
-✓ You already wear all of it.
-Already right
-You have {0#} of its {1#} mods
-Could not be measured
-You have it
-Yours is lower
-You do not have it
 You
 VS
 Your character, from Path of Building 2 or the game
@@ -1180,6 +1032,159 @@ Prices of a whole stash tab
 Keep what I check
 Price rare items
 Filter
+Better
+Worn
+1 item
+{0#} items
+{0#} of {1#} priced
+Reading your list…
+Where to go next
+Bonuses you missed
+Ticked while you play
+Reads the game's log on this computer: logs\Client.txt
+Keeps areas entered, connections to the game and bonuses received, with dates
+Ignores chat and character names, in the same file
+Sends nothing, online or to the game
+Game log not found: start the game once, or give its folder
+Still not found
+Character {0#}
+The one read in the game's log, not the one of Home. Click to choose another.
+Quest:
+Enter an area: it shows here
+not visited
+Missed bonuses
+No bonus missed
+{0#} more to check
+1 of these {0#} is taken: tick which
+{0#} of these {1#} are taken: tick which
+taken?
+Tick those you already took
+The game's log says that you received these points, not where.
+Permanent bonuses of the areas you have been to. They are ticked by themselves when the game says that you received them.
+All bonuses
+In the game: Options, Game, then choose this filter. Already chosen? Choose another one, then this one again.
+Currency, runes, gems
+Uniques
+Item
+Show or hide
+Not written yet
+Changes not written yet
+Written {0}
+exalted
+Advanced
+Sent when you press Ask, never before: your question, your character, your target and the items you checked. No account name, no file name.
+Optional: ask an AI about your character
+With a {0} subscription, use “Copy for my AI app” instead.
+An AI can be wrong.
+Question:
+What is my weakest point?
+Which checked item should I wear?
+How do I reach my target?
+Download and install it
+Already installed elsewhere
+Close the game first
+Come back here
+No passive tree to compare
+failed
+The price shows over the game
+Total
+All
+Show more
+Tab {0#}
+Seen {0}
+Place unknown
+{0} × {1#}
+In the game, press this key and move the mouse over your stash
+Not read yet: {0#}
+Not read yet: in the game, move the mouse over it
+Remove this tab…
+Remove this tab and its items from the list?
+Keep the items you check in game
+In game: hover an item, press
+{0#} similar for sale
+Not enough power
+Enemy
+Your chance to win the battles of the Conquerors, whom to kill first, and where to place your troops.
+Press this key in the game
+Move the mouse over your troops
+Then over the enemy's troops
+Choose the key that starts the reading in the game.
+In the game, this key starts and stops the reading of the troops.
+Regular
+Veteran
+Elite
+Change the rank
+Correct the number
+Not seen in the last battle: not counted
+Last battle
+The number of an enemy is missing: click on its “?” to write it, or move the mouse over it again in the game.
+Your chance to win if it dies early
+An estimate, without your own fighting: you can turn a close battle.
+Best placement
+Move the mouse over the other enemies too.
+No enemy to kill first.
+In the game, press this key, then move the mouse over the enemy's troops.
+In the game, press this key, then move the mouse over your troops.
+Remove all your troops?
+Equal
+Worse
+Fixed
+{0} does not answer
+the trade site does not answer
+OK
+Press again: search on the trade site
+No item under the cursor
+The game copied no text: press again
+Another program holds the clipboard: press again
+Released too soon: hold {0} a little longer
+Windows blocked the key: press again
+The game runs as administrator: start POE2 Manager as administrator too
+The calculation stopped: restart POE2 Manager
+This is not an item the app can read
+No verdict: add your character in POE2 Manager
+No verdict: your character could not be read
+No verdict: your character cannot wear it, or it was not read
+Compared with your former save: the last one could not be read
+Not identified: the {0#} best for you, of {1#} possible
+Getting the prices ready…
+Getting the prices ready: {0#}%
+The prices did not arrive: press again later
+Prices from {0#} hours ago
+The game hides the app. In its display options, choose Windowed Fullscreen.
+Check an item
+The item under the cursor. Press again to open its search on the trade site.
+Prices on the screen
+The open tab and your inventory. The first time takes a minute or two.
+Army mode
+Over the game: move the mouse over the troops. Press again to stop.
+Writes /hideout in the chat.
+Press a key…
+You type with this key: hold Ctrl with it, or use F1 to F11
+Windows uses this key: choose another one
+Here, hold only Ctrl or only Shift
+Another program uses {0}: choose another key in the settings
+Compared with the same runes and anoint
+The portraits of the troops are being downloaded: the reading starts by itself.
+Paste a code or a link
+Path of Building code, pobb.in, poe.ninja, .build file
+Open a file…
+Use my last Path of Building save
+Reading…
+This file is empty.
+Pasted code
+Step
+Not the same class: you are {0}, the target is {1}.
+The target is level {0#}, you are level {1#}: keep what is already better.
+Gems
+Passives
+Change first
+✓ You already wear all of it.
+Already right
+You have {0#} of its {1#} mods
+Could not be measured
+You have it
+Yours is lower
+You do not have it
 Stop
 Move the mouse over your troops, then over the enemy's.
 Now move the mouse over your troops.
@@ -1247,8 +1252,8 @@ taking points back costs gold
 The target is level {0#}, you are level {1#}: look for an earlier step in the list “Step”.
 The target has no gear.
 One more
-Change
-only the target
-only you
-You and the target
-Nothing to change
+Price on hover, in the stash mode
+On: the price of a magic or rare item comes when the mouse rests on it. Off: check it with your key.
+In the stash mode, resting the mouse on an item searches its price on the trade site by itself, never with your account.
+Grinding Gear Games has not approved it: the site can block you for a while, and your account could be sanctioned.
+Looking for its price…

@@ -22,6 +22,8 @@ in *Windowed Fullscreen*. The keys below are those the app starts with.
 8. With the second weapon set active, check a weapon: is it compared with the right one?
 9. *Stash*: tick *Keep what I check*, press on five items: are they in the list, the best one first? Paste the text of *Find
    items in your game's stash* in the game's search box: do the right items light up? How many characters does the box take?
+   Then press `F2` on your stash and move the mouse over a tab: in the app, is every item at its place, with the right stack
+   and price?
 10. *Loot filter*: press *Write my filter* and choose the copy in the game's options. Is it accepted? Do dropped orbs have the
     look of the page? After writing again, is choosing another filter then this one enough?
 11. *Campaign*: is the log found by itself? Does the area follow you? Is a permanent bonus ticked by itself, in your language?

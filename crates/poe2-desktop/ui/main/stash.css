@@ -60,7 +60,8 @@
 .stash-count { position: absolute; top: 0; left: 2px; color: #fff; text-shadow: 0 0 2px #000, 0 0 2px #000, 0 1px 2px #000; }
 .stash-cell > .stash-up { inset: 2px 2px auto auto; width: 18px; height: 18px; margin: 0; border-radius: 3px; background: var(--positive); color: #06130a; stroke-width: 3; }
 .stash-tag { position: absolute; right: 0; bottom: 0; max-width: 100%; padding: 0 3px; border-radius: 3px 0 0 0; }
-.stash-tag.exalted { background: rgba(0, 0, 0, 0.78); }
+.stash-tag.exalted, .stash-tag.waiting { background: rgba(0, 0, 0, 0.78); }
+.stash-tag.waiting { color: var(--accent); }
 .large .stash-cell { font-size: 10px; line-height: 1.15; }
 .large .stash-unread { font-size: 10px; }
 .large .stash-tag { gap: 0; padding: 0 1px; }

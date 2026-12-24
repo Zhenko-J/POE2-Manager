@@ -64,7 +64,7 @@ export function sortOut(items, tabs) {
 /** What the player reads under the pointer. */
 function said(item, better) {
   const name = item.count > 1 ? `${item.title} × ${item.count}` : item.title;
-  return [name, item.base, item.price?.headline ?? "No price", better && "Better than what you wear"].filter(Boolean).join("\n");
+  return [name, item.base, item.price?.headline ?? (item.waiting ? "Looking for its price…" : "No price"), better && "Better than what you wear"].filter(Boolean).join("\n");
 }
 
 /** One item, without its place. `better`: it beats what is worn. */
@@ -76,6 +76,7 @@ export function cell(item, better, onPick) {
   if (better) node.append(icon("upgrade", "stash-up"));
   const worth = worthOf([item]);
   if (worth) node.append(tag(worth, "stash-tag"));
+  else if (item.waiting) node.append(el("span", "stash-tag waiting", "…"));
   node.setAttribute("aria-label", item.title);
   return tip(node, said(item, better));
 }
