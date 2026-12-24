@@ -51,14 +51,14 @@ same character, nothing opened.
 | Upgrade › Find better | 277 | 52 | 81 % |
 | Upgrade › Craft | 512 | 42 | 92 % |
 | Prices › Price check | 318 | 67 | 79 % |
-| Prices › Checked in game | 255 | 59 | 77 % |
+| Prices › Checked in game | 255 | 60 | 76 % |
 | More › Campaign | 419 | 65 | 84 % |
 | More › Loot filter | 264 | 58 | 78 % |
 | More › Army ¹ | 163 | 86 | 47 % |
 | More › Ask AI | 189 | 33 | 83 % |
 | Settings ¹ | 534 | 266 | 50 % |
-| **The eleven pages done here** | **2830** | **505** | **82 %** |
-| All fourteen | 3826 | 1071 | 72 % |
+| **The eleven pages done here** | **2830** | **506** | **82 %** |
+| All fourteen | 3826 | 1072 | 72 % |
 
 ¹ The content of these pages, or most of it (keys, source of the character), was being rewritten on other branches on the same day:
 only the frame around it changed here. Measure them again once everything is merged.
