@@ -21,8 +21,8 @@ now: something better you already checked in the game, or your place in the camp
 
 **Prices**
 - *Price check*: tick the mods that matter and see the ten cheapest similar items, each measured on your character.
-- *Checked in game*: every item you check in the game can be kept in a list, sorted into better than yours, to sell, and no
-  price yet. It also writes the text for the search box of the game's stash.
+- *Checked in game*: every item you check in the game can be kept in a list, with its price and a mark on what beats what you
+  wear. It also writes the text for the search box of the game's stash.
 
 **More**
 - *Campaign*: where to go next, and the permanent bonuses you missed. It reads the log the game writes, once you agree.

@@ -8,7 +8,7 @@ A Windows companion for players of every level. It reads your character through
 [Path of Building 2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2) and answers in plain words. It never
 buys, sells, whispers or moves anything for you.
 
-![The page "What to replace": the slots of a level 80 Witch, ranked by what a new rare would bring](docs/images/what-to-replace.png)
+![Home: a level 80 Witch facing the build it follows, and the first item to replace](docs/images/home.png)
 
 ## What it does
 

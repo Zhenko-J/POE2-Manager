@@ -417,7 +417,8 @@ page: `items.js`, `skills.js`, `tree.js` + `tree-view.js`, `upgrades.js`, `craft
 other `*-setting.js`). `item-picker.js` is shared by *Craft* and *Price check*. Styles: `main.css` is the common ground (colours,
 spaces, shared pieces), then one sheet per group of pages. **A page is redrawn while the
 player types** (each save in PoB2, each slot measured): `dom.js::swap` puts back only what changed and keeps the focus; use it,
-not `replaceChildren`, for anything drawn again by itself. Colours are PoB2's
+not `replaceChildren`, for anything drawn again by itself. `renew` goes further when the controls themselves are new ones:
+the keyboard goes back to the one at the same place. Colours are PoB2's
 `colorCodes` (`Data/Global.lua`) as CSS variables in `main.css`; no image. Without a target the Tree tab calls
 the new command `get_live_tree` (`Request::LiveTree`): the live tree compared with itself, so every allocated
 node is `shared` and the drawing code is unchanged. Capability `allow-get-live-tree` on `main`. The commands
