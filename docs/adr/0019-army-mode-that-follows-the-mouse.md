@@ -36,8 +36,9 @@ a mode, move the mouse over the troops as over an inventory, see them recorded, 
 - Portraits and digits, so nothing depends on the language of the game. A troop is its portrait; its rank, the chevrons
   over the corner; its number, the digits of the card, then those of the sheet, larger and surer.
 - One card of the enemy under the mouse is enough: the others of its page are read with it, so that no advice is given
-  about half of an army. The map of the battlefield names them one by one: until a page or the tables show them all, the
-  chance has no colour and the app asks for the others.
+  about half of an army. The whole page is looked at three times, then once from each card while a number is unclear.
+  The map of the battlefield names them one by one: until a page or the tables show them all, the chance has no colour
+  and the app asks for the others.
 - The enemy's cards have a red line around them, the player's a bronze one. Between the two the app does not choose, and
   leaves the card out. The bar at the bottom of the window is always the player's.
 - On the battlefield the troops stand on the map: the sheet says which they are, the place of the mouse says whose.

@@ -52,7 +52,7 @@ const PANEL: (f32, f32) = (0.55, 0.60);
 /// From the middle of a card, how far the others of the same army go, in cards: three columns and
 /// one row further.
 const PAGE: (f32, f32) = (3.8, 1.75);
-/// Looks at a page after which it is known: a troop counts at the second one.
+/// Looks at a page after which it is known: what was read must be read again to be changed.
 const PAGE_LOOKS: u8 = 3;
 
 /// The mode: on or off, and what its window shows.
@@ -312,17 +312,78 @@ impl Hovered {
     }
 }
 
+/// Whether it is the same card of the same page, as far as its number could be read.
+fn is_same_card(one: &Card, other: &Card) -> bool {
+    let near = |a: f32, b: f32| (a - b).abs() < 0.1 * one.height;
+    let differs = number(one.count).zip(number(other.count));
+    one.id == other.id
+        && near(one.left, other.left)
+        && near(one.top, other.top)
+        && differs.is_none_or(|(one, other)| one == other)
+}
+
+/// Gives the unclear numbers of `cards` that are clear on `others`.
+fn fill(cards: &mut [Card], others: &[Card]) {
+    for card in cards {
+        if card.count == Written::Unclear
+            && let Some(other) = others.iter().find(|other| is_same_card(card, other))
+        {
+            card.count = other.count;
+        }
+    }
+}
+
+/// The enemy's page the mouse is on. One look at the whole of it costs several at the cards around
+/// the mouse, so there are only as many as needed.
+#[derive(Default)]
+struct Page {
+    /// Its cards, with every number that was clear once.
+    cards: Vec<Card>,
+    looks: u8,
+    /// The card under the mouse at the last look.
+    from: Option<Card>,
+}
+
+impl Page {
+    fn shows(&self, card: &Card) -> bool {
+        self.cards.iter().any(|one| is_same_card(one, card))
+    }
+
+    /// Whether another look, with the mouse on `card`, would tell nothing new. A number that is not
+    /// clear can be from another card: the picture is not cut at the same place.
+    fn is_known(&self, card: &Card) -> bool {
+        let is_clear = |card: &Card| card.count != Written::Unclear;
+        let is_from = |from: &Card| is_same_card(from, card);
+        self.looks >= PAGE_LOOKS
+            && self.shows(card)
+            && (self.cards.iter().all(is_clear) || self.from.as_ref().is_some_and(is_from))
+    }
+
+    /// Keeps what was seen of the page with the mouse on `from`.
+    fn keep(&mut self, from: Card, seen: &[Card]) {
+        let mut cards = seen.to_vec();
+        if !cards.iter().any(|card| is_same_card(card, &from)) {
+            cards.push(from); // or the page would never be known
+        }
+        if self.shows(&from) {
+            fill(&mut cards, &self.cards);
+            self.looks = self.looks.saturating_add(1);
+        } else {
+            self.looks = 1;
+        }
+        self.cards = cards;
+        self.from = Some(from);
+    }
+}
+
 /// What follows the mouse while the mode is on.
 struct Eyes {
     start: Instant,
     /// Last time a troop was seen.
     seen: Instant,
     cards: Last<Vec<Card>>,
-    /// The enemy's card under the mouse, and all the cards of its page.
-    page_from: Option<Card>,
-    page: Last<Vec<Card>>,
-    /// The cards of that page, and how many times in a row they were looked at.
-    page_seen: (Vec<Card>, u8),
+    whole_page: Last<Vec<Card>>,
+    page: Page,
     sheet: Last<Option<Card>>,
     hovered: Option<Hovered>,
     /// The troop under the mouse, and where its mark is drawn.
@@ -352,9 +413,8 @@ impl Eyes {
             start: now,
             seen: now,
             cards: Last(None),
-            page_from: None,
-            page: Last(None),
-            page_seen: (Vec::new(), 0),
+            whole_page: Last(None),
+            page: Page::default(),
             sheet: Last(None),
             hovered: None,
             marked: None,
@@ -488,53 +548,31 @@ impl Eyes {
         window: usize,
         cursor: (f32, f32),
     ) -> Vec<Card> {
-        if let Some(all) = self.page_at(cards, part, cursor) {
-            return all;
-        }
         let found = part
             .around(cursor, cards.reach(window))
             .map_or_else(Vec::new, |near| {
                 self.cards.read(near, |near| cards.find(near))
             });
-        let is_enemy =
-            |card: &&Card| card.side == Some(poe2_screen::Side::Enemy) && card.holds(cursor);
-        // One look at a whole page costs several at the cards around the mouse.
-        let is_read = |card: &Card| self.page_seen.1 >= PAGE_LOOKS && self.is_on_page(card);
-        self.page_from = found
+        let enemy = Some(poe2_screen::Side::Enemy);
+        let under = found
             .iter()
-            .find(is_enemy)
-            .copied()
-            .filter(|card| !is_read(card));
-        self.page_at(cards, part, cursor).unwrap_or(found)
-    }
-
-    /// Every card of the enemy's page, while the mouse stays on the same one. `None`: it left.
-    fn page_at(&mut self, cards: &Cards, part: &Part, cursor: (f32, f32)) -> Option<Vec<Card>> {
-        let from = self.page_from.filter(|card| card.holds(cursor))?;
+            .find(|card| card.side == enemy && card.holds(cursor));
+        let Some(from) = under.copied().filter(|card| !self.page.is_known(card)) else {
+            return found;
+        };
         let middle = (from.left + from.width / 2.0, from.top + from.height / 2.0);
         let reach = (PAGE.0 * from.width, PAGE.1 * from.height);
-        let page = part.around(middle, reach)?;
-        let all = self.page.read(page, |page| cards.find(page));
-        if !all.iter().any(|card| card.holds(cursor)) {
-            return None;
-        }
-        let looks = if self.is_on_page(&from) {
-            self.page_seen.1.saturating_add(1)
-        } else {
-            1
+        let Some(whole) = part.around(middle, reach) else {
+            return found;
         };
-        self.page_seen = (all.clone(), looks);
-        Some(all)
-    }
-
-    /// Whether the card was on the last page looked at, with the same number at the same place.
-    fn is_on_page(&self, card: &Card) -> bool {
-        let near = |a: f32, b: f32| (a - b).abs() < 0.1 * card.height;
-        self.page_seen.0.iter().any(|one| {
-            (one.id, one.count) == (card.id, card.count)
-                && near(one.left, card.left)
-                && near(one.top, card.top)
-        })
+        let mut all = self.whole_page.read(whole, |whole| cards.find(whole));
+        fill(&mut all, &found);
+        self.page.keep(from, &all);
+        if all.iter().any(|card| card.holds(cursor)) {
+            all
+        } else {
+            found
+        }
     }
 
     /// The number on the sheet of `card`, once the game opened it.
@@ -815,6 +853,64 @@ mod tests {
             ..siege
         };
         assert!(!read_cards(&[theirs], (0.0, 0.0), None).siege);
+    }
+
+    #[test]
+    fn a_page_is_looked_at_only_as_long_as_it_can_tell_something() {
+        let (first, second) = (
+            card(0, 100.0, Written::Count(12)),
+            card(1, 202.0, Written::Count(30)),
+        );
+        let mut page = Page::default();
+        for look in 1..=PAGE_LOOKS {
+            assert!(!page.is_known(&first), "before look {look}");
+            page.keep(first, &[first, second]);
+        }
+        assert!(page.is_known(&first) && page.is_known(&second));
+        // Another number at the same place is another page.
+        let other = card(0, 100.0, Written::Count(15));
+        assert!(!page.is_known(&other));
+        page.keep(other, &[other, second]);
+        assert!(!page.is_known(&other));
+    }
+
+    #[test]
+    fn an_unclear_number_is_looked_at_again_from_each_card() {
+        let (clear, unclear) = (
+            card(0, 100.0, Written::Count(12)),
+            card(1, 202.0, Written::Unclear),
+        );
+        let mut page = Page::default();
+        for _ in 0..PAGE_LOOKS {
+            page.keep(clear, &[clear, unclear]);
+        }
+        assert!(page.is_known(&clear) && !page.is_known(&unclear));
+        page.keep(unclear, &[clear, unclear]);
+        assert!(page.is_known(&unclear) && !page.is_known(&clear));
+        // Clear once is enough.
+        let read = card(1, 202.4, Written::Count(30));
+        page.keep(clear, &[clear, read]);
+        page.keep(clear, &[clear, unclear]);
+        assert!(page.is_known(&clear) && page.is_known(&read));
+        assert_eq!(page.cards[1].count, Written::Count(30));
+    }
+
+    #[test]
+    fn the_number_seen_on_the_card_alone_counts_for_the_page() {
+        let mut page = [
+            card(0, 100.0, Written::Unclear),
+            card(0, 202.0, Written::Unclear),
+            card(1, 304.0, Written::Count(8)),
+        ];
+        let alone = [
+            card(0, 101.0, Written::Count(258)),
+            card(1, 304.0, Written::Count(9)),
+        ];
+        fill(&mut page, &alone);
+        assert_eq!(
+            page.map(|card| card.count),
+            [Written::Count(258), Written::Unclear, Written::Count(8)]
+        );
     }
 
     #[test]
