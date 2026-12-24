@@ -325,7 +325,6 @@ export function createCraft(invoke) {
     },
     /** Opens an item, see item-picker.js. */
     work(next) {
-      picker.fold();
       choose(next);
     },
   };

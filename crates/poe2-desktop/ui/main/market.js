@@ -352,7 +352,6 @@ export function createMarket(invoke, onOption) {
     },
     /** Opens an item, see item-picker.js. */
     work(next) {
-      picker.fold();
       open(next);
     },
   };
