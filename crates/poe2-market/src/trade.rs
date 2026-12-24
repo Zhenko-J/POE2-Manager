@@ -1,4 +1,4 @@
-//! Asking prices from the official trade site (ADR-0005: an option, off by default).
+//! Asking prices from the official trade site (ADR-0005, ADR-0011, ADR-0022: options, off by default).
 //!
 //! `api/trade2` is the trade site's own, undocumented API; GGG has not approved this use.
 //! So this client is deliberately modest: one check is one search plus one page of
@@ -133,7 +133,8 @@ struct Kept {
     check: TradeCheck,
 }
 
-/// Client of the trade site. Call it only after a key press of the player.
+/// Client of the trade site. Call it only for a key press or a click of the player, or for the item their mouse
+/// rests on when they accepted that (ADR-0022).
 #[derive(Debug)]
 pub struct TradeClient<T: TradeTransport> {
     transport: T,

@@ -985,6 +985,75 @@ def stash_key(stage):
     return f"{card.said()} · in the list: {kept['source']}, {kept['place']}"
 
 
+TRADE_SITE = "www.pathofexile.com"
+
+
+@contextmanager
+def price_search(stage, on_hover):
+    """The search on the trade site, accepted; `on_hover`: the one the mouse starts too."""
+    choose = lambda search, hover: stage.app.main("set_price_settings", league="Standard", tradeSearch=search, hoverSearch=hover)
+    choose(True, on_hover)
+    try:
+        yield
+    finally:
+        choose(False, False)
+
+
+@case("stash/price-on-hover", "one search once the mouse rests on a rare item: none in passing, none again, none without the option", app="offline")
+def stash_price_on_hover(stage):
+    """No network: a proxy of the bench refuses everything and counts what is asked."""
+    asked = lambda: stage.app.network.asked.count(TRADE_SITE)
+    with open_stash(stage) as (page, tabs):
+        stage.wait_for("the tab in the list of the app", lambda: tab_of(stage, tabs[0]["name"]), 10)
+        game, items = stage.windows[0].client, [one for one in tabs[0]["hovered"] if one["mods"]]
+
+        def on(item):
+            left, top, width, height = item["rect"]
+            stage.aim(game.left + left + width / 2, game.top + top + height / 2)
+
+        def card_of(item, words):
+            on(item)
+            try:
+                stage.wait_for(f"the card of {item['title']}: {words}", lambda: words in page.evaluate(CARD_TEXT), 8)
+            except Mismatch as error:
+                raise Mismatch(f"{error}; it says {page.evaluate(CARD_TEXT)!r}") from None
+
+        before = asked()
+        with price_search(stage, on_hover=False):
+            for item in items:
+                card_of(item, item["title"])
+                stage.pause(2.5)
+            stage.expect(asked() == before, "the site was asked without the option")
+        unread = {item["title"]: item_at(stage, item["place"], item["title"])["unread"] for item in items}
+        sure, unsure = ([item for item in items if bool(unread[item["title"]]) == lacks] for lacks in (False, True))
+        if not sure:
+            raise NotRun(f"no item read to the last line: {unread}")
+        with price_search(stage, on_hover=True):
+            for _ in range(4):
+                for item in items:
+                    on(item)
+                    stage.pause(0.45)
+            away(stage)
+            stage.pause(1)
+            for item in unsure:
+                card_of(item, "could not be read")
+                stage.pause(2.5)
+            stage.expect(asked() == before, "the site was asked for an item only passed over, or not read to the last line")
+            card_of(sure[0], "Looking for its price")
+            stage.proof_with(page, "-looking")
+            card_of(sure[0], "the trade site does not answer")
+            stage.proof_with(page, "-refused")
+            stage.expect(asked() == before + 1, f"{asked() - before} searches for one rest")
+            away(stage)
+            stage.pause(0.5)
+            card_of(sure[0], "the trade site does not answer")
+            stage.pause(2)
+            stage.expect(asked() == before + 1, f"{asked() - before} searches for the same item")
+            stage.expect(not any(one["waiting"] for one in stage.app.main("get_stash")["items"]), "an item still waits for its price")
+        text = " / ".join(page.evaluate(CARD_TEXT).splitlines())
+    return f"one search asked; {len(unsure)} item with a line not read, never asked. {text}"
+
+
 @case("stash/tabs", "no price of the last tab left on the next one; each tab kept, and known again", app="prices")
 def stash_tabs(stage):
     """From a tab to the next ones, then the first one again."""

@@ -23,6 +23,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter as _, Manager as _, PhysicalPosition, PhysicalSize, WebviewWindow};
 
 use crate::{
+    hover_search::Said,
     keys::{Action, Keys},
     overlay::set_shown,
     pictures::SharedPictures,
@@ -274,6 +275,8 @@ pub struct HoverCard {
     pub price: Option<SavedPrice>,
     /// The price is what sellers ask for similar items.
     pub asked: bool,
+    /// Where the search of its price is, when it is done by itself.
+    pub said: Option<Said>,
     /// What could not be read of it.
     pub notes: Vec<String>,
     /// The key that finds its price.

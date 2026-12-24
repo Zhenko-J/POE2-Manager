@@ -2,7 +2,9 @@
 
 import os
 import re
+import socketserver
 import subprocess
+import threading
 import time
 from pathlib import Path
 
@@ -15,7 +17,6 @@ TITLE = "POE2 Manager"
 CARD, PRICES, GUIDE, ARMY, MAIN = "index.html", "prices.html", "guide.html", "army.html", "main/index.html"
 # How the app starts. `starting`: judged while its engine loads. `offline`: nothing answers.
 ARGUMENTS = {"plain": ["--no-prices"], "prices": [], "no-character": ["--no-prices"], "starting": ["--no-prices"], "offline": []}
-NOTHING_ANSWERS = "http://127.0.0.1:9"  # a proxy that does not exist
 # Older builds give these actions no key.
 OTHERWISE = {"prices": "f7", "hideout": "f8"}
 
@@ -31,6 +32,32 @@ TEXTS = r"""Object.fromEntries(["title", "base", "notes", "candidates", "price",
   const node = document.getElementById(id);
   return [id, node && !node.hidden ? node.innerText.replace(/\s+/g, " ").trim() : ""];
 }))"""
+
+
+class NoNetwork(socketserver.ThreadingTCPServer):
+    """A proxy on this computer that refuses everything, and writes down which site was asked."""
+
+    daemon_threads = True
+
+    class Refusal(socketserver.StreamRequestHandler):
+        timeout = 5
+
+        def handle(self):
+            asked = self.rfile.readline(4096).decode("ascii", "replace").split()
+            while self.rfile.readline(4096).strip():
+                pass  # its headers
+            if len(asked) > 1:
+                self.server.asked.append(asked[1].split(":")[0])
+            self.wfile.write(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+
+    def __init__(self):
+        super().__init__(("127.0.0.1", 0), self.Refusal)
+        self.asked = []
+        threading.Thread(target=self.serve_forever, daemon=True).start()
+
+    @property
+    def address(self):
+        return f"http://127.0.0.1:{self.server_address[1]}"
 
 
 def check_build(exe, identity):
@@ -58,7 +85,7 @@ class App:
         self.kind, self.options, self.port, self.folder = kind, options, port, folder
         self.data = Path(os.environ["APPDATA"]) / options.identity
         self.keys = {}  # {action: "shift+left_of_one"}
-        self.process = self.tree = None
+        self.process = self.tree = self.network = None
         self._views, self._pages, self._windows = {}, {}, {}
         self._undo = []  # settings to put back
 
@@ -74,7 +101,8 @@ class App:
             arguments += ["--pob-src", str(options.pob_src)]
         debugging = {"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": f"--remote-debugging-port={self.port}"}
         if self.kind == "offline":
-            debugging |= {"HTTPS_PROXY": NOTHING_ANSWERS, "HTTP_PROXY": NOTHING_ANSWERS, "ALL_PROXY": NOTHING_ANSWERS}
+            self.network = NoNetwork()
+            debugging |= dict.fromkeys(("HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY"), self.network.address)
         console = options.out / f"app-{self.kind}.txt"
         self._told = {path: path.stat().st_size if path.exists() else 0 for path in (console, self.data / "report.txt")}
         with console.open("a") as output:
@@ -128,6 +156,9 @@ class App:
         if self.tree:
             self.tree.end()
             self.process.wait(5)
+        if self.network:
+            self.network.shutdown()
+            self.network.server_close()
 
     def told(self):
         """What the app reported since it started: a file in its folder, or its console."""

@@ -25,11 +25,20 @@ use crate::{
 const GONE: &str = "This item is no longer in the list";
 const PRICES_STOPPED: &str = "The price search stopped: restart the app";
 
+/// An item as the page shows it.
+#[derive(serde::Serialize)]
+pub struct ShownItem {
+    #[serde(flatten)]
+    item: StashItem,
+    /// Its price is being searched: the mouse rests on it in the game.
+    waiting: bool,
+}
+
 /// The list as the page shows it.
 #[derive(serde::Serialize)]
 pub struct StashView {
     /// The items, the last added first.
-    items: Vec<StashItem>,
+    items: Vec<ShownItem>,
     /// The tabs seen in the game, the first seen first.
     tabs: Vec<StashTab>,
     /// Whether checked items are added.
@@ -42,13 +51,17 @@ pub fn get_stash(
     store: tauri::State<'_, Arc<SettingsStore>>,
     stash: tauri::State<'_, Arc<StashStore>>,
 ) -> StashView {
-    let mut items = stash.items();
-    for item in &mut items {
+    let searched = stash.searched();
+    let shown = |mut item: StashItem| {
         // Before what its comparison says: it is about what could be read.
         item.notes.splice(0..0, item.warning());
-    }
+        ShownItem {
+            waiting: searched.as_ref() == Some(&item.id),
+            item,
+        }
+    };
     StashView {
-        items,
+        items: stash.items().into_iter().map(shown).collect(),
         tabs: stash.tabs(),
         saving: store.save_items(),
     }
@@ -110,7 +123,7 @@ pub async fn recheck_stash_item(
 }
 
 /// Reads the price of one item again on poe.ninja. Returns whether poe.ninja has one:
-/// magic and rare items are priced only by a key press on them (ADR-0005).
+/// magic and rare items are priced only by the player being on them in the game (ADR-0005, ADR-0022).
 #[tauri::command]
 pub async fn reprice_stash_item(
     id: String,

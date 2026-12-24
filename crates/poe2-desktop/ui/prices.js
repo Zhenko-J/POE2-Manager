@@ -40,15 +40,17 @@ function modeLines({ key, unseen, warning }, note) {
 }
 
 /** What is known of the item under the mouse. */
-function cardLines({ title, base, rarity, price, asked, notes, key }) {
+function cardLines({ title, base, rarity, price, asked, said, notes, key }) {
   if (!title) return [el("div", "", "This item could not be read"), key && el("div", "muted small", `Press ${key} on it`)];
   return [
     el("div", `name ${rarity}`, title),
     base && el("div", "muted small", base),
-    price ? el("div", "worth", price.headline) : el("div", "muted", "No known price"),
+    price ? el("div", "worth", price.headline) : !said && el("div", "muted", "No known price"),
     price?.detail && el("div", "muted small", price.detail),
     price && asked && el("div", "muted small", "Asking prices, not sales."),
     price && el("div", "muted small", ago(price.checked * 1000)),
+    said && el("div", "", said.text),
+    said?.detail && el("div", "muted small", said.detail),
     ...notes.map((note) => el("div", "warn-text small", note)),
     !price && key && el("div", "", `Press ${key} to find its price`),
   ];

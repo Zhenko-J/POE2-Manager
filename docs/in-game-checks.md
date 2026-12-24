@@ -47,6 +47,7 @@ in *Windowed Fullscreen*. The keys below are those the app starts with.
 19. On a PC that never had the sources: run the setup, start the app without Path of Building 2, follow what Home says.
 20. *Your stash*: with a controller, does `F2` see the item chosen? With HDR on, or while the game's search lights items up,
     are the places right? With two tabs of the same name and colour, does the list keep both? Hover an item with a
-    rune, then press the key of the card on it: does its price search ask for the same lines?
+    rune, then press the key of the card on it: does its price search ask for the same lines? If you turned *Price on
+    hover* on: does the price come on a rare item after a second, and does the site still open in your browser after an evening?
 
 When an item is misread, add its text (Ctrl+C on the item).

@@ -35,6 +35,7 @@ mod full_screen;
 mod guide_commands;
 mod guide_files;
 mod hotkey;
+mod hover_search;
 mod kept;
 mod keys;
 mod language_commands;
@@ -90,7 +91,7 @@ use poe2_assistant::{
     tree_diff::TreeComparison,
 };
 use poe2_market::{DEFAULT_USER_AGENT, UreqTransport};
-use poe2_model::AttributeChoice;
+use poe2_model::{AttributeChoice, TradeItem};
 use tauri::{AppHandle, Emitter, Manager, WindowEvent};
 use tauri_plugin_global_shortcut::{Shortcut, ShortcutState};
 
@@ -227,18 +228,13 @@ impl Shared {
     }
 
     /// The overlay looks at the mods the player ticked last on this kind of item (Market tab).
-    fn as_the_player_prices(&self, job: PriceJob) -> PriceJob {
-        match job {
-            PriceJob::Similar(item) => {
-                let skipped = item
-                    .category
-                    .as_deref()
-                    .map(|category| self.settings.price_skips(category))
-                    .unwrap_or_default();
-                PriceJob::Similar(without_skipped(item, &skipped))
-            }
-            other => other,
-        }
+    fn as_the_player_prices(&self, item: TradeItem) -> TradeItem {
+        let skipped = item
+            .category
+            .as_deref()
+            .map(|category| self.settings.price_skips(category))
+            .unwrap_or_default();
+        without_skipped(item, &skipped)
     }
 
     fn pressed(&self) -> std::sync::MutexGuard<'_, HashMap<u64, Pressed>> {
@@ -259,7 +255,10 @@ impl Shared {
                 if outdated && message.saved.is_none() {
                     return None;
                 }
-                let price = evaluation.price.map(|job| self.as_the_player_prices(job));
+                let price = evaluation.price.map(|job| match job {
+                    PriceJob::Similar(item) => PriceJob::Similar(self.as_the_player_prices(item)),
+                    other => other,
+                });
                 if let (Some(job), Some(prices)) = (price, &self.prices)
                     && prices
                         .send(PriceRequest::Price(evaluation.press, job))
@@ -1024,7 +1023,7 @@ fn run() -> Result<()> {
             let price_options = PriceOptions {
                 // The command line wins, for this run only.
                 league: league.or_else(|| settings.league.clone()),
-                trade_search: settings.trade_search,
+                ..store.prices()
             };
             app.manage::<SharedPictures>(Arc::new(Mutex::new(ItemPictures::new(
                 settings_path.with_file_name(PICTURES_FOLDER),

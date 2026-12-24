@@ -130,6 +130,14 @@ pub enum AiProvider {
     Gemini,
 }
 
+impl PriceOptions {
+    fn write_in(self, settings: &mut Settings) {
+        settings.hover_search = self.on_hover();
+        settings.league = self.league;
+        settings.trade_search = self.trade_search;
+    }
+}
+
 /// Everything the app remembers between runs.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct Settings {
@@ -153,6 +161,10 @@ pub struct Settings {
     /// player turned it on).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub trade_search: bool,
+    /// The same when the mouse rests on one in the stash mode (ADR-0022). Who accepted the first one has not
+    /// accepted this one: missing is off.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hover_search: bool,
     /// Mods the player does not look at when pricing an item, by trade category.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub price_skips: BTreeMap<String, BTreeSet<String>>,
@@ -246,6 +258,8 @@ impl SettingsStore {
         PriceOptions {
             league: settings.league.clone(),
             trade_search: settings.trade_search,
+            // Also for a file written by hand.
+            hover_search: settings.trade_search && settings.hover_search,
         }
     }
 
@@ -255,10 +269,7 @@ impl SettingsStore {
     ///
     /// The file cannot be written; the in-memory value is then left unchanged.
     pub fn set_prices(&self, options: PriceOptions) -> Result<()> {
-        self.update(|settings| {
-            settings.league = options.league;
-            settings.trade_search = options.trade_search;
-        })
+        self.update(|settings| options.write_in(settings))
     }
 
     /// Mods left out of the price of this kind of item.
@@ -418,9 +429,7 @@ impl SettingsStore {
 
     /// Remembers the price options for this run only.
     pub fn keep_prices_in_memory(&self, options: PriceOptions) {
-        let mut settings = self.lock();
-        settings.league = options.league;
-        settings.trade_search = options.trade_search;
+        options.write_in(&mut self.lock());
     }
 
     /// Applies `change` to a copy, writes it, and only then adopts it: one setting's
@@ -613,10 +622,34 @@ mod tests {
         let chosen = PriceOptions {
             league: Some("Standard".to_owned()),
             trade_search: true,
+            hover_search: true,
         };
         store.set_prices(chosen.clone()).expect("saved");
 
         let reloaded = SettingsStore::open(path.clone()).0;
         assert_eq!(reloaded.prices(), chosen);
+
+        let off = PriceOptions {
+            trade_search: false,
+            ..chosen
+        };
+        store.set_prices(off).expect("saved");
+        assert!(!store.all().hover_search, "off with the first one");
+    }
+
+    #[test]
+    fn who_accepted_the_search_by_key_has_not_accepted_the_one_on_hover() {
+        let dir = TempDir::new("hover");
+        fs::create_dir_all(&dir.0).expect("dir");
+        let path = dir.0.join(SETTINGS_FILE);
+        let on_hover = |file: &str| {
+            fs::write(&path, file).expect("write");
+            SettingsStore::open(path.clone()).0.prices().on_hover()
+        };
+        assert!(!on_hover(r#"{ "trade_search": true }"#));
+        assert!(!on_hover(r#"{ "hover_search": true }"#));
+        assert!(on_hover(
+            r#"{ "trade_search": true, "hover_search": true }"#
+        ));
     }
 }

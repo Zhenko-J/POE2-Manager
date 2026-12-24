@@ -2,8 +2,8 @@
 
 - Status: accepted on 2026-12-24
 - Date: 2026-12-24
-- Completes ADR-0003 (one press, one copy), ADR-0015 and ADR-0020 (prices from a picture). ADR-0002, ADR-0005 and
-  ADR-0011 stand as they are.
+- Completes ADR-0003 (one press, one copy), ADR-0015 and ADR-0020 (prices from a picture). Amends ADR-0005 and ADR-0011: a
+  second option lets the mouse start a price search. ADR-0002 stands as it is.
 
 ## Context
 
@@ -31,8 +31,14 @@ stash API for PoE 2. Until now a press gave the prices once, for 20 s, and the l
 - **The average**: refused, one absurd price moves it.
 - **The middle of the similar offers, the absurd ones left out**: chosen.
 
-**A price search at each rare item hovered**: not done. ADR-0005 allows one search per press or click, and the site
-limits them. The place where it would go is one function, `take_panel`.
+**The price of a rare item hovered**
+
+- **A key press on each**: what ADR-0005 and ADR-0011 allow, and what stays without the option below. It makes the player
+  press a key for each item of a tab.
+- **A search for every item of the tab**: refused. The site allows few searches, and nobody looked at those items.
+- **A search when the mouse rests on an item, as an option of its own**: chosen by the owner of the project on 2026-12-24,
+  once told that the site limits the searches and can block the player for a while, that Grinding Gear Games has not
+  approved this access and asks for no automatic trigger, and that an account could be sanctioned.
 
 ## Decision
 
@@ -61,6 +67,22 @@ limits them. The place where it would go is one function, `take_panel`.
 - **The usual price** is the middle of ten offers taken here and there among the hundred the site names, once those three
   times cheaper or dearer than the middle are left out; the lower one of two. Under five offers the card says that they
   are too few to be sure.
+- **A price searched by the mouse** (`hover_search`), off by default. The consent given to the search by key does not count:
+  the option has its own notice, *"In the stash mode, resting the mouse on an item searches its price on the trade site by
+  itself, never with your account. Grinding Gear Games has not approved it: the site can block you for a while, and your
+  account could be sanctioned."* It needs the other option too, and goes off with it.
+  - Only in this mode, with the game in front, for a magic or rare item **read to the last line**: a search with a mod
+    missing would give the price of another item.
+  - **The mouse rests one second** on the item. Crossing a tab sends nothing, and the search is dropped if the mouse, the
+    mode or the game has left before it goes. One at a time: no queue is ever emptied behind the player's back.
+  - **One search per item.** A price younger than twelve hours is shown with its age and not searched again: what is asked
+    for a rare item moves slowly, an evening of play is about that long, and the allowance is about fifteen searches in
+    five minutes. The same goes for "no similar item for sale". A search that failed waits five minutes. The key asks
+    again at once.
+  - **The same limits as the key and the clicks**: half of what the site announces, all counted together, and a refusal
+    stops every search. Then the card says that the price will come later, and the item stays marked as not priced. The
+    mouse has to come back to it: a mouse left on an item never asks twice.
+  - Nothing else becomes automatic: no copy (ADR-0003), no purchase, whisper or listing (ADR-0002), no session cookie.
 - **The windows of the app are left out of every picture of the screen while the mode is on**
   (`SetWindowDisplayAffinity`): the app would read its own prices. So they are not on a screenshot nor on a stream then.
 
@@ -86,4 +108,6 @@ limits them. The place where it would go is one function, `take_panel`.
   other things, is added as a new tab: the old one is taken away in the app.
 - Two items with the same drawing that change places keep the wrong price until the mouse goes over them.
 - The tabs with a drawing of their own (currency, runes…) are listed without a grid. Their slots are for later.
+- The search by the mouse was tried with fake sites in the tests, and on the bench with a proxy that refuses everything
+  and counts: one request asked for one rest, none in passing. The real site was never asked by it.
 - What only the game can say is in `docs/in-game-checks.md`.

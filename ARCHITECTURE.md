@@ -326,7 +326,8 @@ one job per key press), so a slow network never delays the verdict. `Message` is
 `PriceLine`): `overlay.js` only lays it out. poe.ninja prices uniques and exchange items; magic and rare items go to
 `poe2_assistant::trade` (search built from PoB2's own trade tables, `poe2_trade_item` in `helpers.lua`) when the
 option is on. The overlay lets clicks through, so a second press on the same item opens the search in the browser.
-`price_commands.rs` serves the **Prices** settings (`ui/main/prices.js`).
+`price_commands.rs` serves the **Prices** settings (`ui/main/prices.js`): `trade_search`, and `hover_search`, which is nothing
+without the first (`PriceOptions::on_hover`), also for a settings file written by hand.
 **Market (ADR-0011, same option as the overlay's search).** `price_check_commands.rs` and `market.js`.
 `poe2_assistant::price_check` turns the item PoB2 described (`Request::TradeItem`) into criteria, writes the search with
 the same builder as the overlay (`trade::build_query`), and gives each listing its value for each criterion, so
@@ -353,9 +354,13 @@ window several times a second, and three jobs beside it (prices, name of the tab
 slows the loop. `stash_look.rs` says what one picture shows, `tab_name.rs` and `read_text.rs` read words with Windows'
 recogniser, `poe2_lang::read_panel` keeps only the lines the game can write. `stash_watch.rs` (pure) knows which prices
 still hold when the tab changes, `stash_tabs.rs` (pure) what a tab seen again changes in the list: only a place seen
-empty is emptied. `look.rs` holds what the modes over the game share. `take_panel` is the only place that could search a
-price while hovering: it reads free prices only. `ui/card-place.js` keeps the card away from the game's own panel.
-While the mode is on, no window of the app is in a picture of the screen (`screen::leave_out`).
+empty is emptied. `look.rs` holds what the modes over the game share. `ui/card-place.js` keeps the card away from the game's
+own panel. While the mode is on, no window of the app is in a picture of the screen (`screen::leave_out`).
+**Price on hover (ADR-0022, an option of its own, off).** `take_panel` reads free prices only. `Eyes::search_price` asks for
+a rare item once `hover_search.rs` (pure) says that the mouse rested long enough on it, that it was read to the last line
+and that its price is not known. `find_price` then asks PoB2 what to look for and sends `PriceRequest::Hover`, which has the
+last word: both options on, not searched already, the mouse still there, and the limits of `TradeClient` shared with the key
+and the clicks. `get_stash` says which item is `waiting` for its price.
 
 **Guide (ADR-0013, optional).** `guide_files.rs` finds the log, reads it from where it was left (the last 64 MB the first
 time) and keeps `guide.json`; it reads nothing while the guide is off. `guide_commands::follow` is a thread that looks at

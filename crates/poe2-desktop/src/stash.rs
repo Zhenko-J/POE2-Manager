@@ -160,6 +160,8 @@ pub struct StashStore {
     file: KeptFile,
     state: Mutex<State>,
     version: AtomicU64,
+    /// Id of the item whose price is being searched by itself.
+    searched: Mutex<Option<String>>,
 }
 
 impl StashStore {
@@ -178,6 +180,7 @@ impl StashStore {
                 file,
                 state,
                 version,
+                searched: Mutex::default(),
             },
             warning,
         )
@@ -301,11 +304,33 @@ impl StashStore {
         let Some((id, text)) = self.lock().waiting.remove(&press) else {
             return Ok(());
         };
-        // Another item may have taken its place meanwhile.
-        if self.text(&id).is_none_or(|now| now != text) {
+        self.set_price_of(&id, &text, line)
+    }
+
+    /// Records the price of the item with this text; another one may have taken its place meanwhile.
+    ///
+    /// # Errors
+    ///
+    /// The file cannot be written.
+    pub fn set_price_of(&self, id: &str, text: &str, line: &PriceLine) -> Result<()> {
+        if self.text(id).is_none_or(|now| now != text) {
             return Ok(());
         }
-        self.set_price(&id, line)
+        self.set_price(id, line)
+    }
+
+    /// Says which item has its price being searched by itself; `None`: that search is over.
+    pub fn set_searched(&self, id: Option<String>) {
+        *self.searched.lock().unwrap_or_else(PoisonError::into_inner) = id;
+    }
+
+    /// The item whose price is being searched by itself.
+    #[must_use]
+    pub fn searched(&self) -> Option<String> {
+        self.searched
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
     }
 
     /// Records what a tab of the stash looks like now. Answers its id.
@@ -454,7 +479,8 @@ fn identity(text: &str, message: &Message) -> String {
     format!("item:{:016x}", hasher.finish())
 }
 
-fn unix_now() -> u64 {
+/// Now, in Unix seconds.
+pub fn unix_now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_secs())

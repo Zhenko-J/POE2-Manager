@@ -32,6 +32,8 @@ versions [Semantic Versioning](https://semver.org).
   Move the mouse over an item: a small card says what similar ones are usually asked for, and the item goes in the list of
   the app, at its place in its tab. Orange dots show what you did not look at yet. A magic or rare item needs one press of the
   key that checks it before it has a price; the app remembers it.
+- *Price on hover*, an option of its own, off until you accept its notice: in the stash mode, resting the mouse one second on a
+  magic or rare item searches its price, once per item. Grinding Gear Games has not approved it.
 - The price of a magic or rare item is now the middle of what is asked, the absurd offers left out, not the cheapest one.
 - *Army* is done in the game: a key starts the mode, the mouse goes over your troops, then over the enemy's, and each one
   is recognised with its number and its rank. The advice comes by itself over the game. The page has no list to fill in

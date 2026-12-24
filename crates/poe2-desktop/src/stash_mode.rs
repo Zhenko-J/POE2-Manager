@@ -14,22 +14,29 @@ use std::{
     collections::HashSet,
     sync::{
         Arc, Mutex, PoisonError,
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
+        mpsc::{RecvTimeoutError, channel},
     },
     thread,
     time::{Duration, Instant},
 };
 
+use poe2_assistant::market::{PriceLine, PriceState};
 use poe2_screen::{Area, Picture, StashGrid, same_look};
 use tauri::{AppHandle, Emitter as _, Manager as _};
 
 use crate::{
+    Shared,
+    engine::Request,
+    hover_search::{Found, HoverSearch},
     keys::{Action, Keys},
     look::{Beside, cursor_in, part_of, size_of},
     overlay,
+    prices::PriceRequest,
     screen::{self, HoverCard, Label, Mode, Priced, Screen, ScreenView, Tools},
     settings::SettingsStore,
-    stash::{SavedPrice, Source, StashItem, StashStore, Under},
+    slot::Slot,
+    stash::{SavedPrice, Source, StashItem, StashStore, Under, unix_now},
     stash_look::{
         Look, NamedTab, PanelAnswer, Sight, Target, cut, item_from, read_target, stash_side,
     },
@@ -157,7 +164,7 @@ pub fn still_under(app: &AppHandle, known: Option<Under>) -> Option<Under> {
 fn follow(app: &AppHandle, mode: &StashMode, number: u64) -> anyhow::Result<()> {
     let is_on = || mode.current.load(Ordering::SeqCst) == number;
     let screen = Arc::clone(&app.state::<Arc<Screen>>());
-    let mut eyes = Eyes::new(app);
+    let mut eyes = Eyes::new(app, number);
     screen.change(eyes.nothing(app));
     let window = screen::window(app)?;
     screen::leave_out(app, true);
@@ -173,7 +180,10 @@ fn follow(app: &AppHandle, mode: &StashMode, number: u64) -> anyhow::Result<()> 
                     overlay::set_shown(&window, true);
                     screen::leave_out(app, true); // a window of the app may be new
                 }
-                None => overlay::set_shown(&window, false),
+                None => {
+                    overlay::set_shown(&window, false);
+                    eyes.away();
+                }
             }
             covered = frame;
         }
@@ -287,6 +297,7 @@ enum Known {
 /// What the mouse is on.
 struct Hover {
     target: Target,
+    since: Instant,
     looks: u8,
     tries: u8,
     known: Known,
@@ -306,8 +317,26 @@ struct Prices {
     beside: bool,
 }
 
+/// Goes with the search of the item the mouse rests on: once dropped, a search that has not left is not
+/// made any more.
+struct Wanted(Instant, Arc<AtomicBool>);
+
+impl Wanted {
+    fn new(since: Instant) -> Self {
+        Self(since, Arc::new(AtomicBool::new(true)))
+    }
+}
+
+impl Drop for Wanted {
+    fn drop(&mut self) {
+        self.1.store(false, Ordering::SeqCst);
+    }
+}
+
 /// What follows the game while the mode is on.
 struct Eyes {
+    /// Number of this watch: the mode is on while it is the current one.
+    number: u64,
     sight: Arc<Sight>,
     /// The language of the game, once its stash was seen.
     code: &'static str,
@@ -339,12 +368,16 @@ struct Eyes {
     names: Beside<(Heading, Option<NamedTab>)>,
     panel: Beside<(Instant, Target, PanelAnswer)>,
     hover: Option<Hover>,
+    /// The price of the item under the mouse, searched by itself.
+    search: HoverSearch,
+    wanted: Option<Wanted>,
+    found: Beside<(Instant, String, Found)>,
     /// State of the app's stash when it was last looked at.
     version: u64,
 }
 
 impl Eyes {
-    fn new(app: &AppHandle) -> Self {
+    fn new(app: &AppHandle, number: u64) -> Self {
         let sight = Sight::new();
         let settings = app.state::<Arc<SettingsStore>>();
         let language = settings.language().unwrap_or_default();
@@ -355,6 +388,7 @@ impl Eyes {
             .then(|| "Windows cannot read the language of your game here".to_owned());
         let now = Instant::now();
         Self {
+            number,
             sight: Arc::new(sight),
             code: "en",
             warning,
@@ -376,6 +410,9 @@ impl Eyes {
             names: Beside::default(),
             panel: Beside::default(),
             hover: None,
+            search: HoverSearch::default(),
+            wanted: None,
+            found: Beside::default(),
             version: 0,
         }
     }
@@ -433,9 +470,16 @@ impl Eyes {
         }
         self.record(app, now.as_ref(), &picture, tools.is_err());
         self.follow_mouse(frame, now.as_ref(), cursor, &picture);
+        self.search_price(app);
         self.picture = Some(picture);
         self.look = now;
         self.view(app, size, cursor, tools.as_ref().map_err(String::as_str))
+    }
+
+    /// The game is not in front any more: the mouse is on nothing of it.
+    fn away(&mut self) {
+        self.hover = None;
+        self.wanted = None;
     }
 
     /// The player clicked, walked or closed a panel: what is not in the stash is not known any more.
@@ -811,6 +855,7 @@ impl Eyes {
             _ => {
                 self.hover = Some(Hover {
                     target,
+                    since: Instant::now(),
                     looks: 1,
                     tries: 0,
                     known: Known::Nothing,
@@ -895,7 +940,7 @@ impl Eyes {
             return;
         };
         let store = app.state::<Arc<StashStore>>();
-        // Free prices only: a search on the trade site takes a key press (ADR-0005, ADR-0011).
+        // The free prices; a rare item waits for its search (`search_price`).
         if matches!(item.rarity.as_str(), "unique" | "other")
             && let Ok((tools, _)) = screen::tools(app, false)
             && let Some(price) = tools.prices.named(&item.title)
@@ -935,6 +980,60 @@ impl Eyes {
             }
         }
         hover.known = Known::Item(Box::new(item), Some(panel.place));
+    }
+
+    /// Searches the price of the item the mouse rests on, when the player accepted that (ADR-0022).
+    fn search_price(&mut self, app: &AppHandle) {
+        let now = Instant::now();
+        if let Some((since, text, found)) = self.found.answer() {
+            self.search.hear(since, &found, now);
+            if let Found::Line(line) = &found
+                && line.state == PriceState::Known
+            {
+                let price = SavedPrice::now(line);
+                let hover = self.hover.as_mut().map(|hover| &mut hover.known);
+                if let Some(Known::Item(item, _)) = hover
+                    && item.text == text
+                {
+                    item.price = Some(price.clone());
+                }
+                let waiting = self.tab.iter_mut().flat_map(|tab| &mut tab.waiting);
+                for (.., item) in waiting.filter(|(.., item)| item.text == text) {
+                    item.price = Some(price.clone());
+                }
+            }
+        }
+        let since = self.hover.as_ref().map(|hover| hover.since);
+        if self.wanted.as_ref().map(|wanted| wanted.0) != since {
+            self.wanted = None; // the mouse left: a search that has not left is dropped
+        }
+        let item = self.hover.as_ref().and_then(|hover| match &hover.known {
+            Known::Item(item, _) => Some((item.as_ref(), hover.since)),
+            _ => None,
+        });
+        let options = app.state::<Arc<SettingsStore>>().prices();
+        let is_leaving = self.found.is_busy();
+        if !self
+            .search
+            .look(&options, item, is_leaving, now, unix_now())
+        {
+            return;
+        }
+        let Some((item, since)) = item else { return };
+        let (id, text) = (item.id.clone(), item.text.clone());
+        let wanted = Wanted::new(since);
+        let (app, number, still) = (app.clone(), self.number, Arc::clone(&wanted.1));
+        self.wanted = Some(wanted);
+        self.found.start(move || {
+            let mode = mode_of(&app);
+            let is_wanted = move || {
+                still.load(Ordering::SeqCst)
+                    && mode.current.load(Ordering::SeqCst) == number
+                    && win::game_drawing().is_some()
+            };
+            let found = find_price(&app, &id, &text, is_wanted);
+            (since, text, found)
+        });
     }
 
     /// The item of the stash under the mouse, for a key pressed on it.
@@ -1084,9 +1183,11 @@ impl Eyes {
             rarity: "other".to_owned(),
             price: None,
             asked: false,
+            said: None,
             notes: Vec::new(),
             key: app.state::<Arc<Keys>>().label(Action::Check),
         };
+        let said = self.search.said();
         match (&hover.known, hover.target) {
             (Known::Item(item, panel), _) => Some(HoverCard {
                 panel: *panel,
@@ -1096,13 +1197,86 @@ impl Eyes {
                 price: item.price.clone(),
                 asked: matches!(item.rarity.as_str(), "rare" | "magic" | "normal"),
                 notes: item.warning().into_iter().collect(),
-                key: empty.key.clone().filter(|_| item.price.is_none()),
+                key: empty
+                    .key
+                    .clone()
+                    .filter(|_| item.price.is_none() && said.is_none()),
+                said,
                 ..empty
             }),
             (Known::Unread, Target::Item(_)) => Some(empty),
             _ => None,
         }
     }
+}
+
+/// Shows on the page that the price of an item is being searched, until it is dropped.
+struct Searching<'a>(&'a AppHandle);
+
+impl<'a> Searching<'a> {
+    fn new(app: &'a AppHandle, id: &str) -> Self {
+        let id = Some(id.to_owned()).filter(|id| !id.is_empty());
+        app.state::<Arc<StashStore>>().set_searched(id);
+        tell_page(app);
+        Self(app)
+    }
+}
+
+impl Drop for Searching<'_> {
+    fn drop(&mut self) {
+        self.0.state::<Arc<StashStore>>().set_searched(None);
+        tell_page(self.0);
+    }
+}
+
+/// Searches the price of an item, and keeps it: PoB2 says what to look for, the price thread asks.
+fn find_price(
+    app: &AppHandle,
+    id: &str,
+    text: &str,
+    is_wanted: impl Fn() -> bool + Send + 'static,
+) -> Found {
+    let shared = app.state::<Slot<Arc<Shared>>>().get();
+    let Some((shared, prices)) = shared.and_then(|shared| {
+        let prices = shared.prices.clone()?;
+        Some((shared, prices))
+    }) else {
+        return Found::Dropped;
+    };
+    let _searching = Searching::new(app, id);
+    let (reply, answer) = channel();
+    let request = Request::TradeItem {
+        text: text.to_owned(),
+        reply,
+    };
+    if shared.requests.send(request).is_err() {
+        return Found::Dropped;
+    }
+    let item = loop {
+        // It can be busy for seconds with a page of the app.
+        match answer.recv_timeout(PACE) {
+            Ok(Ok(item)) => break shared.as_the_player_prices(item),
+            Ok(Err(error)) => return Found::Line(PriceLine::unknown("No price", &error)),
+            Err(RecvTimeoutError::Timeout) if is_wanted() => {}
+            Err(_) => return Found::Dropped,
+        }
+    };
+    let (reply, answer) = channel();
+    let request = PriceRequest::Hover {
+        text: text.to_owned(),
+        item,
+        is_wanted: Box::new(is_wanted),
+        reply,
+    };
+    let sent = prices.send(request).is_ok();
+    let found = answer.recv().ok().filter(|_| sent);
+    if let Some(Found::Line(line)) = &found {
+        let store = app.state::<Arc<StashStore>>();
+        if let Err(error) = store.set_price_of(id, text, line) {
+            eprintln!("a price was not recorded: {error:#}");
+        }
+    }
+    found.unwrap_or(Found::Dropped)
 }
 
 fn saved_look(tab: &Tab, spot: Spot) -> Vec<u8> {
