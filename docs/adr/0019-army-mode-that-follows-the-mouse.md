@@ -64,9 +64,10 @@ a mode, move the mouse over the troops as over an inventory, see them recorded, 
   found, all with the right troop, side and rank. With the mouse at three places of each card, and the screenshots at
   three sizes, 80 to 84 % of the numbers are right, those of one card are wrong, and the others are not read. The
   numbers that fail are those of small cards in blurred videos; the sheet corrects them where it opens.
-- Measured with a window that shows these screenshots while the mouse moves over them, at 1920x1080, 1600x900 (with its
-  title bar) and 1280x720: a troop is recorded and framed a quarter of a second after the mouse is on it, half a core to
-  one is used while the mouse moves, 2 to 5 % of one when it rests, and the window receives neither a key nor a click.
+- Measured with a window that shows these screenshots while the mouse moves over them, at 1920x1080, 1600x900 (with
+  its title bar) and 1280x720: a troop is recorded and framed a quarter of a second after the mouse is on it, about
+  half a core is used while the mouse moves, at most 5 % of one when it rests, and the window receives neither a key
+  nor a click.
 - The portraits (78 cards, 78 sheets, two marks, about 3 MB) are downloaded at the first press, under ADR-0007.
 - Not confirmed: which rank one and two chevrons are called, whether an enemy's card can have a rank, how long a sheet
   takes to open, how the page looks above 1080p, with a gamepad or on an HDR screen. See `docs/in-game-checks.md`.
