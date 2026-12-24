@@ -67,7 +67,7 @@ p:last-child { margin-bottom: 0; }
 [dir="rtl"] .tab.active { box-shadow: inset -2px 0 0 var(--accent); }
 .tab-last { margin-top: auto; }
 .workspace { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.page-tabs { display: flex; flex-wrap: wrap; gap: var(--s1); padding: var(--s2) var(--s4); border-bottom: 1px solid var(--border); }
+.page-tabs { display: flex; flex-wrap: wrap; gap: var(--s1); padding: var(--s2) max(var(--s4), calc((100% - 1400px) / 2)); border-bottom: 1px solid var(--border); }
 .page-tab { padding: 6px var(--s4); border: 1px solid transparent; border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: 14px; cursor: pointer; }
 .page-tab:hover { color: var(--text); background: var(--panel-2); }
 .page-tab.active { color: var(--text); background: var(--panel-2); border-color: var(--border-strong); font-weight: 600; }

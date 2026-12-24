@@ -15,7 +15,7 @@ const ITEMS_SHOWN = 60;
 const HIDDEN = "hide";
 /** An item to show each look with, from the dearest look to the cheapest. */
 const SAMPLES = ["Mirror of Kalandra", "Divine Orb", "Chaos Orb", "Exalted Orb", "Regal Orb", "Orb of Transmutation"];
-const IN_THE_GAME = "In the game: Options, Interface, then choose this filter. Already chosen? Choose another one, then this one again.";
+const IN_THE_GAME = "In the game: Options, Game, then choose this filter. Already chosen? Choose another one, then this one again.";
 
 const failure = (error) => String(error).slice(0, 300);
 

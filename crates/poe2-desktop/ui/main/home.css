@@ -5,16 +5,16 @@
 .versus.waiting { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; }
 .face { display: grid; align-content: start; gap: var(--s1); min-width: 0; overflow-wrap: anywhere; }
 .face.target { justify-items: end; text-align: end; }
-.face-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); color: var(--accent); font-size: 14px; font-weight: 600; }
+.face-head { display: flex; align-items: center; gap: var(--s2); color: var(--accent); font-size: 14px; font-weight: 600; }
 .face.target > .face-head { color: var(--gem); }
 .face-class { font-size: 26px; line-height: 1.2; font-weight: 600; }
 .face-skill { font-size: 14px; }
 .face.missing { justify-items: center; gap: var(--s3); padding: var(--s5) var(--s3); border: 1px dashed var(--border-strong); border-radius: var(--r); text-align: center; color: var(--muted); }
 .face.missing > .icon { width: 40px; height: 40px; color: var(--accent); stroke-width: 1.3; }
 .face.missing > p { margin: 0; }
-.trouble { display: inline-flex; align-items: center; gap: 2px; padding: 0 6px; border: 1px solid currentColor; border-radius: 999px; background: none; color: var(--warning); font: inherit; font-size: 12px; cursor: help; }
+.trouble { display: inline-flex; min-width: 0; align-items: center; gap: 2px; padding: 0 6px; border: 1px solid currentColor; border-radius: 999px; background: none; color: var(--warning); font: inherit; font-size: 12px; cursor: help; }
 .trouble.critical { color: var(--negative); }
-.trouble .icon { width: 14px; height: 14px; }
+.trouble .icon { width: 14px; height: 14px; } .trouble span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .versus-middle { display: grid; justify-items: center; gap: var(--s4); min-width: 0; }
 .versus-vs { font-size: 28px; font-weight: 600; }
 .versus-numbers { display: grid; grid-template-columns: 56px minmax(40px, 1fr) 96px minmax(40px, 1fr) 56px; gap: var(--s2) var(--s3); align-items: center; width: 100%; }
