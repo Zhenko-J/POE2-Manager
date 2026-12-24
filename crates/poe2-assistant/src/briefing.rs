@@ -322,6 +322,7 @@ mod tests {
                 rarity: "rare",
                 raw: "Rarity: RARE\nGale Eye\nAmethyst Ring\nUnique ID: abc\n+20 to maximum Life"
                     .to_owned(),
+                ..ItemView::default()
             }],
             skill_groups: vec![SkillGroupView {
                 enabled: true,

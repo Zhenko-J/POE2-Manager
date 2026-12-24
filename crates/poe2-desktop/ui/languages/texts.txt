@@ -104,7 +104,6 @@ Level
 disabled
 No skill groups in this build.
 Socket groups
-same name, other mods
 in both
 target only
 live only
@@ -113,22 +112,16 @@ same
 level {0#} → {1#}
 quality {0#}% → {1#}%
 identical
-Identical.
 Item text
 Slot
 Stat
-Change
 Gear
 {0#} to change
-Skills & supports
 Stats
-Your character does not run this skill. The target uses:
-The target does not run this skill. Your character uses:
 Add
 Remove
 Add: {0}
 Remove: {0}
-No skill groups on either side.
 {0} (level {1})
 {0} (level {1}, quality {2}%)
 Small passive
@@ -397,37 +390,15 @@ This option uses the same undocumented access as other community tools, and Grin
 The app sends one search per key press or click, never by itself, and never asks for your account or session.
 The list of leagues could not be read: {0}
 Live character
-Live .build file
-Path of the game's .build file (empty: PoB2 builds folder)
-Use file
-Use PoB2 folder
 Attribute passives
 The game's file does not say which attribute each attribute passive gives.
 Auto
 Auto: the target build's choice where it has the node, else the class's main attribute
-Live source unknown: the app is still starting
-Live character: game .build file
-Live character: PoB2 builds folder
-{0} (the previous live character is kept)
-Recomputing the live character…
-Loading the .build file…
-Switching to the PoB2 folder…
-Type the path of the .build file first (or use the PoB2 folder)
 Target build
-Paste a PoB2 code or a link from pobb.in or poe.ninja (poe.ninja/poe2/pob/…).
-A link is downloaded only when you click Load.
-Mobalytics: export the build there and paste the path of the .build file.
-Maxroll, poe.ninja characters: copy the PoB2 code there and paste it here.
-PoB2 code, build link or .build file path
 Load
 Clear
-Target loaded
-Target loaded from a pasted code ({0} characters).
 Paste another to replace it.
 No target
-Loading target…
-Clearing…
-Paste a PoB2 code, a build link or a file path first
 Better for your build
 Equal for your build
 Worse for your build
@@ -474,7 +445,6 @@ Add {0} Resistance on gear or the tree.
 Chaos Resistance is negative ({0}%): you take extra chaos damage.
 Missing {0} {1} ({2} of {3} required): a piece of gear or a gem cannot be used.
 Spirit over-reserved by {0}: remove an aura or a companion, or gain more Spirit.
-No PoB2 build found: save a build in PoB2 or pass --build
 The PoB2 engine crashed: restart the app
 The app is still starting: try again in a few seconds
 {0#} exalted
@@ -892,9 +862,6 @@ Sisters of Garukhan
 Power {0#}
 about {0#} lost
 no loss
-you have none
-only the target
-only you
 Choose a build
 Your troops are up to date. Open the page of a mission and press the key again.
 For magic and rare items.
@@ -935,21 +902,9 @@ Choose the key
 Optional: no AI is connected to the app. Connect yours to get the answers here, or copy the message to your own AI app.
 Reading your character, then thinking…
 An AI can be wrong: check with the pages of Get stronger before you spend
-only you: keep it
 Nothing there
-Nothing the other one does not have.
 Price it
-Price the target's item
-Price yours
-You and the target
-Only the target has
-Only you have
-You already wear everything the build you follow wears.
 Only you
-Already better than the target:
-You already have every gem of the build you follow.
-Nothing to change
-What the target has more or less than you
 The item is full: these can only take the place of an affix it already has.
 No free prefix: the ones below can only take the place of another prefix.
 What helps you among what can come
@@ -1004,7 +959,6 @@ This key cannot be used: choose another one.
 Keys in the game
 They work while the game is in front. Click a key to change it.
 Choose the folder of your filters first, at the top of this page.
-Choose a build above: you will see what separates you from it, item by item.
 This page needs your character.
 Path of Building 2 is missing
 No character yet: see Home
@@ -1013,9 +967,6 @@ Read from your last save. If you changed your gear since, save the build again.
 Off for now. Once it is on, the cheapest similar items show here, with their prices. “Open on the trade site” works without it.
 Also accept the items without one of the ticked mods
 Price search on the trade site
-Where your character comes from
-From the .build file the game writes or, with the field empty, from the build you last saved in Path of Building 2.
-The game's .build file
 Folder of Path of Building 2
 Looking for Path of Building 2…
 Found: the app starts again.
@@ -1080,19 +1031,16 @@ no key yet
 none yet
 Build I follow
 {0} (left of 1)
-Only you: {0}
 Version {0}
 Requires level {0#}
 {0} to {1}, depending on the version
 This battle asks for a power of {0#}: you have {1#}.
 Power needed to start: {0#}
-Lines both have: {0#}
 Items of your list better than what you wear: {0#}
 Getting ready: {0#} of {1#} pictures
 Ready: {0#} pictures, prices of {1}
 Not ready: {0}
 Key for: {0}
-This build is level {0#} and you are level {1#}: it shows what to have at that level, not what to give up.
 Unknown page {0}
 Version {0} of the app is ready
 built from the sources, it does not update itself
@@ -1144,9 +1092,6 @@ item pictures cannot be downloaded for now
 the clipboard does not contain text
 The estimated chances are turned off
 try again in a few minutes
-No PoB2 build found in {0}: save a build in PoB2 first
-No live build is loaded
-No PoB2 build is loaded: there is no passive tree to show
 Build not reloaded, compared with the previous one: {0}
 the PoB2 engine crashed: restart the app
 The PoB2 engine stopped: restart the app
@@ -1156,8 +1101,6 @@ The new versions could not be read: {0}
 The new version could not be installed: {0}
 Close the game first: the app stops while it updates
 This is already the latest version
-The target is loaded but could not be remembered for the next run: {0}
-The live source is in use but could not be remembered for the next run: {0}
 In use now, but could not be remembered for the next run: {0}
 nothing to search on this item
 The game is not made in this language
@@ -1167,21 +1110,10 @@ This item is no longer in the list
 Windows could not open the browser (code {0})
 this item has no place in your gear
 PoB2 could not equip this item
-paste a PoB2 build code, a build link or the path of a .build file
-the {0} build is not a readable PoB2 build
-this is not a readable .build file
-this text is not a readable PoB2 build code
-{0} is empty: is it a .build file?
-This poe.ninja page is not a shared build. Copy the character's Path of Building code there and paste it here
-Mobalytics pages are not read. Export the build there (.build file) and paste the file's path here, or paste its PoB2 code
-Maxroll does not let apps read its pages. Copy the build's PoB2 code there, if it has one, and paste it here
-build not found on {0}: check the link
 this is a Path of Building code for Path of Exile 1, not PoB2 (Path of Exile 2)
 incomplete code (impossible length): it was probably truncated when copied
 invalid character "{0}" in the code: copy it whole, without quotes or surrounding text
 PoB2 refused the build: {0}
-Live .build file not found: {0}. Pick the file again, or switch to the PoB2 folder
-cannot read the .build file {0}: {1}. Check the path in the settings
 The .build file has no character level: PoB2's automatic level from the allocated passives is used (level {0#}).
 The main skill is not in the file either: PoB2's first skill group is the main one.
 Item rarity is not in the file: it was inferred from PoB2's unique list and base types.
@@ -1230,3 +1162,85 @@ The class has equal base attributes, so the first of strength, dexterity, intell
 {0#} passive(s) are not connected to the class start in PoB2's tree and were not allocated
 the code is not a valid compressed build: {0}
 build code too long ({0#} characters): this is not a PoB2 code
+Paste a code or a link
+Path of Building code, pobb.in, poe.ninja, .build file
+Open a file…
+Use my last Path of Building save
+Reading…
+This file is empty.
+Pasted code
+Step
+Not the same class: you are {0}, the target is {1}.
+The target is level {0#}, you are level {1#}: keep what is already better.
+Gems
+Passives
+Change first
+✓ You already wear all of it.
+Already right
+You have {0#} of its {1#} mods
+Could not be measured
+You have it
+Yours is lower
+You do not have it
+You
+Level up
+New
+✓ You already have all of them.
+To take
+To drop
+The passive tree could not be read.
+See on the tree
+The two trees are not from the same version of the game: some passives may be wrong.
+✓ You already have all of it.
+Numbers
+Recomputing…
+Paste a build code or a build link
+No character yet
+Path of Building 2 has no saved character on this PC
+This is not a build: paste a build code or a build link
+This code is cut: copy it again, whole
+This build is for Path of Exile 1
+This build file is damaged: download it again
+This link leads to no build: check it
+The site does not answer: try again, or paste the build code
+On Maxroll, press “Download Build File”, then choose that file here
+On this Maxroll page, press “Copy”, then paste the code here
+On Mobalytics, press “Copy Code”, then paste it here
+On poe.ninja, copy the Path of Building code, then paste it here
+This page cannot be read: copy the build code there, then paste it
+This file is not on this PC: check its path
+The file of your character is gone: paste or choose it again
+This file cannot be opened
+This file is not a build
+Open this .zip first, then choose the build file inside
+Path of Building 2 was not found: choose its folder in Settings
+This build needs a newer Path of Building 2: update it, then try again
+Path of Building 2 cannot read this build: try another one
+Something broke: restart the app
+No target build
+This will be forgotten when the app closes: its settings cannot be saved
+Finding what to change first… {0#}/{1#}
+Little effect
+Not now
+You would be weaker
+Nothing better to wear at your level yet.
+Still in use
+Where do I find it?
+Path of Building 2: “Import/Export Build”, “Generate”, “Copy”
+poe.ninja: open your character, copy its Path of Building code
+pobb.in, poe.ninja: copy the link of the build
+Mobalytics: press “Copy Code”
+Maxroll: press “Download Build File”, then open that file here
+Yours is higher
+The folder of your Path of Building saves cannot be read
+Level {0#} → {1#}
+Quality {0#}% → {1#}%
+with your next points
+last: taking points back costs gold
+best gain first, damage and survival together
+Add your character to see what to change first.
+Add a target build to see what to change first.
+The target is level {0#}, you are level {1#}: some of it is for later.
+taking points back costs gold
+The target is level {0#}, you are level {1#}: look for an earlier step in the list “Step”.
+The target has no gear.

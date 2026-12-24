@@ -6,7 +6,7 @@
 
 use serde::Serialize;
 
-use crate::sheet::{CharacterSheet, GRID_SLOTS, GemView, ItemView, SkillGroupView};
+use crate::sheet::{CharacterSheet, GRID_SLOTS, GemView, ItemView, ModView, SkillGroupView};
 use crate::tree_diff::TreeComparison;
 
 /// How a gear slot differs between the live character and the target.
@@ -29,14 +29,44 @@ pub enum GearStatus {
 /// One gear slot, live item against target item.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct GearDiff {
-    /// Base slot name (`Ring 1`…).
+    /// Base slot name (`Ring 1`…) in the target.
     pub slot: String,
     /// How the two sides relate.
     pub status: GearStatus,
-    /// What the live character wears there.
+    /// What the live character wears instead. A ring or a charm can be in another slot of the
+    /// same kind: which finger it is on changes nothing.
     pub live: Option<ItemView>,
     /// What the target wears there.
     pub target: Option<ItemView>,
+    /// Each line of the target's item, against the live one.
+    pub mods: Vec<ModDiff>,
+    /// Lines only the live item has.
+    pub extra: Vec<String>,
+}
+
+/// How a line of the target's item compares with the live one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ModState {
+    /// The same line, with the same numbers.
+    Same,
+    /// The live item has more of it.
+    Better,
+    /// The live item has less of it.
+    Lower,
+    /// The live item does not have it.
+    Missing,
+}
+
+/// A line of the target's item.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ModDiff {
+    /// The line.
+    pub text: String,
+    /// The same line on the live item, with its own numbers.
+    pub yours: Option<String>,
+    /// How they compare.
+    pub state: ModState,
 }
 
 /// How a skill group relates between the two builds.
@@ -142,6 +172,20 @@ fn mods_text(raw: &str) -> Vec<&str> {
         .collect()
 }
 
+/// Whether two items carry the same lines. The text of an item tells more (quality, sockets,
+/// item level) and depends on where the build comes from: it only serves when no line was read.
+fn same_mods(live: &ItemView, target: &ItemView) -> bool {
+    if live.mods.is_empty() && target.mods.is_empty() {
+        return mods_text(&live.raw) == mods_text(&target.raw);
+    }
+    let lines = |item: &ItemView| {
+        let mut lines: Vec<String> = item.mods.iter().map(|line| line.text.clone()).collect();
+        lines.sort_unstable();
+        lines
+    };
+    lines(live) == lines(target)
+}
+
 fn gear_status(live: Option<&ItemView>, target: Option<&ItemView>) -> Option<GearStatus> {
     match (live, target) {
         (None, None) => None,
@@ -150,7 +194,7 @@ fn gear_status(live: Option<&ItemView>, target: Option<&ItemView>) -> Option<Gea
         (Some(live), Some(target)) => Some(
             if live.name != target.name || live.base_name != target.base_name {
                 GearStatus::Different
-            } else if mods_text(&live.raw) == mods_text(&target.raw) {
+            } else if same_mods(live, target) {
                 GearStatus::Same
             } else {
                 GearStatus::SameNameDifferentMods
@@ -159,17 +203,149 @@ fn gear_status(live: Option<&ItemView>, target: Option<&ItemView>) -> Option<Gea
     }
 }
 
+/// A line without its numbers, and their sum: what tells whether two lines are the same mod, and
+/// which one has more of it.
+fn without_numbers(line: &str) -> (String, f64) {
+    let (mut shape, mut number, mut sum) = (String::new(), String::new(), 0.0);
+    // The space at the end closes a number that ends the line.
+    for c in line.chars().chain([' ']) {
+        let opens = number.is_empty() && matches!(c, '+' | '-');
+        let goes_on = c.is_ascii_digit() || (c == '.' && !number.is_empty());
+        if opens || goes_on {
+            number.push(c);
+            continue;
+        }
+        if number.ends_with(|c: char| c.is_ascii_digit()) {
+            sum += number.parse::<f64>().unwrap_or(0.0);
+            shape.push('#');
+        } else {
+            shape.push_str(&number);
+        }
+        number.clear();
+        shape.push(c);
+    }
+    (shape.trim_end().to_owned(), sum)
+}
+
+/// Each line of the target's item against the live one, then the lines only the live one has.
+fn compare_mods(live: &[ModView], target: &[ModView]) -> (Vec<ModDiff>, Vec<String>) {
+    let mut left: Vec<(&ModView, String, f64)> = live
+        .iter()
+        .map(|line| {
+            let (shape, sum) = without_numbers(&line.text);
+            (line, shape, sum)
+        })
+        .collect();
+    let mods = target
+        .iter()
+        .map(|wanted| {
+            let (shape, sum) = without_numbers(&wanted.text);
+            // The same mod of the same kind first: a rune and an affix can say the same thing.
+            let found = left
+                .iter()
+                .position(|(line, other, _)| *other == shape && line.kind == wanted.kind)
+                .or_else(|| left.iter().position(|(_, other, _)| *other == shape));
+            let (yours, state) = match found.map(|index| left.remove(index)) {
+                None => (None, ModState::Missing),
+                Some((line, _, have)) => {
+                    let state = match have.total_cmp(&sum) {
+                        std::cmp::Ordering::Equal => ModState::Same,
+                        std::cmp::Ordering::Greater => ModState::Better,
+                        std::cmp::Ordering::Less => ModState::Lower,
+                    };
+                    (Some(line.text.clone()), state)
+                }
+            };
+            ModDiff {
+                text: wanted.text.clone(),
+                yours,
+                state,
+            }
+        })
+        .collect();
+    let extra = left
+        .into_iter()
+        .map(|(line, _, _)| line.text.clone())
+        .collect();
+    (mods, extra)
+}
+
+/// Slots whose items can be swapped without changing anything.
+const SWAPPED_SLOTS: [&str; 2] = ["Ring ", "Charm "];
+
+/// The items of `live`, each with the slot of `target` it is compared in. Rings and charms go
+/// with the item they are closest to, whatever slot they are in.
+fn matched_slots(live: &[ItemView], target: &[ItemView]) -> Vec<(String, ItemView)> {
+    let mut matched = Vec::new();
+    let swapped = |slot: &str| SWAPPED_SLOTS.iter().find(|kind| slot.starts_with(**kind));
+    for item in live.iter().filter(|item| swapped(&item.slot).is_none()) {
+        matched.push((item.slot.clone(), item.clone()));
+    }
+    for kind in SWAPPED_SLOTS {
+        let of_kind = |items: &[ItemView]| -> Vec<ItemView> {
+            let kept = items.iter().filter(|item| item.slot.starts_with(kind));
+            kept.cloned().collect()
+        };
+        let (mut yours, mut wanted) = (of_kind(live), of_kind(target));
+        type Close = fn(&ItemView, &ItemView) -> bool;
+        const CLOSEST_FIRST: [Close; 5] = [
+            |a, b| a.name == b.name && a.base_name == b.base_name && same_mods(a, b),
+            |a, b| a.name == b.name && a.base_name == b.base_name,
+            |a, b| a.base_name == b.base_name,
+            |a, b| a.slot == b.slot,
+            |_, _| true,
+        ];
+        let mut free: Vec<String> = yours
+            .iter()
+            .map(|item| item.slot.clone())
+            .filter(|slot| !wanted.iter().any(|item| item.slot == *slot))
+            .collect();
+        for close in CLOSEST_FIRST {
+            yours.retain(|item| {
+                let Some(index) = wanted.iter().position(|other| close(item, other)) else {
+                    return true;
+                };
+                matched.push((wanted.remove(index).slot, item.clone()));
+                false
+            });
+        }
+        // More rings than the target: they keep a slot the target leaves empty.
+        for item in yours {
+            let own = free.iter().position(|slot| *slot == item.slot).unwrap_or(0);
+            if own < free.len() {
+                matched.push((free.remove(own), item));
+            }
+        }
+    }
+    matched
+}
+
+/// Where to try the item the target wears in `slot` when it is compared with nothing. A ring or a
+/// charm of the character can be there and be compared elsewhere: another place is then empty.
+#[must_use]
+pub fn empty_place(slot: &str, live: &[ItemView], target: &[ItemView]) -> String {
+    let is_worn = |place: &str| live.iter().any(|item| item.slot == place);
+    let kind = SWAPPED_SLOTS.iter().find(|kind| slot.starts_with(**kind));
+    kind.filter(|_| is_worn(slot))
+        .and_then(|kind| {
+            let places = target.iter().map(|item| item.slot.as_str());
+            places
+                .filter(|place| place.starts_with(kind))
+                .find(|place| !is_worn(place))
+        })
+        .unwrap_or(slot)
+        .to_owned()
+}
+
 /// Grid slots first, in display order, then every other slot either side uses.
 fn compare_gear(live: &CharacterSheet, target: &CharacterSheet) -> Vec<GearDiff> {
-    let find = |sheet: &CharacterSheet, slot: &str| -> Option<ItemView> {
-        sheet.items.iter().find(|item| item.slot == slot).cloned()
-    };
+    let live_items = matched_slots(&live.items, &target.items);
     let mut slots: Vec<&str> = GRID_SLOTS.to_vec();
-    let mut others: Vec<&str> = live
-        .items
+    let target_slots = target.items.iter().map(|item| item.slot.as_str());
+    let mut others: Vec<&str> = live_items
         .iter()
-        .chain(&target.items)
-        .map(|item| item.slot.as_str())
+        .map(|(slot, _)| slot.as_str())
+        .chain(target_slots)
         .filter(|slot| !GRID_SLOTS.contains(slot))
         .collect();
     others.sort_unstable();
@@ -178,13 +354,23 @@ fn compare_gear(live: &CharacterSheet, target: &CharacterSheet) -> Vec<GearDiff>
     slots
         .into_iter()
         .filter_map(|slot| {
-            let (live_item, target_item) = (find(live, slot), find(target, slot));
-            let status = gear_status(live_item.as_ref(), target_item.as_ref())?;
+            let yours = live_items.iter().find(|(place, _)| place == slot);
+            let yours = yours.map(|(_, item)| item.clone());
+            let wanted = target.items.iter().find(|item| item.slot == slot).cloned();
+            let status = gear_status(yours.as_ref(), wanted.as_ref())?;
+            let mods = |item: &Option<ItemView>| {
+                item.as_ref()
+                    .map(|item| item.mods.clone())
+                    .unwrap_or_default()
+            };
+            let (lines, extra) = compare_mods(&mods(&yours), &mods(&wanted));
             Some(GearDiff {
                 slot: slot.to_owned(),
                 status,
-                live: live_item,
-                target: target_item,
+                live: yours,
+                target: wanted,
+                mods: lines,
+                extra,
             })
         })
         .collect()
@@ -352,7 +538,19 @@ mod tests {
             base_name: base.to_owned(),
             rarity: "unique",
             raw: format!("Rarity: Unique\n{name}\n{base}"),
+            ..ItemView::default()
         }
+    }
+
+    fn with_mods(mut item: ItemView, lines: &[&str]) -> ItemView {
+        item.mods = lines
+            .iter()
+            .map(|line| ModView {
+                text: (*line).to_owned(),
+                kind: "explicit".to_owned(),
+            })
+            .collect();
+        item
     }
 
     fn gem(name: &str, level: u32, quality: u32, is_support: bool) -> GemView {
@@ -447,6 +645,146 @@ mod tests {
         );
         let json = serde_json::to_value(&comparison).expect("json");
         assert_eq!(json["gear"][0]["status"], "same_name_different_mods");
+    }
+
+    #[test]
+    fn a_ring_is_compared_with_the_closest_one_whatever_finger_it_is_on() {
+        let live = sheet(
+            vec![
+                item("Ring 1", "Doom Loop", "Sapphire Ring"),
+                item("Ring 2", "Gale Eye", "Ruby Ring"),
+            ],
+            vec![],
+        );
+        let target = sheet(
+            vec![
+                item("Ring 1", "Other Eye", "Ruby Ring"),
+                item("Ring 2", "Doom Loop", "Sapphire Ring"),
+            ],
+            vec![],
+        );
+
+        let gear = compare_sheets(&live, &target).gear;
+
+        assert_eq!(gear.len(), 2);
+        assert_eq!(gear[1].status, GearStatus::Same);
+        assert_eq!(gear[1].live.as_ref().expect("live").slot, "Ring 1");
+        assert_eq!(gear[0].status, GearStatus::Different);
+        assert_eq!(gear[0].live.as_ref().expect("live").name, "Gale Eye");
+    }
+
+    #[test]
+    fn a_ring_or_a_charm_too_many_keeps_a_slot_of_its_own() {
+        let live = sheet(
+            vec![
+                item("Ring 1", "A", "Ruby Ring"),
+                item("Ring 2", "B", "Sapphire Ring"),
+                item("Charm 1", "C", "Stone Charm"),
+            ],
+            vec![],
+        );
+        let target = sheet(
+            vec![
+                item("Ring 1", "B", "Sapphire Ring"),
+                item("Charm 1", "D", "Silver Charm"),
+                item("Charm 2", "C", "Stone Charm"),
+            ],
+            vec![],
+        );
+
+        let comparison = compare_sheets(&live, &target);
+
+        assert_eq!(gear_status(&comparison, "Ring 1"), GearStatus::Same);
+        assert_eq!(
+            gear_status(&comparison, "Ring 2"),
+            GearStatus::EmptyInTarget
+        );
+        assert_eq!(
+            gear_status(&comparison, "Charm 1"),
+            GearStatus::MissingInLive
+        );
+        assert_eq!(gear_status(&comparison, "Charm 2"), GearStatus::Same);
+        assert_eq!(comparison.gear.len(), 4);
+
+        // The charm to add is tried in the empty place, not over the one that is already right.
+        assert_eq!(
+            empty_place("Charm 1", &live.items, &target.items),
+            "Charm 2"
+        );
+        assert_eq!(empty_place("Belt", &live.items, &target.items), "Belt");
+    }
+
+    #[test]
+    fn each_line_of_the_target_item_says_what_yours_has() {
+        let base = |name: &str| item("Belt", name, "Heavy Belt");
+        let live = with_mods(
+            base("Mine"),
+            &[
+                "+30 to maximum Life",
+                "+22% to Fire Resistance",
+                "Adds 3 to 9 Cold Damage",
+                "-5% to Chaos Resistance",
+                "10% increased Armour",
+            ],
+        );
+        let target = with_mods(
+            base("Theirs"),
+            &[
+                "+80 to maximum Life",
+                "+15% to Fire Resistance",
+                "Adds 3 to 9 Cold Damage",
+                "+4% to Chaos Resistance",
+                "+12 to Strength",
+            ],
+        );
+
+        let gear = compare_sheets(&sheet(vec![live], vec![]), &sheet(vec![target], vec![])).gear;
+
+        let states: Vec<ModState> = gear[0].mods.iter().map(|line| line.state).collect();
+        assert_eq!(
+            states,
+            [
+                ModState::Lower,
+                ModState::Better,
+                ModState::Same,
+                ModState::Lower,
+                ModState::Missing,
+            ]
+        );
+        assert_eq!(
+            gear[0].mods[0].yours.as_deref(),
+            Some("+30 to maximum Life")
+        );
+        assert_eq!(gear[0].extra, ["10% increased Armour"]);
+    }
+
+    #[test]
+    fn the_same_lines_make_the_same_item_even_when_the_texts_differ() {
+        let mut live = with_mods(item("Belt", "Loop", "Heavy Belt"), &["+30 to maximum Life"]);
+        live.raw = "Item Class: Belts\nRarity: Unique\nLoop\nHeavy Belt\nItem Level: 80".to_owned();
+        let target = with_mods(item("Belt", "Loop", "Heavy Belt"), &["+30 to maximum Life"]);
+
+        let comparison = compare_sheets(&sheet(vec![live], vec![]), &sheet(vec![target], vec![]));
+
+        assert_eq!(gear_status(&comparison, "Belt"), GearStatus::Same);
+    }
+
+    #[test]
+    fn numbers_are_set_apart_from_the_words() {
+        for (line, shape, sum) in [
+            (
+                "+1.5% to Critical Hit Chance",
+                "#% to Critical Hit Chance",
+                1.5,
+            ),
+            ("Adds 3 to 9 Damage", "Adds # to # Damage", 12.0),
+            ("Non-Channelling Skills", "Non-Channelling Skills", 0.0),
+            ("Level 12", "Level #", 12.0),
+        ] {
+            let (found, total) = without_numbers(line);
+            assert_eq!(found, shape, "{line}");
+            assert!((total - sum).abs() < f64::EPSILON, "{line}: {total}");
+        }
     }
 
     #[test]

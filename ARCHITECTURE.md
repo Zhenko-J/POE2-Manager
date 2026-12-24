@@ -148,12 +148,13 @@ PoE2 market prices from poe.ninja's public economy API
 an injectable `Transport` trait; `model` carries currency conversion.
 Values in the reference currency of the response (the divine).
 Module `pobb` (P10b): `fetch_pobb_build` downloads the PoB2 code of one shared build,
-`GET https://pobb.in/<id>/raw`, **only when the user clicks Load** (ADR-0002: never on a timer).
+`GET https://pobb.in/<id>/raw`, **once per link the player pastes** (ADR-0002, ADR-0018: never on a timer, never at startup).
 Host fixed, id validated (`[A-Za-z0-9_-]{1,32}`) before it enters the URL; the request goes through
 `UreqTransport::without_redirects` (ureq `max_redirects(0)`; a 3xx is refused, so the host cannot change
 under the URL) and `Transport::get_capped`, which stops reading at 2 MiB with the real transport. The
 trait has no read-all default: a transport that cannot cap refuses, and the test fakes enforce the cap
-themselves. Same User-Agent as the poe.ninja client; `pobb_id_from_link` reads `https://(www.)pobb.in/<id>`.
+themselves. Same User-Agent as the poe.ninja client; `pobb_id_from_link` reads `https://(www.)pobb.in/<id>` and
+`pob2://pobbin/<id>`. A 404 is `MarketError::NoSuchBuild`.
 Module `ninja_build` (R4): the same for builds shared on poe.ninja (`/poe2/pob/<id>`, fetched from `/poe2/pob/raw/<id>`,
 the address PoB2 uses). What each site allows: `docs/research/2026-12-22-build-links.md`.
 Tested with fake transports and a loopback server (`tests/redirects.rs`), no internet.
@@ -265,29 +266,28 @@ binary).
 Module `briefing` (R6): `INSTRUCTIONS` and `message(facts, earlier, question)`, the text an AI receives. Every number in it
 comes from PoB2 or from the app's own lists; it holds no file or account name.
 
-P10d — module `game_build`: `read_game_build(path)` (size checked before the content is read),
-`build_from_game_file(engine, path) -> GameImport { xml, report }`; `ItemEvaluator::start_from_game_file` and
-`set_game_build` use it as a live build source with the same safety as `set_build` (a refused file restores the
-previous build; both failing poisons the evaluator). `CharacterSheet::conversion_warnings` carries
-`ConversionReport::warning_lines()` to the UI. Real-engine test: `tests/game_build_real.rs`.
+Module `pasted` (ADR-0018): the only place that decides what the player pasted. `read_pasted(text, transport) -> PastedBuild
+{ kind, source, text }` takes a build code (also inside a message or cut in lines), a pobb.in or poe.ninja shared build link,
+PoB2's XML, the content of a game `.build` file, or the path of a file (`read_build_file`, size checked first, network paths
+refused). A text is a link only if it starts with a scheme or the name of a known site. For the pages the app must not read
+(Maxroll, Mobalytics, poe.ninja characters) it says which button of the site to press, without any request. Every refusal is
+a `Refusal`, one sentence for the player; `explain(&anyhow::Error)` finds the right one behind any error, the details are for
+the log. `ItemEvaluator::start_with` and `set_build_with` take any of these texts; `notes()` gives what the conversion of a
+`.build` file lost or guessed. Real-engine test: `tests/game_build_real.rs`.
 
 P10b — live character against the followed build. Module `compare`: `compare_sheets(live, target)`
 is a pure function over two `CharacterSheet`s (so it is unit-tested with hand-built sheets) giving gear
 per slot (`same` / `same_name_different_mods` / `different` / `missing_in_live` / `empty_in_target`, by item
-name, base type, then the item text without its `Unique ID:` line),
+name, base type, then the item text without its `Unique ID:` line; rings and charms are paired whatever finger or place they
+are in), with each line of the target's item set against the player's (`ModDiff`: `same`, `better`, `lower`, `missing`),
 skill groups matched by main skill name (`matched` with supports to add / remove and gem level or
 quality gaps, `target_only`, `live_only`; disabled groups and gems ignored) and stat deltas
-(`target - live`). Module `target`: `resolve_target` turns what the user
-pasted (PoB2 code, XML, pobb.in or poe.ninja shared build link, path or content of a game `.build` file) into
-loadable build text; for pages the app must not read (Maxroll, Mobalytics, poe.ninja characters) the error says what
-to copy, without any request. `ItemEvaluator::set_build` converts `.build` content with PoB2 and keeps the conversion
-notes, shown with the target. A link is downloaded
-through `poe2-market` generic over `Transport`. `ItemEvaluator::with_other_build` reads the target
+(`target - live`). `ItemEvaluator::with_other_build` reads the target
 with the single engine of the process: load the target, read, reload the live build. The live build is put
 back on every failure: `set_build` reloads the previous build when PoB2 refuses a new one late (PoB2 is then
 left without a build), and when even that fails the evaluator is **poisoned** (`sheet`, `evaluate`,
-`passive_tree`, `set_build` answer "PoB2 engine unusable: restart the app") instead of answering from the
-wrong build. A pasted text is a link only if it starts with `http` or the name of a known site. Real-engine tests:
+`passive_tree`, `set_build` answer `Refusal::Broken`) instead of answering from the
+wrong build. A build with several loadouts has steps (`CharacterSheet::steps`, `ItemEvaluator::show_step`). Real-engine tests:
 `tests/compare_real.rs`, `tests/other_build_real.rs` (late refusal), `tests/other_build_corrupt_real.rs`
 (poisoning).
 Module `tree_diff`: `compare_trees(live, target)` (pure, unit-tested) gives `to_allocate` (target only),
@@ -385,15 +385,21 @@ not know. `workbench_commands.rs` keeps the last measured item, so that a wish n
 `craft_item_with_rolls`), reads the PoE2DB page of that kind of item (`poe2_market::affix_odds`, kept a week in
 `affix-estimates/`), and `poe2_assistant::chances` matches both by side, name and level. `poe2_advisor::orb_odds` (pure)
 draws every outcome of each orb. PoB2 tags rings, amulets and belts for the Genesis Tree: `orb_can_add` leaves those out.
-P10b: the page also follows a **target build**. A bar in the main window takes a PoB2 code or a pobb.in
-link; the command `set_target` (the app, not the page, does the download, and only on Load) resolves it
-(`poe2-assistant::target`), the engine thread computes the target's `CharacterSheet` once and caches it
-(`Engine::target`; evaluations always run on the live build), and `settings.rs` remembers the source in
-`settings.json` in the app data folder (Tauri path API, never in the repository; atomic write; for a link
-the downloaded code is kept too so a restart does not touch the network). Commands `get_target_sheet`,
-`get_comparison`, `get_target_source`, `set_target`; a sidebar switcher **Live · Target** picks the
-character shown by the sidebar, Skills and Items; the *Follow a build* page (`ui/main/compare.js`) renders
-`Comparison` (stats, gear, skills). Without a live build there is no engine, so a target cannot be read until one loads.
+**The two builds** (ADR-0018). The page `compare` holds two cards, the character and the target, each with one field for
+anything (`builds.js`, `build-slot.js`). Commands `set_live_source` and `set_target` read the text with `pasted` (the app, not
+the page, does the download; the content of a chosen file is a build or nothing, `read_chosen`), give it to the engine thread, and on success only remember it in `settings.json` (Tauri path
+API, atomic write; `BuildSetting` keeps the text a link led to, so a restart does not touch the network) and emit
+`sheet-updated` with the number of the change, which the card waits for before it says it is done. If only the writing fails, the build stays for this run and the page shows a warning (`SettingsStore::adopt`).
+`Engine` keeps the character (`Live`) and the target (`Target`, read once) apart: either can be there alone, and a build that
+fails to load leaves the previous one in place. Without a character PoB2 may be on the target, so every answer about the
+character goes through `Engine::on_live`. The character is the last save of PoB2 (`BuildWatcher`), a file read again when it
+changes (`GameFileWatcher`, any build file given by its path), or a pasted text. `--build` and `--game-build` win over the
+saved choice for one run. With both, `get_comparison` gives gear, gems, numbers and trees, and `get_target_gain` tries one
+item of the target on the character: `compare-gear.js` asks one slot at a time, then sorts them in three groups: change first,
+little effect, not now (weaker today, or a level the character does not have). The measures of the other pages wait while this page is open (`afterBuilds` in
+`main.js`). A target with steps
+shows a list (`set_target_step`). A build alone is shown by `build-look.js`. Real-engine tests, in `engine.rs`: every pasted
+form in either slot and in both orders, the start with both, the steps, a file that changes then breaks.
 The **Passive tree** page (`tree.js`, `tree-view.js`) lists the changes and draws the
 tree on a canvas with the pictures of the player's PoB2 folder (`pictures.rs`, `poe2-art`, ADR-0007; dots when there are
 none): one path per link state so the thousands of links are four strokes, frames and icons as PoB2 places them
@@ -401,18 +407,17 @@ none): one path per link state so the thousands of links are four strokes, frame
 its PoB2 stat lines from `node.sd` via `TreeNode.stats`, state); a click pins it, a click on empty space
 releases it. One listener per event on the canvas; the hit test is the closest node. A notable,
 keystone or ascendancy node in the lists above centres the view on it, rings it and pins its card.
-`Engine` keeps the target in `TargetState`: a target that fails to load leaves the previous one in place
-(`set_target` replaces it only on success; unit-tested without Lua). If only the `settings.json` write
-fails, the target stays for this run and the page shows a warning. An unreadable `settings.json` is renamed
+An unreadable `settings.json` is renamed
 `settings.json.bad` and the page shows a banner (`get_settings_warning`). A remembered target that fails at
-startup shows its error and is retried only at the next Load.
+startup shows its error in its card.
 **UI module map** (`ui/main/`, plain ES modules, no bundler): `index.html` (sidebar, bar of sections, row of pages,
 content), `main.js` (state, engine calls, request-order guards, routing; the only file that calls the `get_*` of the
 sheets), `tabs.js` (`SECTIONS`: the sections named after what the player wants, and the pages of each), `home.js` (what to do
 first, keys, missing steps), `sidebar.js` (whose numbers are shown, character, PoB2-grouped stats, notices), then one file per
-page: `items.js`, `skills.js`, `tree.js` + `tree-view.js`, `upgrades.js`, `craft.js` + `workbench.js`, `compare.js`,
+page: `items.js`, `skills.js`, `tree.js` + `tree-view.js`, `upgrades.js`, `craft.js` + `workbench.js`, `builds.js` (+ `build-slot.js`,
+`build-look.js`, `compare.js`, `compare-gear.js`, `tiles.js`, `builds.css`),
 `market.js` + `market-sort.js`, `stash.js` + `search-text.js`, `loot.js` + `loot-look.js`, `guide.js` + `guide-parts.js`, `army.js` +
-`army-parts.js`, `ask.js`, `settings.js` (which places `live.js`, `target.js`, `prices.js`, `keys-setting.js`, `setup.js` and the
+`army-parts.js`, `ask.js`, `settings.js` (which places `prices.js`, `keys-setting.js`, `setup.js` and the
 other `*-setting.js`). `item-picker.js` is shared by *Improve an item* and *Price an item*. **A page is redrawn while the
 player types** (each save in PoB2, each slot measured): `dom.js::swap` puts back only what changed and keeps the focus; use it,
 not `replaceChildren`, for anything drawn again by itself. Colours are PoB2's
@@ -420,25 +425,15 @@ not `replaceChildren`, for anything drawn again by itself. Colours are PoB2's
 the new command `get_live_tree` (`Request::LiveTree`): the live tree compared with itself, so every allocated
 node is `shared` and the drawing code is unchanged. Capability `allow-get-live-tree` on `main`. The commands
 `get_live_source` and `get_settings_warning` can run before `setup` has managed their state: every sheet refresh (success or failure)
-retries them until they answer; until then Settings says "Live source unknown" and a late answer never overwrites what the user typed.
+retries them until they answer; a late answer never overwrites what the user typed.
 The tree drawing is kept (zoom, pan, pin) when a re-save leaves the allocated nodes unchanged (`sameTree` in `main.js`). `single_tree` (`poe2-assistant::tree_diff`) is the pure mapping behind `get_live_tree`. Rejected: a separate "plain tree" payload (a second drawing path for no gain),
 keeping Overview/Gear tabs next to the new ones (two UIs to maintain).
-P10d: the **live character** can come from the game's `.build` file instead of the PoB2 builds folder. A
-second bar (now in the Settings tab) takes the file's path (a text field: the app has no file-dialog plugin, and
-adding one is a dependency and a capability for little gain) with **Use file** / **Use PoB2 folder**; the command
-`set_live_source` sends `Request::SetLiveSource` to the engine thread, which loads the new source *first* and
-changes its watchers only on success (a refused file keeps the previous live character), then `settings.json`
-remembers the path (`game_build`, absent = PoB2 folder) without touching the remembered target. `--game-build
-<path>` overrides the saved choice for one run. `Engine::poll_game_build` watches the file with `GameFileWatcher`
-(a file that stays unreadable is reported once, not at every poll) and reloads on change; the conversion
-report appears as a notice in the sidebar (`sheet.conversion_warnings`). Real-engine test: ignored test
-`a_game_build_file_is_the_live_character_and_the_source_can_be_switched` in `engine.rs`. The attribute rule is
-a setting (`attribute_choice`: `auto`, `str`, `dex`, `int`, a select next to the path field, command
+P10d: a **live character read from the game's `.build` file** also shows its conversion report as a notice
+(`sheet.conversion_warnings`), and its attribute rule is
+a setting (`attribute_choice`: `auto`, `str`, `dex`, `int`, a select in Settings, command
 `set_attribute_choice`). With `auto` the live character depends on the target: the engine keeps the target's
 attribute choices (`target_attributes`) and converts the `.build` file again whenever a target is set, cleared or
-read at startup and they changed (a second conversion at startup when a target is remembered). A saved
-`.build` path that no longer exists is shown as "Live .build file not found: <path>" in place of the sheet
-(the bars stay usable); switching source polls the file before loading it, so a failure leaves nothing half-done. The page never
+read at startup and they changed (a second conversion at startup when a target is remembered). The page never
 reads the file: the path goes to the app (`std::path::absolute`, size cap in the parser).
 **Overlay** (ADR-0003). One press of the key that checks an item: `capture` lets go of Shift, sends one Ctrl+C to the game,
 waits 150 ms, compares the sequence number of the clipboard and reads the text **once**; the `engine` thread (Lua is not

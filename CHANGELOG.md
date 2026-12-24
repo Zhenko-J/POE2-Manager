@@ -3,6 +3,17 @@
 What changes for the player, the newest first. The format follows [Keep a Changelog](https://keepachangelog.com), the
 versions [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+- Your character and the build you want are side by side on one page. Paste anything in either: a Path of Building code, a
+  pobb.in or poe.ninja link, or choose a file. No folder to find, no order to follow.
+- The target can be opened without a character.
+- The comparison says what to change first: each item of the target is tried on your character. The ones that would make you
+  weaker today, or that you cannot wear yet, are set apart.
+- Each item of the target shows which of its mods you already have, and your resistances before and after.
+- A guide with several steps lets you choose the one to compare with.
+- When a code or a link cannot be read, one sentence says what to do.
+
 ## 0.1.0 — 2026-12-23
 
 First public version. Almost nothing was tried in the real game yet:

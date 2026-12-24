@@ -6,12 +6,13 @@
 
 use crate::{
     MarketError, Transport,
-    pobb::{fetch_code, is_valid_id},
+    pobb::{Scheme, fetch_code, is_valid_id, split_link},
 };
 
 const NINJA_HOST: &str = "poe.ninja";
 
-/// The build id of a `https://poe.ninja/poe2/pob/<id>` link, or `None` for any other text.
+/// The build id of a `https://poe.ninja/poe2/pob/<id>` link, or of the `pob2://poeninja/<id>` of
+/// its Open button; `None` for any other text.
 ///
 /// ```
 /// # use poe2_market::ninja_build_id_from_link;
@@ -20,17 +21,16 @@ const NINJA_HOST: &str = "poe.ninja";
 /// ```
 #[must_use]
 pub fn ninja_build_id_from_link(text: &str) -> Option<String> {
-    let text = text.trim();
-    let (host, path) = text
-        .strip_prefix("https://")
-        .unwrap_or(text)
-        .split_once('/')?;
-    if !host.eq_ignore_ascii_case(NINJA_HOST) {
-        return None;
-    }
-    let path = path.split(['?', '#']).next().unwrap_or_default();
-    let id = path.trim_end_matches('/').strip_prefix("poe2/pob/")?;
-    let id = id.strip_prefix("raw/").unwrap_or(id);
+    let (scheme, host, path) = split_link(text)?;
+    let path = path.trim_end_matches('/');
+    let id = match scheme {
+        Scheme::Web if host.eq_ignore_ascii_case(NINJA_HOST) => {
+            let id = path.strip_prefix("poe2/pob/")?;
+            id.strip_prefix("raw/").unwrap_or(id)
+        }
+        Scheme::Pob if host.eq_ignore_ascii_case("poeninja") => path,
+        _ => return None,
+    };
     is_valid_id(id).then(|| id.to_owned())
 }
 
@@ -62,6 +62,8 @@ mod tests {
             " poe.ninja/poe2/pob/1a2b3/ ",
             "https://poe.ninja/poe2/pob/raw/1a2b3",
             "https://poe.ninja/poe2/pob/1a2b3?x=1#y",
+            "http://poe.ninja/poe2/pob/1a2b3",
+            "pob2://poeninja/1a2b3",
         ] {
             assert_eq!(
                 ninja_build_id_from_link(link).as_deref(),
@@ -70,7 +72,7 @@ mod tests {
             );
         }
         for link in [
-            "http://poe.ninja/poe2/pob/1a2b3",
+            "pob2://poe.ninja/poe2/pob/1a2b3",
             "https://poe.ninja.evil.com/poe2/pob/1a2b3",
             "https://poe.ninja/pob/1a2b3",
             "https://poe.ninja/poe2/pob/a/b",
