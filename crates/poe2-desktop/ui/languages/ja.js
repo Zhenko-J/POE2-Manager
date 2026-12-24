@@ -912,7 +912,7 @@ export default {
   "Move the mouse over your troops, then over the enemy's.": "自分の部隊、続いて敵の部隊にカーソルを合わせてください。",
   "Now move the mouse over your troops.": "次は自分の部隊にカーソルを合わせてください。",
   "Move the mouse over your other troops, then over the enemy's.": "残りの自分の部隊、続いて敵の部隊にカーソルを合わせてください。",
-  "Number not read: move the mouse over it again, or write it in the app.": "数を読み取れませんでした。もう一度カーソルを合わせるか、アプリで入力してください。",
+  "Number not read: move the mouse over it, or write it in the app.": "数を読み取れませんでした。カーソルを合わせるか、アプリで入力してください。",
   "Kill first:": "優先して倒す敵：",
   "Your chance to win the battles of the Conquerors, whom to kill first, and where to place your troops.": "「征服者」の戦闘の勝率、最初に倒すべき敵、部隊の配置場所が分かります。",
   "Press this key in the game": "ゲーム中にこのキーを押す",

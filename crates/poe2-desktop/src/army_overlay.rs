@@ -52,6 +52,8 @@ const PANEL: (f32, f32) = (0.55, 0.60);
 /// From the middle of a card, how far the others of the same army go, in cards: three columns and
 /// one row further.
 const PAGE: (f32, f32) = (3.8, 1.75);
+/// Looks at a page after which it is known: a troop counts at the second one.
+const PAGE_LOOKS: u8 = 3;
 
 /// The mode: on or off, and what its window shows.
 #[derive(Default)]
@@ -319,6 +321,8 @@ struct Eyes {
     /// The enemy's card under the mouse, and all the cards of its page.
     page_from: Option<Card>,
     page: Last<Vec<Card>>,
+    /// The cards of that page, and how many times in a row they were looked at.
+    page_seen: (Vec<Card>, u8),
     sheet: Last<Option<Card>>,
     hovered: Option<Hovered>,
     /// The troop under the mouse, and where its mark is drawn.
@@ -350,6 +354,7 @@ impl Eyes {
             cards: Last(None),
             page_from: None,
             page: Last(None),
+            page_seen: (Vec::new(), 0),
             sheet: Last(None),
             hovered: None,
             marked: None,
@@ -493,7 +498,13 @@ impl Eyes {
             });
         let is_enemy =
             |card: &&Card| card.side == Some(poe2_screen::Side::Enemy) && card.holds(cursor);
-        self.page_from = found.iter().find(is_enemy).copied();
+        // One look at a whole page costs several at the cards around the mouse.
+        let is_read = |card: &Card| self.page_seen.1 >= PAGE_LOOKS && self.is_on_page(card);
+        self.page_from = found
+            .iter()
+            .find(is_enemy)
+            .copied()
+            .filter(|card| !is_read(card));
         self.page_at(cards, part, cursor).unwrap_or(found)
     }
 
@@ -504,7 +515,26 @@ impl Eyes {
         let reach = (PAGE.0 * from.width, PAGE.1 * from.height);
         let page = part.around(middle, reach)?;
         let all = self.page.read(page, |page| cards.find(page));
-        all.iter().any(|card| card.holds(cursor)).then_some(all)
+        if !all.iter().any(|card| card.holds(cursor)) {
+            return None;
+        }
+        let looks = if self.is_on_page(&from) {
+            self.page_seen.1.saturating_add(1)
+        } else {
+            1
+        };
+        self.page_seen = (all.clone(), looks);
+        Some(all)
+    }
+
+    /// Whether the card was on the last page looked at, with the same number at the same place.
+    fn is_on_page(&self, card: &Card) -> bool {
+        let near = |a: f32, b: f32| (a - b).abs() < 0.1 * card.height;
+        self.page_seen.0.iter().any(|one| {
+            (one.id, one.count) == (card.id, card.count)
+                && near(one.left, card.left)
+                && near(one.top, card.top)
+        })
     }
 
     /// The number on the sheet of `card`, once the game opened it.

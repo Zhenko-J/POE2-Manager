@@ -11,7 +11,7 @@
   --own: #8a7440;
   --small: max(0.8125rem, 10px);
 }
-html { font-size: max(calc(100vh / 67.5), 13px); }
+html { font-size: max(calc(100vh / 67.5), 12px); }
 html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; color: var(--text); user-select: none; }
 body { font: 0.9375rem/1.35 "Segoe UI", sans-serif; }
 [hidden] { display: none !important; }

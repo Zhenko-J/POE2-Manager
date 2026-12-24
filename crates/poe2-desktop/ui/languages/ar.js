@@ -912,7 +912,7 @@ export default {
   "Move the mouse over your troops, then over the enemy's.": "مرّر المؤشر فوق فرقك، ثم فوق فرق العدو.",
   "Now move the mouse over your troops.": "الآن مرّر المؤشر فوق فرقك.",
   "Move the mouse over your other troops, then over the enemy's.": "مرّر المؤشر فوق بقية فرقك، ثم فوق فرق العدو.",
-  "Number not read: move the mouse over it again, or write it in the app.": "لم يُقرأ العدد: مرّر المؤشر فوقه مرة أخرى أو اكتبه في التطبيق.",
+  "Number not read: move the mouse over it, or write it in the app.": "لم يُقرأ العدد: مرّر المؤشر فوقه أو اكتبه في التطبيق.",
   "Kill first:": "اقتل أولًا:",
   "Your chance to win the battles of the Conquerors, whom to kill first, and where to place your troops.": "فرصتك في الفوز بمعارك الغزاة، والأعداء الذين تقتلهم أولًا، ومكان كل فرقة من فرقك.",
   "Press this key in the game": "اضغط هذا المفتاح في اللعبة",

@@ -912,7 +912,7 @@ export default {
   "Move the mouse over your troops, then over the enemy's.": "Fahre mit der Maus über deine Truppen, dann über die des Gegners.",
   "Now move the mouse over your troops.": "Fahre jetzt mit der Maus über deine Truppen.",
   "Move the mouse over your other troops, then over the enemy's.": "Fahre mit der Maus über deine anderen Truppen, dann über die des Gegners.",
-  "Number not read: move the mouse over it again, or write it in the app.": "Anzahl nicht gelesen: Fahre noch einmal mit der Maus darüber oder trage sie in der App ein.",
+  "Number not read: move the mouse over it, or write it in the app.": "Anzahl nicht gelesen: Fahre mit der Maus darüber oder trage sie in der App ein.",
   "Kill first:": "Zuerst töten:",
   "Your chance to win the battles of the Conquerors, whom to kill first, and where to place your troops.": "Deine Siegchance in den Schlachten der Eroberer, welche Gegner zuerst fallen sollten und wo deine Truppen stehen sollten.",
   "Press this key in the game": "Drücke diese Taste im Spiel",

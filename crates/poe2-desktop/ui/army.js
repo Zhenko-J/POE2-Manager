@@ -9,7 +9,7 @@ const invoke = (command, args) => window.__TAURI__.core.invoke(command, args);
 const markNode = document.getElementById("mark");
 const panel = document.getElementById("panel");
 
-const READ_AGAIN = "Number not read: move the mouse over it again, or write it in the app.";
+const READ_AGAIN = "Number not read: move the mouse over it, or write it in the app.";
 const FLASH_MS = 1200;
 /** More would not fit above the battle: the last ones read are shown. */
 const MOST_SHOWN = 23;

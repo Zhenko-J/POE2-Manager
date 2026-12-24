@@ -912,7 +912,7 @@ export default {
   "Move the mouse over your troops, then over the enemy's.": "내 부대에 마우스를 올린 다음 적 부대에 올리세요.",
   "Now move the mouse over your troops.": "이제 내 부대에 마우스를 올리세요.",
   "Move the mouse over your other troops, then over the enemy's.": "나머지 내 부대에, 그다음 적 부대에 마우스를 올리세요.",
-  "Number not read: move the mouse over it again, or write it in the app.": "수를 읽지 못했습니다. 마우스를 다시 올리거나 앱에서 직접 입력하세요.",
+  "Number not read: move the mouse over it, or write it in the app.": "수를 읽지 못했습니다. 마우스를 올리거나 앱에서 직접 입력하세요.",
   "Kill first:": "먼저 처치할 적:",
   "Your chance to win the battles of the Conquerors, whom to kill first, and where to place your troops.": "정복자 전투의 승리 확률, 먼저 처치할 적, 내 부대를 배치할 위치를 알려 줍니다.",
   "Press this key in the game": "게임에서 이 키를 누르세요",

@@ -912,7 +912,7 @@ export default {
   "Move the mouse over your troops, then over the enemy's.": "Önce kendi birliklerinin, sonra düşman birliklerinin üzerine gel.",
   "Now move the mouse over your troops.": "Şimdi kendi birliklerinin üzerine gel.",
   "Move the mouse over your other troops, then over the enemy's.": "Diğer birliklerinin, sonra düşman birliklerinin üzerine gel.",
-  "Number not read: move the mouse over it again, or write it in the app.": "Sayı okunamadı: yeniden üzerine gel ya da uygulamada yaz.",
+  "Number not read: move the mouse over it, or write it in the app.": "Sayı okunamadı: üzerine gel ya da uygulamada yaz.",
   "Kill first:": "Önce öldür:",
   "Your chance to win the battles of the Conquerors, whom to kill first, and where to place your troops.": "Fatih savaşlarını kazanma şansın, önce öldürülecek düşmanlar ve birliklerinin yeri.",
   "Press this key in the game": "Oyunda bu tuşa bas",

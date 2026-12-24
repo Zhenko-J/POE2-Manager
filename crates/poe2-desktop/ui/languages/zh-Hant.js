@@ -912,7 +912,7 @@ export default {
   "Move the mouse over your troops, then over the enemy's.": "先將游標停在你的部隊上，再停在敵人的部隊上。",
   "Now move the mouse over your troops.": "現在將游標停在你的部隊上。",
   "Move the mouse over your other troops, then over the enemy's.": "將游標停在你的其他部隊上，然後停在敵人的部隊上。",
-  "Number not read: move the mouse over it again, or write it in the app.": "沒有讀到數量：請再將游標停在上面一次，或在程式中填寫。",
+  "Number not read: move the mouse over it, or write it in the app.": "沒有讀到數量：請將游標停在上面，或在程式中填寫。",
   "Kill first:": "優先擊殺：",
   "Your chance to win the battles of the Conquerors, whom to kill first, and where to place your troops.": "征服者戰鬥的勝算、該優先擊殺的敵人，以及你的部隊的位置。",
   "Press this key in the game": "在遊戲中按下這個按鍵",

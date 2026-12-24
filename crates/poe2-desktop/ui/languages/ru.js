@@ -912,7 +912,7 @@ export default {
   "Move the mouse over your troops, then over the enemy's.": "Наведите курсор на свои отряды, затем на отряды врага.",
   "Now move the mouse over your troops.": "Теперь наведите курсор на свои отряды.",
   "Move the mouse over your other troops, then over the enemy's.": "Наведите курсор на остальные свои отряды, затем на отряды врага.",
-  "Number not read: move the mouse over it again, or write it in the app.": "Численность не прочитана: наведите курсор ещё раз или впишите её в приложении.",
+  "Number not read: move the mouse over it, or write it in the app.": "Численность не прочитана: наведите курсор или впишите её в приложении.",
   "Kill first:": "Убить первыми:",
   "Your chance to win the battles of the Conquerors, whom to kill first, and where to place your troops.": "Ваш шанс победить в битвах Завоевателей, каких врагов убивать первыми и куда поставить ваши отряды.",
   "Press this key in the game": "Нажмите эту клавишу в игре",

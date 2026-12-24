@@ -912,7 +912,7 @@ export default {
   "Move the mouse over your troops, then over the enemy's.": "ชี้ที่หน่วยรบของคุณ แล้วชี้ที่หน่วยรบของศัตรู",
   "Now move the mouse over your troops.": "ตอนนี้ชี้ที่หน่วยรบของคุณ",
   "Move the mouse over your other troops, then over the enemy's.": "ชี้ที่หน่วยรบอื่นของคุณ แล้วชี้ที่หน่วยรบของศัตรู",
-  "Number not read: move the mouse over it again, or write it in the app.": "อ่านจำนวนไม่ได้: ชี้ที่เดิมอีกครั้ง หรือพิมพ์เองในแอป",
+  "Number not read: move the mouse over it, or write it in the app.": "อ่านจำนวนไม่ได้: ชี้ที่หน่วยรบนั้น หรือพิมพ์เองในแอป",
   "Kill first:": "ควรกำจัดก่อน:",
   "Your chance to win the battles of the Conquerors, whom to kill first, and where to place your troops.": "ดูโอกาสชนะการรบของผู้พิชิต ศัตรูที่ควรกำจัดก่อน และตำแหน่งที่ควรวางหน่วยรบของคุณ",
   "Press this key in the game": "กดปุ่มนี้ในเกม",

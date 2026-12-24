@@ -16,8 +16,8 @@ use crate::{
 
 /// Places of a side.
 const PLACES: usize = 2 * COLUMNS;
-/// More than the game allows, less than what would slow the estimate.
-const MOST_GROUPS: usize = 40;
+/// Four armies of eight and as many in reserve were seen together: more than that.
+const MOST_GROUPS: usize = 72;
 const MOST_TROOPS: u32 = 99_999;
 /// Readings in a row that change what was read once.
 const AGREED: u8 = 2;
