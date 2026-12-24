@@ -1,5 +1,4 @@
 // Prices over the game: the app says what to write and where, in pixels of the game's window.
-import { killFirst, outlook, placement, tooWeak } from "./main/army-parts.js";
 import { el } from "./main/dom.js";
 import { startLanguage } from "./main/language.js";
 
@@ -28,24 +27,12 @@ function totalLine({ place, text, items, at_least: atLeast }) {
   return el("div", "total", el("span", "", `${PLACES[place]}: ${items} priced`), el("b", "", `${atLeast ? "≥ " : ""}${text}`));
 }
 
-/** The battle to come, after the key of the army. */
-function battle({ army, unread }) {
-  const nodes = [];
-  if (army.battle) nodes.push(el("div", "title", army.battle));
-  if (army.advice) nodes.push(tooWeak(army), outlook(army.advice), killFirst(army), placement(army));
-  else if (!unread) nodes.push(el("div", "", army.own.some((one) => one.count) ? "Your troops are up to date. Open the page of a mission and press the key again." : "Enemies read. Press the key again on the battlefield, where your own troops are listed."));
-  if (unread) nodes.push(el("div", "warn-text", `Numbers that could not be read: ${unread}. Check them on the Army page.`));
-  nodes.push(el("div", "muted small", "An estimate, without your own fighting. Click or Escape to close."));
-  return nodes.filter(Boolean);
-}
-
 async function refresh() {
   try {
     const view = await invoke("get_screen_view");
     labels.replaceChildren(...view.labels.map(label));
     totals.replaceChildren(...view.totals.map(totalLine));
-    if (view.army) totals.append(...battle(view));
-    else if (view.note) totals.append(el("div", "", view.note));
+    if (view.note) totals.append(el("div", "", view.note));
     else {
       if (view.hours) totals.append(el("div", "warn-text", `These prices are ${view.hours} hours old: poe.ninja did not answer since.`));
       totals.append(el("div", "muted small", `poe.ninja prices, ${view.league}. Click or Escape to close.`));

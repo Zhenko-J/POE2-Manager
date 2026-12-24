@@ -26,8 +26,9 @@
 
 **Campaign**
 - *Guide*: where to go next, and the permanent bonuses you left behind. It reads the log the game writes, once you agree.
-- *Army*: your chance to win a battle of the Conquerors, who to kill first, where to place each troop. This one is an
-  estimate of ours, not Path of Building's.
+- *Army*: your chance to win a battle of the Conquerors, who to kill first, where to place each troop. Everything is read in
+  the game: press the key of the army mode, move the mouse over your troops, then over the enemy's. The page shows what
+  was recognised; click a number or a rank to correct it. This one is an estimate of ours, not Path of Building's.
 
 **Ask AI** (optional). Ask a question about your character. Sign in with your ChatGPT plan, use an API key (Claude, OpenAI,
 Gemini), or copy the message to your own AI app. Nothing is sent before you press *Ask*.

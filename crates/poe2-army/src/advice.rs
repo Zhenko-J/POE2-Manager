@@ -13,6 +13,8 @@ const FOUGHT: u32 = 600;
 const COMPARED: u32 = 40;
 /// Turns of improvement of a placement.
 const TURNS: usize = 12;
+/// Troops tried in a placement, the strongest ones.
+const MOST_TRIED: usize = 24;
 /// A gain under this is noise, not advice.
 const WORTH_SAYING: f64 = 0.02;
 /// The model is never sure: nothing is said under 5 % or over 95 %.
@@ -122,11 +124,11 @@ fn seated<'a>(seats: &Seats, own: &[Group<'a>]) -> Army<'a> {
 /// or with the reserve, is tried until none helps.
 fn best_seats(own: &[Group<'_>], enemy: &Army<'_>, places: usize, start: Option<Seats>) -> Seats {
     let score = |seats: &Seats| estimate(&seated(seats, own), enemy, COMPARED).margin;
+    let mut rows: Vec<usize> = (0..own.len()).filter(|row| own[*row].count > 0).collect();
+    rows.sort_by(|a, b| own[*b].power().total_cmp(&own[*a].power()));
     let mut seats = start.unwrap_or_else(|| {
-        let mut rows: Vec<usize> = (0..own.len()).filter(|row| own[*row].count > 0).collect();
-        rows.sort_by(|a, b| own[*b].power().total_cmp(&own[*a].power()));
         let mut seats: Seats = [None; 2 * COLUMNS];
-        for row in rows.into_iter().take(places) {
+        for row in rows.iter().copied().take(places) {
             let front = own[row].troop.is("Melee");
             let near = |index: &usize| (*index < COLUMNS) == front;
             let free = |index: &usize| seats[*index].is_none();
@@ -158,9 +160,9 @@ fn best_seats(own: &[Group<'_>], enemy: &Army<'_>, places: usize, start: Option<
                 }
             }
         }
-        let reserve =
-            (0..own.len()).filter(|row| own[*row].count > 0 && !seats.contains(&Some(*row)));
-        for row in reserve {
+        // The weakest of a long reserve would only take time.
+        let strongest = rows.iter().copied().take(MOST_TRIED);
+        for row in strongest.filter(|row| !seats.contains(&Some(*row))) {
             for seat in 0..seats.len() {
                 let full = seats.iter().flatten().count() >= places;
                 if seats[seat].is_some() || !full {

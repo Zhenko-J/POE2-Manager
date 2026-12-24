@@ -22,7 +22,6 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter as _, Manager as _, PhysicalPosition, PhysicalSize};
 
 use crate::{
-    army::ArmyAnswer,
     keys::{Action, Keys},
     pictures::SharedPictures,
     settings::SettingsStore,
@@ -122,10 +121,6 @@ pub struct ScreenView {
     hours: Option<u64>,
     /// Said instead of the prices.
     note: Option<String>,
-    /// The battle to come, when the key of the army was pressed.
-    army: Option<ArmyAnswer>,
-    /// Troops whose number could not be read.
-    unread: usize,
 }
 
 impl ScreenView {
@@ -133,15 +128,6 @@ impl ScreenView {
     pub fn note(text: String) -> Self {
         Self {
             note: Some(text),
-            ..Self::default()
-        }
-    }
-
-    /// Only the battle.
-    pub fn army(army: ArmyAnswer, unread: usize) -> Self {
-        Self {
-            army: Some(army),
-            unread,
             ..Self::default()
         }
     }
@@ -174,9 +160,7 @@ pub fn keys_changed(app: &AppHandle) {
     } else {
         *locked(&screen.tools) = None;
         tell(app, &screen, Readiness::Off);
-        if keys.label(Action::Army).is_none()
-            && let Some(window) = app.get_webview_window(WINDOW_LABEL)
-        {
+        if let Some(window) = app.get_webview_window(WINDOW_LABEL) {
             // A window that is never seen would still cost memory while playing.
             if let Err(error) = window.destroy() {
                 eprintln!("cannot close the prices: {error}");
@@ -351,11 +335,15 @@ fn look(app: &AppHandle, screen: &Screen, frame: win::Frame) -> ScreenView {
 pub fn picture_of(app: &AppHandle, frame: win::Frame) -> Result<Picture, String> {
     /// The windows change on their own thread, then Windows draws the screen again.
     const DRAWN_AGAIN: Duration = Duration::from_millis(60);
-    let ours: Vec<_> = [crate::WINDOW_LABEL, crate::guide_commands::PANEL_LABEL]
-        .into_iter()
-        .filter_map(|label| app.get_webview_window(label))
-        .filter(|window| window.is_visible().unwrap_or(false))
-        .collect();
+    let ours: Vec<_> = [
+        crate::WINDOW_LABEL,
+        crate::guide_commands::PANEL_LABEL,
+        crate::army_overlay::WINDOW_LABEL,
+    ]
+    .into_iter()
+    .filter_map(|label| app.get_webview_window(label))
+    .filter(|window| window.is_visible().unwrap_or(false))
+    .collect();
     let leave_out = |out: bool| {
         for window in &ours {
             if let Err(error) = window.set_content_protected(out) {

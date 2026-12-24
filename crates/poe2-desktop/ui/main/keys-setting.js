@@ -5,7 +5,7 @@ import { button, el } from "./dom.js";
 const ACTIONS = {
   check: ["Check the item under the cursor", "Verdict for your character, and price. Press again on the same item to open its search on the trade site."],
   prices: ["Show prices on the screen", "Writes the price on every item of the open tab and of your inventory, and what they are worth together. One key press, one picture of the game's window: it is read on this computer, then dropped. The first time, the pictures of the priced items are downloaded (about 1,100, one or two minutes)."],
-  army: ["Read the battle on the screen", "Fills in the Army page from the mission or the battlefield you are looking at. One picture of the game's window per key press, read on this computer, then dropped."],
+  army: ["Turn the army mode on or off", "Over the game: move the mouse over your troops, then over the enemy's, to see your chance to win, whom to kill first and where to place each troop. Press again to stop. The pictures of the game's window are read on this computer, then dropped."],
   hideout: ["Go to your hideout", "Writes /hideout in the chat and nothing else. A message you were typing would be sent: finish it first."],
 };
 // Windows' number of the key: `code` names its place, which is not what is printed on it.

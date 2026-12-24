@@ -13,6 +13,9 @@ versions [Semantic Versioning](https://semver.org).
 - Each item of the target shows which of its mods you already have, and your resistances before and after.
 - A guide with several steps lets you choose the one to compare with.
 - When a code or a link cannot be read, one sentence says what to do.
+- *Army* is done in the game: a key starts the mode, the mouse goes over your troops, then over the enemy's, and each one
+  is recognised with its number and its rank. The advice comes by itself over the game. The page has no list to fill in
+  any more: it shows what was recognised, and corrects a number, a rank, or a troop in excess.
 
 ## 0.1.0 — 2026-12-23
 

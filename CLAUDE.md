@@ -60,7 +60,7 @@ What an AI assistant, or anyone new to the code, must know before changing it. T
 - Every file the app keeps is a `KeptFile` (`kept.rs`): never written over when it could not be read.
 - `poe2-filter` has no internal dependency, no network, no disk; the player's loot filter is only read, the app writes its own copy (ADR-0012).
 - `poe2-guide` has no internal dependency, no network, no disk; the game's log is only read, once the player agreed, and no name or chat is kept (ADR-0013).
-- `poe2-screen` has no internal dependency, no network, no disk; the app takes one picture of the game per key press and never writes or sends it (ADR-0015).
+- `poe2-screen` has no internal dependency, no network, no disk; the app takes one picture of the game per key press, or several a second around the mouse while the army mode is on, and never writes or sends one (ADR-0015, ADR-0019).
 - `poe2-army` has no internal dependency, no network, no disk; its model is an estimate of ours, the one exception to ADR-0001 (ADR-0016).
 - `poe2-mcp` does only the protocol (no internal dependency); in `poe2 mcp` mode, stdout carries only MCP messages.
 - The binary stays thin: a function of `poe2-app` that can be tested on its own moves

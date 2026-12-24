@@ -11,14 +11,4 @@ html, body { margin: 0; overflow: hidden; background: transparent; color: #e9e4d
 .total b { color: #d8b46a; font-size: 16px; }
 .muted { color: #a79f8f; }
 .small { font-size: 12px; }
-/* The battle to come */
-.title { color: #d8b46a; font-size: 16px; font-weight: 600; }
-.positive { color: #6fd08c; } .negative { color: #f0786c; } .warn-text { color: #f0ad4e; }
-.army-outlook { display: flex; gap: 10px; align-items: baseline; }
-.army-outlook b { font-size: 18px; }
-.army-first { margin: 2px 0; }
-.army-field { display: grid; grid-template-columns: auto repeat(4, 118px); gap: 5px; margin: 6px 0; }
-.army-row-name { align-self: center; }
-.army-cell { display: grid; align-content: start; min-height: 40px; padding: 4px 6px; border: 1px solid #5a4b37; border-radius: 5px; background: #221d18; }
-.army-cell.free { border-style: dashed; background: none; }
-.army-cell b { color: #d8b46a; }
+.warn-text { color: #f0ad4e; }

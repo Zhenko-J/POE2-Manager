@@ -14,6 +14,11 @@ const SOURCE: &str = "https://repoe-fork.github.io/poe2/";
 /// Where the portraits of the troops come from: the export above does not have them.
 const PORTRAITS: &str = "https://cdn.poe2db.tw/image/";
 const PORTRAITS_FOLDER: &str = "Art/2DArt/UIImages/InGame/Conquerors/Portraits/";
+/// The marks the game draws on the portraits of the troops that have a rank.
+pub const RANK_MARKS: [&str; 2] = [
+    "Art/2DArt/UIImages/InGame/Conquerors/IconRankVeteran",
+    "Art/2DArt/UIImages/InGame/Conquerors/IconRankElite",
+];
 /// Largest list accepted (about 9 MB on 2026-12-23).
 const MAX_LIST_BYTES: usize = 40 * 1024 * 1024;
 /// Largest picture accepted.
@@ -107,8 +112,8 @@ pub fn fetch_picture<T: PictureTransport>(
     }
 }
 
-/// Downloads the portrait of a troop (WebP), by its path in the game's files. `None`: the source
-/// does not have it.
+/// Downloads the portrait of a troop, or one of [`RANK_MARKS`] (WebP), by its path in the game's
+/// files. `None`: the source does not have it.
 ///
 /// # Errors
 ///
@@ -122,7 +127,7 @@ pub fn fetch_portrait<T: PictureTransport>(
             !part.is_empty() && part.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
         })
     });
-    if !plain {
+    if !plain && !RANK_MARKS.contains(&path) {
         return Ok(None);
     }
     download(transport, format!("{PORTRAITS}{path}.webp"))
@@ -203,6 +208,24 @@ mod tests {
         ] {
             assert_eq!(picture_url(path), None, "{path}");
         }
+    }
+
+    #[test]
+    fn only_portraits_and_the_marks_of_the_ranks_are_asked_for() {
+        let is_asked = |path: &str| {
+            let answer = fetch_portrait(&Answer(200, b"RIFF0000WEBPVP8 "), path);
+            answer.expect("no failure").is_some()
+        };
+
+        assert!(is_asked(&format!(
+            "{PORTRAITS_FOLDER}Karui/LargePortraitWarrior"
+        )));
+        assert!(RANK_MARKS.into_iter().all(is_asked));
+        for path in ["", "Karui", "../secret", "IconRankElite2"] {
+            let path = format!("Art/2DArt/UIImages/InGame/Conquerors/{path}");
+            assert!(!is_asked(&path), "{path}");
+        }
+        assert!(!is_asked(&format!("{PORTRAITS_FOLDER}../IconRankElite")));
     }
 
     #[test]
