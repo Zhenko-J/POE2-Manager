@@ -1233,5 +1233,7 @@ export default {
   "Not read yet: {0#}": "尚未讀取：{0}",
   "Not read yet: in the game, move the mouse over it": "尚未讀取：在遊戲中將滑鼠移到它上面",
   "Remove this tab…": "移除此頁…",
-  "Remove this tab and its items from the list?": "要從清單移除此頁及其中的物品嗎？"
+  "Remove this tab and its items from the list?": "要從清單移除此頁及其中的物品嗎？",
+  "Keep the items you check in game": "保存你在遊戲中查詢的物品",
+  "In game: hover an item, press": "遊戲中：游標停在物品上，按下"
 };

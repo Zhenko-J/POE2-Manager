@@ -9,8 +9,8 @@ versions [Semantic Versioning](https://semver.org).
 
 - **A simpler app.** Seven words in the menu instead of seven sections and a column of numbers. Home puts your character facing
   the build you follow, and says the one thing to do next.
-- **Your stash in the app.** Your tabs as in the game, each item at its place with its picture, its stack and its price; the
-  total of each tab and of all of them, and a filter that looks everywhere at once. It takes the place of *Items I checked*.
+- The items you check in the game have a word of their own in the menu, *Stash*, in place of *Items I checked*: pictures,
+  prices, their total, and a filter.
 - Two thirds of the text is gone. A picture, a number or a word says it; what is still worth knowing is under a "?".
 - Pages have shorter names: *Find better*, *Craft*, *Price check*. The campaign, the loot filter, the army
   and the AI are together under *More*.

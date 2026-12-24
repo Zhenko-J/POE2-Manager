@@ -21,19 +21,14 @@ now: something better in your stash, or your place in the campaign.
 
 **Prices.** *Price check*: tick the mods that matter and see the ten cheapest similar items, each measured on your character.
 
-**Stash.** What you have in the game, tab by tab, each item at its place with its picture, its stack and its price. It is filled
-in the game: press the key of the prices, move the mouse over your items.
-- It opens on the tab you were in last. Above the grid: when it was seen, what it holds, what it is worth. A tab that is not a
-  grid, for currency, shows its items from the dearest to the cheapest.
-- A dashed place with a "?" holds something the app has not read yet: move the mouse over it in the game.
+**Stash.** The items you check in the game, with their picture and their price; what beats what you wear comes first.
+Tick *Keep what I check*, then hover an item in the game and press your key.
 - Click an item: its mods, its price, what it changes for you, then *Find similar items* or *Craft*. A green arrow marks what
   beats what you wear.
-- *All* is one list of everything: what beats what you wear first, then by price.
-- The filter looks into every tab at once: each tab says how many items match, the others fade in the grid.
-- *Place unknown* holds the items checked with the key, and those of a list made before the tabs were known.
-- The sums only count the items with a price, and these are asking prices, not sales.
-- Under the grid: the text for the search box of the game's stash.
-- At the bottom: take one tab out of the list, or empty it. Nothing moves in the game.
+- The filter finds a name, a base or a mod.
+- The sum only counts the items with a price, and these are asking prices, not sales.
+- Under the list: the text for the search box of the game's stash.
+- At the bottom: empty the list. Nothing moves in the game.
 
 **More**
 - *Campaign*: where to go next, and the permanent bonuses you missed. It reads the log the game writes, once you agree.

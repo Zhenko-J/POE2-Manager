@@ -1233,5 +1233,7 @@ export default {
   "Not read yet: {0#}": "아직 읽지 않음: {0}",
   "Not read yet: in the game, move the mouse over it": "아직 읽지 않음: 게임에서 이 위로 마우스를 움직이세요",
   "Remove this tab…": "이 탭 제거…",
-  "Remove this tab and its items from the list?": "이 탭과 그 안의 아이템을 목록에서 제거할까요?"
+  "Remove this tab and its items from the list?": "이 탭과 그 안의 아이템을 목록에서 제거할까요?",
+  "Keep the items you check in game": "게임에서 확인한 아이템 보관",
+  "In game: hover an item, press": "게임에서 아이템에 마우스를 올리고 누르세요:"
 };

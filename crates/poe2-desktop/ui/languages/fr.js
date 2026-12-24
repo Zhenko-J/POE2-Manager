@@ -1233,5 +1233,7 @@ export default {
   "Not read yet: {0#}": "Pas encore lus : {0}",
   "Not read yet: in the game, move the mouse over it": "Pas encore lu : en jeu, passez la souris dessus",
   "Remove this tab…": "Retirer cet onglet…",
-  "Remove this tab and its items from the list?": "Retirer cet onglet et ses objets de la liste ?"
+  "Remove this tab and its items from the list?": "Retirer cet onglet et ses objets de la liste ?",
+  "Keep the items you check in game": "Garder les objets vérifiés en jeu",
+  "In game: hover an item, press": "En jeu : survolez un objet, appuyez sur"
 };

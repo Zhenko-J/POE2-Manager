@@ -13,8 +13,7 @@ read" note.
 1. Hover a unique or a currency, press the key of *Settings > Keys in the game* (Shift + the key left of 1): card and price.
 2. Same on a rare, then press again on it: the search opens in the browser.
 3. *Settings > Prices*: turn on the price search, press on a rare: asking price of similar items.
-4. *Stash*: tick *Keep what I check*, press on five items: are they in the list, the best one first? Then turn the reading
-   of the stash on and move the mouse over a tab: is every item at its place, with the right stack and price?
+4. *Stash*: tick *Keep what I check*, press on five items: are they in the list, the best one first?
 5. Paste the text of *Find items in your game's stash* in the game's search box. Do the right items light up, with a smallest
    value too? How many characters does the box take?
 6. Press on an unidentified unique: is the list right?

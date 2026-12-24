@@ -1233,5 +1233,7 @@ export default {
   "Not read yet: {0#}": "未読み取り：{0}",
   "Not read yet: in the game, move the mouse over it": "未読み取り：ゲーム内でこの上にマウスを動かしてください",
   "Remove this tab…": "このタブを外す…",
-  "Remove this tab and its items from the list?": "このタブとその中のアイテムをリストから外しますか？"
+  "Remove this tab and its items from the list?": "このタブとその中のアイテムをリストから外しますか？",
+  "Keep the items you check in game": "ゲーム内で確認したアイテムを残す",
+  "In game: hover an item, press": "ゲーム内でアイテムにカーソルを合わせて押す："
 };

@@ -1233,3 +1233,5 @@ Not read yet: {0#}
 Not read yet: in the game, move the mouse over it
 Remove this tab…
 Remove this tab and its items from the list?
+Keep the items you check in game
+In game: hover an item, press

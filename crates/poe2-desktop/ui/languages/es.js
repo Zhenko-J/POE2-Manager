@@ -1233,5 +1233,7 @@ export default {
   "Not read yet: {0#}": "Sin leer: {0}",
   "Not read yet: in the game, move the mouse over it": "Sin leer: en el juego, pasa el ratón por encima",
   "Remove this tab…": "Quitar esta pestaña…",
-  "Remove this tab and its items from the list?": "¿Quitar esta pestaña y sus objetos de la lista?"
+  "Remove this tab and its items from the list?": "¿Quitar esta pestaña y sus objetos de la lista?",
+  "Keep the items you check in game": "Guardar los objetos comprobados en el juego",
+  "In game: hover an item, press": "En el juego: pasa el cursor sobre un objeto y pulsa"
 };

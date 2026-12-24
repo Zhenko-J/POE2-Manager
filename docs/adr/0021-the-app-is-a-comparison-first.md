@@ -45,7 +45,8 @@ of an item, and could not find where to add a build.
 - A new page has to earn its place: a word in the rail, or a tile in *More*.
 - A new text is suspect: it costs a line in 13 languages and the attention of the reader. The words shown on each page before
   and after are in [the plan](../plans/2026-12-24-simple-interface.md).
-- **A seventh word, Stash**, added on 2026-12-24. The list of checked items was the second page of *Prices*. It now shows what
-  the player has, tab by tab, and the owner of the project asked to find it without searching. The word is the one of the game
+- **A seventh word, Stash**, added on 2026-12-24. The list of checked items was the second page of *Prices*. The owner
+  of the project wants to see there what is in the stash of the game, tab by tab, and to find it without searching; the page
+  draws the tabs as soon as the app reads them. The word is the one of the game
   in each language. It stands beside *Prices*, which keeps one page: what an item is worth, whoever owns it.
 - Judged on captures by readers who did not know the app. No player other than the owner has used it yet.

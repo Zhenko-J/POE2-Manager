@@ -354,8 +354,10 @@ texts are one item; stacks go by name. Each entry carries the number of the buil
 overlay never waits. *Update prices* uses poe.ninja only (`PriceRequest::Reference`); no trade search is ever sent from
 the list (ADR-0005), *Find similar items* only opens the player's browser.
 `stash.js` draws the tabs of the answer of `get_stash`: an item with a `place` goes in the grid of its tab (`stash-grid.js`),
-one without, or in a tab that is gone, under *Place unknown*. The `unknown` places of a tab are drawn as "not read yet". Many `stash-updated` in a row make one reading, and a node is
-made again only when its item changed. A list without any tab, as saved before them, is drawn as one list.
+one without, or in a tab that is gone, under *Place unknown*. The `unknown` places of a tab are drawn as "not read yet".
+Many `stash-updated` in a row make one reading, and a node is made again only when its item changed. A list without any tab is
+drawn as one list. Nothing fills `place` and `tabs` yet: the reading of the stash in the game comes next, and the page says
+nothing about it before.
 
 **Upgrades (R2).** `upgrades.js` asks for one slot at a time (`get_slot_upgrades`, `Request::Upgrades`), so a copied
 item never waits for the whole gear (under a second per slot). `poe2_slot_upgrades` in `helpers.lua` drives PoB2's own

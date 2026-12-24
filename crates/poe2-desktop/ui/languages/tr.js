@@ -1233,5 +1233,7 @@ export default {
   "Not read yet: {0#}": "Henüz okunmadı: {0}",
   "Not read yet: in the game, move the mouse over it": "Henüz okunmadı: oyunda fareyi üzerinde gezdir",
   "Remove this tab…": "Bu sekmeyi kaldır…",
-  "Remove this tab and its items from the list?": "Bu sekme ve içindeki eşyalar listeden kaldırılsın mı?"
+  "Remove this tab and its items from the list?": "Bu sekme ve içindeki eşyalar listeden kaldırılsın mı?",
+  "Keep the items you check in game": "Oyunda kontrol ettiğin eşyaları sakla",
+  "In game: hover an item, press": "Oyunda: bir eşyanın üzerine gel, şu tuşa bas"
 };

@@ -1233,5 +1233,7 @@ export default {
   "Not read yet: {0#}": "Ещё не прочитано: {0}",
   "Not read yet: in the game, move the mouse over it": "Ещё не прочитано: в игре наведите мышь на это место",
   "Remove this tab…": "Убрать эту вкладку…",
-  "Remove this tab and its items from the list?": "Убрать эту вкладку и её предметы из списка?"
+  "Remove this tab and its items from the list?": "Убрать эту вкладку и её предметы из списка?",
+  "Keep the items you check in game": "Хранить предметы, проверенные в игре",
+  "In game: hover an item, press": "В игре: наведите курсор на предмет, нажмите"
 };

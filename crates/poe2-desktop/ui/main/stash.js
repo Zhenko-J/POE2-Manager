@@ -38,6 +38,7 @@ export function createStash(invoke, go, openKeys) {
   let sheet = null; // null without a character: the stash does not need one
   let items = null; // null until read
   let tabs = [];
+  let readsTabs = false; // the app reads the stash of the game: until it says so, only the key fills the list
   let problem = null; // why the list could not be read
   let build = null; // the player's character; an item compared with another one is outdated
   let saving = false;
@@ -339,6 +340,14 @@ export function createStash(invoke, go, openKeys) {
     swap(place, list);
   }
 
+  /** Nothing in the list: the one thing to do next. */
+  function howToFill() {
+    const press = (action) => (hasKey(action) ? keyCap(action) : button("action primary", "Choose the key", openKeys));
+    if (readsTabs) return empty("stash", "In the game, press this key and move the mouse over your stash", press("prices"));
+    if (saving) return empty("stash", "In game: hover an item, press", press("check"));
+    return empty("stash", "Keep the items you check in game", button("action primary", "Turn on", () => act(() => invoke("set_stash_saving", { on: true }))));
+  }
+
   function draw() {
     if (!items) {
       const again = button("action", "Try again", () => {
@@ -352,9 +361,9 @@ export function createStash(invoke, go, openKeys) {
     toggle.checked = saving;
     if (!items.length && !tabs.length) {
       asking = null;
-      const key = hasKey("prices") ? keyCap("prices") : button("action primary", "Choose the key", openKeys);
-      drawFoot();
-      swap(root, el("section", "panel", empty("stash", "In the game, press this key and move the mouse over your stash", key)), status, ...below());
+      if (readsTabs || saving) drawFoot();
+      else swap(foot); // the button above turns the same thing on
+      swap(root, el("section", "panel", howToFill()), status, ...below());
       return;
     }
     if (wanted) {
@@ -428,6 +437,7 @@ export function createStash(invoke, go, openKeys) {
   function take(fresh) {
     items = fresh.items;
     tabs = fresh.tabs ?? [];
+    readsTabs = Array.isArray(fresh.tabs);
     saving = fresh.saving;
   }
 

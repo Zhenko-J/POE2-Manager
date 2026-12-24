@@ -1233,5 +1233,7 @@ export default {
   "Not read yet: {0#}": "ยังไม่ได้อ่าน: {0}",
   "Not read yet: in the game, move the mouse over it": "ยังไม่ได้อ่าน: ในเกม เลื่อนเมาส์ไปบนไอเทมนี้",
   "Remove this tab…": "เอาแท็บนี้ออก…",
-  "Remove this tab and its items from the list?": "เอาแท็บนี้และไอเทมในแท็บออกจากรายการหรือไม่?"
+  "Remove this tab and its items from the list?": "เอาแท็บนี้และไอเทมในแท็บออกจากรายการหรือไม่?",
+  "Keep the items you check in game": "เก็บไอเทมที่คุณตรวจสอบในเกม",
+  "In game: hover an item, press": "ในเกม: ชี้ที่ไอเทมแล้วกด"
 };
