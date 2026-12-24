@@ -1,30 +1,105 @@
-/* Craft: the affixes of an item, the next step, the workbench. */
-.craft-tab .stat-group-title, .upgrades-tab .stat-group-title { margin-top: 16px; }
-.craft-tab > p { margin: 0 0 6px; max-width: 760px; }
-.craft-paste { width: 100%; min-height: 84px; resize: vertical; }
-.craft-summary { font-weight: 600; margin: 4px 0; }
-.craft-steps { margin: 6px 0 14px; padding-inline-start: 22px; display: grid; gap: 12px; }
-.craft-step p { margin: 2px 0; }
-.craft-step-title { font-weight: 600; color: var(--accent); }
-.craft-materials { list-style: none; margin: 4px 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-.craft-tab td .craft-materials { margin: 0; }
-.craft-materials li { background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px; padding: 2px 8px; }
-.bench-affixes { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 4px; }
-.bench-affix { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 8px; background: var(--panel-2); border-radius: 6px; }
-.bench-text { flex: 1 1 220px; }
-.bench-panel { margin: 10px 0; padding: 12px; border: 1px solid var(--border-strong); border-radius: 8px; }
-.bench-panel .text-input { width: 100%; }
-.bench-panel .bench-value { flex: 0 0 110px; min-width: 110px; width: 110px; }
-.bench-panel select.action { max-width: 100%; min-width: 0; }
-.bench-choices { max-height: 300px; overflow: auto; margin: 8px 0; }
-.bench-choices tr.selected td { background: var(--border); }
-.bench-title { margin: 12px 0 4px; font-size: 15px; }
-.bench-facts { margin: 4px 0; }
-.bench-best { padding: 1px 7px; border-radius: 999px; background: var(--border); font-size: 12px; }
-.bench-fold { margin-top: 12px; }
-.bench-fold > summary { cursor: pointer; }
-.bench-trail { padding: 8px 10px; border: 1px solid var(--accent); border-radius: 8px; margin-bottom: 10px; }
-.action.active { border-color: var(--accent); color: var(--accent); }
-.raw-line.weak { color: var(--muted); }
-.side { width: 52px; white-space: nowrap; font-size: 12px; color: var(--muted); }
-.stat-table .raw-line { white-space: pre-line; }
+/* Craft: the item on one side; on the other the next step, a change to try, the other ways, what can come. */
+/* These two hold what is only read aloud: outside, it would make the window or the page scroll over nothing. */
+.craft-tab, .craft-choices { position: relative; }
+.craft-top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); }
+.craft-top > .item-picker { flex: 1 1 1040px; }
+/* A worn unique stays in the strip, and says why it is of no use here. */
+.craft-tab .picker-item.unique { opacity: 0.45; }
+.craft-both { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s3); align-items: start; }
+.craft-trail { padding-block: var(--s1); border-color: var(--accent); }
+.craft-trail > .icon { color: var(--accent); }
+
+/* The item: in view while the other side scrolls. */
+.craft-item { position: sticky; top: 0; }
+.craft-about { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 var(--s3); color: var(--muted); font-size: 12px; }
+.craft-affixes td, .craft-affixes th { height: 34px; }
+.craft-affixes tbody + tbody > tr:first-child > * { border-top: 1px solid var(--border-strong); }
+.craft-affixes tr.selected > td { background: var(--panel-2); }
+.craft-side-name { width: 1%; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.craft-affixes .craft-side-name { padding-inline-end: var(--s3); border-bottom: 0; vertical-align: top; line-height: 26px; }
+.craft-tab .stat-table .num { white-space: nowrap; }
+.craft-affixes th.num { width: 1%; padding-inline-start: var(--s2); }
+.craft-tab th .icon { width: 16px; height: 16px; }
+.craft-tier { display: inline-block; direction: ltr; }
+.craft-tier .muted { font-size: 11px; }
+.craft-tier.best b { color: var(--accent); }
+.craft-edit { width: 32px; }
+.craft-tab .craft-edit { padding: 0; text-align: end; }
+.craft-edit .icon-button { width: 28px; height: 28px; }
+.craft-edit .icon { width: 16px; height: 16px; }
+.craft-free { display: block; padding: 0 var(--s2); border: 1px dashed var(--border-strong); border-radius: var(--r-small); color: var(--muted); font-size: 12px; line-height: 22px; }
+.craft-from { color: var(--muted); }
+.craft-note { margin: var(--s2) 0 0; }
+.craft-note .icon { width: 16px; height: 16px; }
+
+/* The side panel: its choice of parts faces the name of the item. */
+.craft-views { display: flex; align-items: center; min-height: 63px; margin: calc(-1 * var(--s3)) calc(-1 * var(--s4)) var(--s4); padding: var(--s2) var(--s3); border-radius: var(--r) var(--r) 0 0; border-bottom: 1px solid var(--border); background: var(--panel-2); }
+.craft-views > .switcher { flex: 1; flex-wrap: wrap; }
+.craft-advice { align-self: stretch; border-color: var(--accent); }
+.craft-advice .state p { color: var(--text); font-size: 16px; }
+.craft-advice .state > .icon { color: var(--accent); }
+
+/* The next step. */
+.craft-title { font-size: 18px; font-weight: 600; line-height: 1.3; color: var(--accent); }
+.craft-titled > .help { margin-inline-start: var(--s1); vertical-align: middle; }
+.craft-orbs { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); margin: 0; padding: 0; list-style: none; }
+.craft-orb { display: flex; align-items: center; gap: var(--s2); }
+.craft-orb-text { display: grid; line-height: 1.35; }
+.craft-orb-name { font-weight: 600; }
+.craft-picture { width: 40px; height: 40px; }
+.craft-picture:not(.ready) { display: none; }
+.craft-price { color: var(--accent); white-space: nowrap; }
+.craft-price.muted { color: var(--muted); }
+.craft-orbs.small { gap: var(--s1) var(--s3); }
+.craft-orbs.small .craft-picture { width: 22px; height: 22px; }
+.craft-orbs.small .craft-orb-text { display: flex; flex-wrap: wrap; gap: 0 var(--s2); font-size: 12px; }
+.craft-orbs.small .craft-orb-name { font-weight: 400; }
+.craft-facts { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); }
+.craft-facts:empty { display: none; }
+.craft-fact strong { font-size: 16px; }
+.craft-risk { display: flex; align-items: flex-start; gap: var(--s2); color: var(--warning); font-size: 12px; }
+.craft-risk .icon { width: 16px; height: 16px; margin-top: 1px; }
+.craft-dearer { display: flex; align-items: center; gap: var(--s3); }
+.craft-dearer > .muted { flex: none; }
+.craft-list { display: grid; gap: var(--s3); margin: 0; padding-inline-start: 20px; }
+.craft-list li::marker { color: var(--muted); }
+.craft-list > li > * + * { margin-top: var(--s1); }
+
+/* The other ways, one open at a time. */
+.craft-ways { display: grid; }
+.craft-way { border-top: 1px solid var(--border); }
+.craft-way > summary { display: flex; align-items: center; gap: var(--s3); min-height: 40px; color: var(--text); }
+.craft-way > summary::before { content: "›"; width: 8px; color: var(--muted); font-size: 18px; line-height: 1; }
+[dir="rtl"] .craft-way:not([open]) > summary::before { transform: scaleX(-1); }
+.craft-way[open] > summary::before { transform: rotate(90deg); }
+.craft-up-to { display: flex; align-items: center; gap: var(--s2); margin-inline-start: auto; }
+.craft-way-body { padding: 0 0 var(--s4) 20px; }
+
+.craft-odds-title { margin: 0; }
+.craft-opt-in > .action { flex: none; }
+
+/* Try a change: choose, see how, go on. */
+.craft-step { scroll-margin-bottom: var(--s4); display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: var(--s3); }
+.craft-number { display: grid; place-items: center; width: 24px; height: 24px; margin-top: var(--s1); border: 1px solid var(--accent); border-radius: 50%; color: var(--accent); font-size: 12px; font-weight: 600; }
+.craft-step-body { display: grid; gap: var(--s2); min-width: 0; }
+.craft-step-body > div:empty { display: none; }
+.craft-step .state { padding: var(--s3); }
+.craft-what > .craft-place { flex: 1 1 240px; min-width: 0; }
+.craft-choices { max-height: 180px; overflow: auto; border: 1px solid var(--border); border-radius: var(--r-small); }
+.craft-choice { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); width: 100%; min-height: 34px; padding: var(--s1) var(--s2); border: 0; border-bottom: 1px solid var(--border); background: none; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+.craft-choice:last-child { border-bottom: 0; }
+.craft-choice:hover { background: var(--panel-2); }
+.craft-choice:focus-visible { outline-offset: -2px; }
+.craft-choice[aria-pressed="true"] { background: var(--border); box-shadow: inset 2px 0 0 var(--accent); }
+[dir="rtl"] .craft-choice[aria-pressed="true"] { box-shadow: inset -2px 0 0 var(--accent); }
+.craft-choice-text { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s2); min-width: 0; }
+.craft-choice .raw-line { white-space: pre-line; }
+.craft-choice .gain { flex: none; display: grid; grid-template-columns: 64px 64px; gap: var(--s1); }
+.craft-least > select { flex: 1; min-width: 0; }
+.craft-least > .craft-value { flex: 0 0 96px; min-width: 96px; }
+.craft-risky { border-color: currentColor; color: var(--warning); }
+
+@media (max-width: 1000px) {
+  .craft-both { grid-template-columns: minmax(0, 1fr); }
+  .craft-item { position: static; }
+}
