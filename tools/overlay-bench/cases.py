@@ -19,7 +19,7 @@ from PIL import Image
 import cdp
 import desktop
 import scenes
-from app import GUIDE, MAIN, PRICES
+from app import ARMY, GUIDE, MAIN, PRICES
 from desktop import Rect
 from stage import Mismatch, NotRun, case, is_whole
 
@@ -440,20 +440,24 @@ def of_another_program(stage):
     return f"{said} / {problem}"
 
 
-@case("keys/battle", "a short sentence; the game keeps the keyboard")
+@case("keys/battle", "what to do, in a sentence; the game keeps the keyboard; the same key takes it away")
 def battle(stage):
-    """The key of a battle, where there is none."""
+    """The key of the army mode where there is no battle, then the same key again."""
     stage.game()
     at = stage.press(stage.app.keys["army"])
-    stage.wait_for("something over the game", lambda: stage.app.shown("prices"), 5)
+    stage.wait_for("the panel of the army", lambda: stage.app.shown("army"), 5)
     seen = time.time() - at
+    said = stage.wait_for("a sentence in it", lambda: stage.app.page(ARMY).evaluate("document.querySelector('.army-hint')?.innerText.trim()"), 5)
     stage.pause(0.3)
     stage.proof()
     stage.expect(desktop.foreground() == stage.windows[0].hwnd, "the game lost the keyboard")
-    said = stage.app.page(PRICES).evaluate("document.getElementById('totals').innerText")
-    stage.expect(said.strip(), "nothing is said")
-    stage.measure(shown_after_s=seen)
-    return said.strip()
+    at = stage.press(stage.app.keys["army"])
+    stage.wait_for("the panel to leave", lambda: not stage.app.shown("army"), 2)
+    gone = time.time() - at
+    stage.pause(1)
+    stage.expect(not stage.app.shown("army"), "the panel came back by itself")
+    stage.measure(shown_after_s=seen, gone_after_s=gone)
+    return f"{said} (gone after {gone:.2f} s)"
 
 
 # --- The first run ---------------------------------------------------------------------------------
