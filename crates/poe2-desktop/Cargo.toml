@@ -34,7 +34,7 @@ tauri-plugin-global-shortcut = "=2.4.1"
 tauri-plugin-single-instance = "=2.5.5"
 # Not its default TLS: Windows has its own, as for the other requests.
 tauri-plugin-updater = { version = "=2.14.1", default-features = false, features = ["native-tls", "system-proxy"] }
-windows-sys = { version = "0.61", features = ["Win32_UI_Input_KeyboardAndMouse", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_Foundation", "Win32_Security_Cryptography", "Win32_Graphics_Gdi", "Win32_System_Registry"] }
+windows-sys = { version = "0.61", features = ["Win32_UI_Input_KeyboardAndMouse", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_Foundation", "Win32_Security_Cryptography", "Win32_Graphics_Gdi", "Win32_System_Registry", "Win32_System_Console", "Win32_System_Threading", "Win32_Security"] }
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

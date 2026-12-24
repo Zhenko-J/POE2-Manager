@@ -10,6 +10,7 @@ import { createAsk } from "./ask.js";
 import { createBuilds } from "./builds.js";
 import { createCraft } from "./craft.js";
 import { button, el, swap } from "./dom.js";
+import { warnOfFullScreen } from "./full-screen.js";
 import { createGuide } from "./guide.js";
 import { createHome } from "./home.js";
 import { renderItems } from "./items.js";
@@ -382,4 +383,5 @@ window.__TAURI__.event.listen("keys-updated", () => {
   army.changed();
 });
 window.__TAURI__.event.listen("guide-updated", () => guide.changed());
+warnOfFullScreen();
 refresh();

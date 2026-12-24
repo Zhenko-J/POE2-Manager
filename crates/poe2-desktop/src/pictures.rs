@@ -150,6 +150,11 @@ impl<T: Transport + PictureTransport> ItemPictures<T> {
         Ok(())
     }
 
+    /// Forgets the last failure: the next picture is asked for at once.
+    pub fn try_again(&mut self) {
+        self.paused_until = None;
+    }
+
     fn download<V>(
         &mut self,
         fetch: impl FnOnce(&T) -> Result<V, poe2_market::MarketError>,

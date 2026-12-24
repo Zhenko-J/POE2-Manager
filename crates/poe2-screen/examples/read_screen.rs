@@ -1,5 +1,6 @@
 //! Tries the reader on a screenshot: `read_screen <folder of .webp pictures> <screen.bmp>...`, or
-//! the reader of troops with `CARDS=1` and a folder of portraits.
+//! the reader of troops with `CARDS=1` and a folder of portraits. `SIZE=0.5`: the items of a tab that
+//! draws them at half their size.
 
 use std::{env, error::Error, fs, path::Path, time::Instant};
 
@@ -79,18 +80,19 @@ fn main() -> Result<(), Box<dyn Error>> {
     let start = Instant::now();
     let finder = Finder::new(&known);
     println!("{} pictures ready in {:?}", names.len(), start.elapsed());
+    let size = env::var("SIZE").map_or(Ok(1.0), |size| size.parse())?;
     for screen in screens {
         println!("{screen}");
-        show(&finder, &read_bmp(Path::new(screen))?, &names);
+        show(&finder, &read_bmp(Path::new(screen))?, size, &names);
     }
     Ok(())
 }
 
-fn show(finder: &Finder, screen: &Picture, names: &[String]) {
+fn show(finder: &Finder, screen: &Picture, size: f32, names: &[String]) {
     let start = Instant::now();
-    let found = finder.find(screen, 1.0);
+    let found = finder.find(screen, size);
     println!("{} found in {:?}", found.len(), start.elapsed());
-    let case = Finder::case(screen.height);
+    let case = Finder::case(screen.height) * size;
     for one in found {
         let corner = (one.left, one.top);
         println!(

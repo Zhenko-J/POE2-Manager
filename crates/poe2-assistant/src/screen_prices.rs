@@ -54,7 +54,7 @@ pub struct ScreenPrices {
     /// One for each name.
     pub items: Vec<NamedPrice>,
     /// Exalted orbs for one unit of the dear currency.
-    large: f64,
+    pub large: f64,
     /// Short name of that currency.
     large_name: String,
 }
@@ -156,12 +156,16 @@ impl ScreenPrices {
         }
     }
 
-    /// The same for a span: `~` when the player has to look at the item.
+    /// The same for a span, `1.5–11 ex`: `~` when the player has to look at the item.
     #[must_use]
     pub fn short_span(&self, span: Span, count: f64, rolls: bool) -> String {
         let (low, high) = (span.low * count, span.high * count);
         if !span.is_exact() {
-            return format!("{} – {}", self.short(low), self.short(high));
+            let (low, high) = (self.short(low), self.short(high));
+            // The currency once, when it is the same.
+            let unit = high.rsplit_once(' ').map_or("", |(_, unit)| unit);
+            let low = low.strip_suffix(unit).map_or(low.as_str(), str::trim_end);
+            return format!("{low}–{high}");
         }
         let sign = if rolls { "~" } else { "" };
         format!("{sign}{}", self.short(low))
@@ -239,7 +243,8 @@ mod tests {
         let span = span_of(&kept).expect("span");
 
         assert!(!span.is_exact());
-        assert_eq!(prices().short_span(span, 1.0, false), "0.1 ex – 40 ex");
+        assert_eq!(prices().short_span(span, 1.0, false), "0.1–40 ex");
+        assert_eq!(prices().short_span(span, 10.0, false), "1.0 ex–2.0 div");
         assert_eq!(span_of(&[]), None);
     }
 

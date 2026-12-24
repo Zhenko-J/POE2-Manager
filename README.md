@@ -41,15 +41,15 @@ This first version does not update itself: come back to that page for the next o
 
 ## In the game
 
-Play windowed or in *Windowed Fullscreen*. These keys work only while the game is in front. Choose them in
-**Settings > Keys in the game**; a feature without a key is off.
+Play windowed or in *Windowed Fullscreen*. These keys work only while the game is in front. Change or remove them in
+**Settings > Keys in the game**.
 
 | Key | What it does |
 |---|---|
-| **Check the item under the cursor** (`Shift` + the key left of `1`, or `F6` on the keyboards that do not have it) | A card near the cursor: better or worse for your character, by how much, what it breaks (resistances, attributes, spirit), and its price. Press again on a magic or rare item to open its search on the trade site |
-| **Show prices on the screen** (no key at first) | The price on every item of the open stash tab and of your inventory, and the total |
-| **Turn the army mode on or off** (no key at first) | Move the mouse over your troops, then over the enemy's: each one is recognised at once, then your chance to win, whom to kill first and where to place your troops. Nothing to type |
-| **Go to your hideout** (no key at first) | Writes `/hideout` in the chat, nothing else |
+| **Check an item**: `Shift` + the key left of `1` (`F6` on the keyboards that do not have it) | A card beside the item: better or worse for your character, by how much, what it breaks (resistances, attributes, spirit), and its price. Press again on a magic or rare item to open its search on the trade site |
+| **Prices on the screen**: `F2` | The price on every item of the open stash tab and of your inventory, and the total |
+| **Army mode**: `F3` | Move the mouse over your troops, then over the enemy's: each one is recognised at once, then your chance to win, whom to kill first and where to place your troops. Nothing to type |
+| **Go to your hideout**: `F5` | Writes `/hideout` in the chat, nothing else. A message you were typing would be sent |
 
 One key press is one copy or one picture of the game's window; only the army mode, while it is on, keeps looking around the
 mouse. On an unidentified unique, the card lists every unique it

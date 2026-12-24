@@ -35,4 +35,4 @@ background.
 - After an update of the source, or when prices move, the player presses *Write my filter* again.
 - The player chooses the copy in the game's options once.
 - No filter made by someone else is packaged with the app.
-- Not verified in the real game yet: see `docs/in-game-checks.md`, points 15 and 16.
+- Not verified in the real game yet: see `docs/in-game-checks.md`, point 10.

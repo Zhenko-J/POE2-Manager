@@ -1,44 +1,56 @@
-/* Item card over the game: dark, thin gold frame, the verdict and the price stand out. */
+/* Item card over the game: dark, thin gold frame. Read in this order: verdict, price, the rest. */
 :root {
   --gold: #d8b46a;
   --text: #e9e4d8;
-  --muted: #a79f8f;
+  --muted: #b3ab9b;
   --line: rgba(216, 180, 106, 0.22);
   --good: #6fd08c;
   --bad: #f0786c;
   --warn: #f0ad4e;
   --state: #8b8577;
 }
-html, body { margin: 0; overflow: hidden; background: transparent; color: var(--text); font: 13px/1.45 "Segoe UI", sans-serif; user-select: none; }
+html, body { margin: 0; overflow: hidden; background: transparent; color: var(--text); font: 14px/1.4 "Segoe UI", sans-serif; user-select: none; }
 [hidden] { display: none !important; }
 #card {
-  margin: 6px; overflow: hidden;
-  background: rgba(15, 13, 11, 0.96);
-  border: 1px solid rgba(216, 180, 106, 0.45); border-radius: 8px;
-  box-shadow: inset 0 3px 0 var(--state);
+  margin: 4px; overflow: hidden;
+  background: #0f0d0b;
+  border: 1px solid rgba(216, 180, 106, 0.6); border-radius: 8px;
+  box-shadow: inset 0 4px 0 var(--state);
 }
 #card.upgrade { --state: var(--good); }
-#card.downgrade, #card.error { --state: var(--bad); }
+#card.downgrade { --state: var(--bad); }
 #card.equivalent { --state: var(--gold); }
 
-header { padding: 12px 14px 8px; text-align: center; background: linear-gradient(rgba(216, 180, 106, 0.1), transparent); }
+header { padding: 14px 14px 8px; text-align: center; }
 #title { font-size: 16px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
 #title.magic { color: #9a9aff; }
 #title.rare { color: #f5ee7e; }
 #title.unique { color: #e08a45; }
 #title.other { color: var(--gold); }
-#base { color: var(--muted); font-size: 12px; }
+#base { color: var(--muted); font-size: 13px; }
+/* A sentence alone: small, it only answers the key. */
+#card.sentence { --state: transparent; }
+#card.sentence header { padding: 10px 14px; }
+#card.sentence #title { font-size: 14px; }
 
-#verdict { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px; padding: 8px 14px; border-top: 1px solid var(--line); }
-#verdict-label { font-size: 15px; font-weight: 700; color: var(--state); }
-#verdict-slot { align-self: center; text-align: end; font-size: 12px; color: var(--muted); }
-.change { display: flex; justify-content: space-between; gap: 8px; }
+/* The verdict is still to come: a light runs along the top. */
+#card.waiting::before {
+  content: ""; display: block; height: 4px; margin-bottom: -4px;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent) 0 0 / 40% 100% no-repeat;
+  animation: waiting 1.1s linear infinite;
+}
+@keyframes waiting { from { background-position: -70% 0; } to { background-position: 170% 0; } }
+
+#verdict { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; padding: 6px 14px 8px; border-top: 1px solid var(--line); }
+#verdict-label { grid-column: 1 / -1; font-size: 22px; font-weight: 700; line-height: 1.3; text-align: center; color: var(--state); }
+#verdict-slot { grid-column: 1 / -1; text-align: center; font-size: 12px; color: var(--muted); }
+.change { display: flex; justify-content: center; align-items: baseline; gap: 8px; }
 .change span { color: var(--muted); }
-.change b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.change b { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .up { color: var(--good); }
 .down { color: var(--bad); }
 
-#notes { margin: 0; padding: 0 14px 8px; list-style: none; font-size: 12px; }
+#notes { margin: 0; padding: 0 14px 8px; list-style: none; font-size: 13px; }
 #notes li { padding-inline-start: 14px; position: relative; overflow-wrap: anywhere; }
 #notes li::before { content: ""; position: absolute; inset-inline-start: 2px; top: 7px; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
 #notes .bad { color: var(--bad); }
@@ -50,12 +62,11 @@ header { padding: 12px 14px 8px; text-align: center; background: linear-gradient
 #candidates li { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; padding: 3px 0; line-height: 1.3; }
 .candidate-name { color: #e08a45; font-weight: 600; overflow-wrap: anywhere; }
 .candidate-price { color: var(--gold); font-weight: 600; text-align: end; }
-.candidate-effect { grid-column: 1 / -1; font-size: 11px; color: var(--muted); }
+.candidate-effect { grid-column: 1 / -1; font-size: 12px; color: var(--muted); }
 
-#price { padding: 8px 14px; border-top: 1px solid var(--line); background: rgba(216, 180, 106, 0.07); }
-#price-headline { font-size: 18px; font-weight: 700; line-height: 1.3; color: var(--gold); }
-#price.loading #price-headline, #price.unknown #price-headline { font-size: 13px; font-weight: 600; color: var(--text); }
+#price { padding: 8px 14px; border-top: 1px solid var(--line); text-align: center; }
+#price-headline { font-size: 20px; font-weight: 700; line-height: 1.3; color: var(--gold); }
+#price.loading #price-headline, #price.unknown #price-headline { font-size: 14px; font-weight: 600; color: var(--text); }
 #price-detail { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
-#hint { padding: 0 14px 8px; font-size: 12px; background: rgba(216, 180, 106, 0.07); }
-#saved { padding: 6px 14px; font-size: 12px; color: var(--gold); border-top: 1px solid var(--line); }
-footer { padding: 5px 14px 7px; font-size: 10px; text-align: center; color: #8d8678; border-top: 1px solid var(--line); }
+#hint, #saved { padding: 6px 14px 8px; border-top: 1px solid var(--line); font-size: 13px; text-align: center; color: var(--muted); }
+#saved { color: var(--gold); }

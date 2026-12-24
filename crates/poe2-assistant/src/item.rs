@@ -65,8 +65,8 @@ pub struct ItemReport {
     pub alternatives: Vec<(String, f64)>,
     /// Judgement against the build.
     pub comparison: ItemComparison,
-    /// Resistances of the build with the item worn.
-    pub resistances: Resistances,
+    /// The resistances of the character, without the item then with it.
+    pub resistances: [Resistances; 2],
     /// Whether it was measured with the runes or the anoint of the item it replaces.
     pub borrowed: bool,
 }
@@ -535,7 +535,7 @@ fn report(
         header,
         slot: placement.slot,
         alternatives: placement.alternatives,
-        resistances: placement.stats.resistances,
+        resistances: [placement.base.resistances, placement.stats.resistances],
         borrowed: placement.borrowed,
     }
 }
@@ -698,11 +698,11 @@ mod tests {
     #[test]
     fn the_report_names_the_item_the_verdict_the_alerts_and_the_price() {
         let report = ItemReport {
+            resistances: [Resistances::default(); 2],
             header: header("Rarity: Rare\nDoom Loop\nSapphire Ring\n--------"),
             slot: "Ring 1".to_owned(),
             alternatives: vec![("Ring 2".to_owned(), -0.2)],
             comparison: comparison(Verdict::Downgrade),
-            resistances: Resistances::default(),
             borrowed: false,
         };
 

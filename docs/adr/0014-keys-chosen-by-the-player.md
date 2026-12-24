@@ -1,6 +1,6 @@
 # ADR-0014 — Keys chosen by the player, and one written command
 
-- Status: accepted on 2026-12-23
+- Status: accepted on 2026-12-23, completed by ADR-0020 (every action has a key from the start)
 - Date: 2026-12-23
 
 ## Context
