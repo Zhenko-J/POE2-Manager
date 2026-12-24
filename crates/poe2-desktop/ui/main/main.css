@@ -200,7 +200,7 @@ kbd { padding: 1px 8px; border: 1px solid var(--border-strong); border-bottom-wi
 .raw-line.prop { color: var(--muted); } .raw-line.mod { color: var(--magic); } .raw-line.weak { color: var(--muted); }
 .raw-line.name { font-weight: 600; color: var(--normal); }
 .raw-line.name.magic { color: var(--magic); } .raw-line.name.rare { color: var(--rare); } .raw-line.name.unique { color: var(--unique); }
-.warning-list { margin: 0; padding-inline-start: 18px; }
+.warning-list { margin: 0; padding-inline-start: 18px; } .warning-list + .row { margin-top: var(--s3); }
 .warning-list .critical { color: var(--negative); } .warning-list .warning { color: var(--warning); }
 .gems { margin: 2px 0 0; padding-inline-start: 16px; color: var(--muted); }
 
