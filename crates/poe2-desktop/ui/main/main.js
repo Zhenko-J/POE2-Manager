@@ -167,9 +167,9 @@ function noCharacter() {
   return empty("character", "Load your character first", button("action primary", "Load my character", openSource));
 }
 
-/** Gear and Skills: the player's or the target's, on a switch once there are two. */
+/** Gear and Skills: the player's or the target's, on a switch once there are two; each page gets the other one to compare. */
 function oneOfTwo(page) {
-  if (!state.target) return page(state.sheet, "live");
+  if (!state.target) return page(state.sheet, "live", null);
   const options = [
     ...(state.sheet ? [{ id: "live", label: "You", icon: "character" }] : []),
     { id: "target", label: "Target", icon: "target" },
@@ -181,7 +181,8 @@ function oneOfTwo(page) {
     content.querySelector(".whose .active")?.focus();
   });
   change.classList.add("whose");
-  return el("div", "stack", el("div", "", change), page(current === "target" ? state.target : state.sheet, current));
+  const [shown, other] = current === "target" ? [state.target, state.sheet] : [state.sheet, state.target];
+  return el("div", "stack", el("div", "", change), page(shown, current, other));
 }
 
 function activeContent() {
@@ -194,7 +195,7 @@ function activeContent() {
     case "skills":
       return oneOfTwo(renderSkills);
     case "items":
-      return oneOfTwo((sheet, view) => renderItems(sheet, view === "live" ? { go, canReplace: (slot) => canReplace(sheet, slot) } : null));
+      return oneOfTwo((sheet, view, other) => renderItems(sheet, view === "live" ? { go, canReplace: (slot) => canReplace(sheet, slot) } : null, other));
     case "compare":
       return compareContent();
     case "stash":

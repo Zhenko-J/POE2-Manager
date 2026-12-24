@@ -1,7 +1,7 @@
 // Passive tree drawing on a canvas, with the game's own pictures read from the player's PoB2
 // folder (pictures.js); plain dots and lines until they arrive, or when PoB2 has none. Zoom
-// with the mouse wheel, pan by dragging. Hovering a node shows a card with its PoB2 stat
-// lines; a click pins the card. All text goes through textContent.
+// with the mouse wheel, pan by dragging; + - and the arrows do the same. Hovering a node shows a
+// card with its PoB2 stat lines; a click pins the card, a click beside it releases it.
 
 import { el } from "./dom.js";
 import { treePictures } from "./pictures.js";
@@ -10,7 +10,7 @@ import { treePictures } from "./pictures.js";
 const RADIUS = { normal: 40, notable: 60, keystone: 90, jewel_socket: 60, class_start: 60, ascendancy_start: 45, mastery: 45 };
 const DEFAULT_RADIUS = 40;
 
-const KIND_LABELS = {
+export const KIND_LABELS = {
   normal: "Small passive",
   notable: "Notable",
   keystone: "Keystone",
@@ -19,12 +19,7 @@ const KIND_LABELS = {
   ascendancy_start: "Ascendancy start",
   mastery: "Mastery",
 };
-const STATE_LABELS = {
-  allocate: "To allocate",
-  refund: "To refund",
-  shared: "Allocated in both",
-  none: "Unallocated",
-};
+const STATE_LABELS = { allocate: "Add", refund: "Remove", none: "not taken" };
 const CARD_OFFSET = 14; // px between the cursor and the card
 const CLICK_SLOP = 4; // px a pointer may move and still count as a click
 const HIT_SLOP = 6; // px around a node that still count as the node
@@ -32,6 +27,8 @@ const FOCUS_VIEW_WIDTH = 5000; // view width when a list entry centres a node
 
 const STATES = ["none", "shared", "refund", "allocate"]; // draw order: bright on top
 const ZOOM_STEP = 0.85;
+const PAN_STEP = 0.1; // of the view, for one press of an arrow
+const DASH = 1.8; // of the width of a line, for what is to remove: not told by its colour alone
 const MIN_VIEW_WIDTH = 600;
 const MAX_VIEW_WIDTH = 60000;
 const FIT_MARGIN = 0.08;
@@ -83,10 +80,11 @@ function addLink(path, from, to, centre) {
 }
 
 /**
- * Builds the tree drawing for a `TreeComparison` (`diff` false: one tree alone) and returns `{ node, resetView, focusNode(id) }`.
- * `node` is a container with the canvas; it is sized by CSS.
+ * Builds the tree drawing for a `TreeComparison`. `shared`: what the nodes of `tree.shared` are called.
+ * Returns `{ node, resetView, focusNode(id), release, pictures }`: `node` is a container with the
+ * canvas, sized by CSS; `release` closes the pinned card; `pictures`: promise of name -> ImageBitmap.
  */
-export function buildTreeView(tree, diff) {
+export function buildTreeView(tree, { shared }) {
   const byId = new Map(tree.nodes.map((node) => [node.id, node]));
   const stateById = new Map();
   for (const id of tree.shared) stateById.set(id, "shared");
@@ -104,8 +102,9 @@ export function buildTreeView(tree, diff) {
   }
 
   const canvas = el("canvas", "tree-canvas");
-  canvas.setAttribute("role", "img");
-  canvas.setAttribute("aria-label", "Passive tree: nodes to allocate, to refund and shared");
+  canvas.setAttribute("role", "application");
+  canvas.setAttribute("aria-label", "Passive tree");
+  canvas.tabIndex = 0;
   const context = canvas.getContext("2d");
   const container = el("div", "tree-wrap", null, canvas);
   // The hover card, in the container so it is positioned against the drawing.
@@ -182,6 +181,7 @@ export function buildTreeView(tree, diff) {
     for (const state of STATES) {
       const { colour, width: w, least } = LINKS[state];
       const line = Math.max(w, (least * sharp) / scale);
+      context.setLineDash(state === "refund" ? [line * DASH, line * DASH * 1.4] : []);
       if (state !== "none") {
         // A soft halo under the lit links, as in the game.
         context.globalAlpha = 0.25;
@@ -194,6 +194,7 @@ export function buildTreeView(tree, diff) {
       context.strokeStyle = colour;
       context.stroke(links[state]);
     }
+    context.setLineDash([]);
 
     for (const node of visible) {
       const state = stateOf(node.id);
@@ -216,7 +217,12 @@ export function buildTreeView(tree, diff) {
         context.fillStyle = DOTS[state];
         context.fill();
       }
-      if (state === "allocate" || state === "refund") ring(x, y, radius * 1.12, DOTS[state], Math.max(10, (2 * sharp) / scale));
+      if (state === "allocate" || state === "refund") {
+        const line = Math.max(10, (2 * sharp) / scale);
+        if (state === "refund") context.setLineDash([line * DASH, line * DASH * 0.8]);
+        ring(x, y, radius * 1.12, DOTS[state], line);
+        context.setLineDash([]);
+      }
     }
     const ringed = byId.get(ringedId);
     if (ringed) ring(ringed.x, ringed.y, radiusOf(ringed) * 1.35, "#ffffff", Math.max(8, (2 * sharp) / scale));
@@ -255,15 +261,13 @@ export function buildTreeView(tree, diff) {
   function fillCard(node) {
     const kind = node.ascendancy ? `${KIND_LABELS[node.kind] ?? node.kind} · Ascendancy ${node.ascendancy}` : (KIND_LABELS[node.kind] ?? node.kind);
     const state = stateOf(node.id);
-    const lines = node.stats.length ? node.stats.map((line) => el("li", "tree-card-stat", line)) : [el("li", "muted", "No stat lines")];
     infoCard.className = pinnedId === node.id ? "tree-card pinned" : "tree-card";
     infoCard.replaceChildren(
       el("div", "tree-card-name", node.name),
       el("div", "muted", kind),
-      el("ul", "tree-card-stats", null, ...lines),
-      el("div", `tree-card-state state-${state}`, diff || state !== "shared" ? STATE_LABELS[state] : "Allocated"),
+      el("ul", "tree-card-stats", null, ...node.stats.map((line) => el("li", "tree-card-stat", line))),
+      el("div", `tree-card-state state-${state}`, STATE_LABELS[state] ?? shared),
     );
-    if (pinnedId === node.id) infoCard.append(el("div", "muted", "Pinned: click empty space to release"));
   }
 
   /** Shows the card for `node` near the viewport point (x, y), kept inside the drawing. */
@@ -306,23 +310,39 @@ export function buildTreeView(tree, diff) {
     plan();
   }
 
+  /** Zooms in or out around a point of the element, given as fractions of its sides. */
+  function zoom(closer, fx = 0.5, fy = 0.5) {
+    const { width, height } = size();
+    const factor = closer ? ZOOM_STEP : 1 / ZOOM_STEP;
+    const nextW = Math.min(MAX_VIEW_WIDTH, Math.max(MIN_VIEW_WIDTH, view.w * factor));
+    view.x += (view.w - nextW) * fx;
+    view.y += (view.w - nextW) * (height / width) * fy;
+    view.w = nextW;
+    plan();
+  }
+
   canvas.addEventListener(
     "wheel",
     (event) => {
       event.preventDefault();
       const rect = canvas.getBoundingClientRect();
-      const fx = (event.clientX - rect.left) / rect.width;
-      const fy = (event.clientY - rect.top) / rect.height;
-      const factor = event.deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP;
-      const nextW = Math.min(MAX_VIEW_WIDTH, Math.max(MIN_VIEW_WIDTH, view.w * factor));
-      // Keep the point under the cursor fixed.
-      view.x += (view.w - nextW) * fx;
-      view.y += (view.w - nextW) * (rect.height / rect.width) * fy;
-      view.w = nextW;
-      plan();
+      zoom(event.deltaY < 0, (event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height);
     },
     { passive: false },
   );
+
+  const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  canvas.addEventListener("keydown", (event) => {
+    const { key } = event;
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
+    if (ARROWS[key]) {
+      view.x += ARROWS[key][0] * view.w * PAN_STEP;
+      view.y += ARROWS[key][1] * view.w * PAN_STEP;
+      plan();
+    } else if (["+", "=", "-"].includes(key)) zoom(key !== "-");
+    else return;
+    event.preventDefault();
+  });
 
   let drag = null;
   canvas.addEventListener("pointerdown", (event) => {
@@ -389,12 +409,16 @@ export function buildTreeView(tree, diff) {
     fitted = true;
   }).observe(canvas);
 
-  treePictures(tree)
+  const coming = treePictures(tree)
     .then((found) => {
       pictures = found;
       plan();
+      return found;
     })
-    .catch((error) => console.error("no tree pictures", error));
+    .catch((error) => {
+      console.error("no tree pictures", error);
+      return pictures;
+    });
 
-  return { node: container, resetView, focusNode };
+  return { node: container, resetView, focusNode, release, pictures: coming };
 }
