@@ -495,6 +495,12 @@
           "markdownDescription": "Enables the remove_from_stash command without any pre-configured scope."
         },
         {
+          "description": "Enables the remove_stash_tab command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-remove-stash-tab",
+          "markdownDescription": "Enables the remove_stash_tab command without any pre-configured scope."
+        },
+        {
           "description": "Enables the reprice_stash_item command without any pre-configured scope.",
           "type": "string",
           "const": "allow-reprice-stash-item",
@@ -985,6 +991,12 @@
           "type": "string",
           "const": "deny-remove-from-stash",
           "markdownDescription": "Denies the remove_from_stash command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the remove_stash_tab command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-remove-stash-tab",
+          "markdownDescription": "Denies the remove_stash_tab command without any pre-configured scope."
         },
         {
           "description": "Denies the reprice_stash_item command without any pre-configured scope.",

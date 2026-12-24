@@ -1009,7 +1009,7 @@ export default {
   "Check an item": "アイテムを確認",
   "The item under the cursor. Press again to open its search on the trade site.": "カーソルの下のアイテムです。もう一度押すと、トレードサイトでの検索を開きます。",
   "Prices on the screen": "画面の価格",
-  "The open tab and your inventory. The first time takes a minute or two.": "開いているタブとインベントリが対象です。初回は1～2分かかります。",
+  "Your stash and your inventory, and what you hover goes in your stash list. Press again to stop. The first time takes a minute or two.": "スタッシュとインベントリが対象です。マウスを合わせたアイテムはスタッシュのリストに入ります。もう一度押すと止まります。初回は1～2分かかります。",
   "Read a battle": "戦闘を読み取る",
   "Fills in the Army page.": "「軍隊」ページへ入力します。",
   "Writes /hideout in the chat.": "チャットに/hideoutと書き込みます。",
@@ -1241,5 +1241,14 @@ export default {
   "{0#} skill group(s) listed twice in the file (identical copies) were counted once.": "ファイルに2回書かれていたスキルグループ{0}個（同じ内容）は1回だけ数えました。",
   "{0#} passive(s) are not connected to the class start in PoB2's tree and were not allocated": "パッシブ{0}個はPoB2のツリーでクラスの開始位置につながっていないため、取得していません",
   "the code is not a valid compressed build: {0}": "このコードは正しい圧縮ビルドではありません：{0}",
-  "build code too long ({0#} characters): this is not a PoB2 code": "ビルドコードが長すぎます（{0}文字）：PoB2のコードではありません"
+  "build code too long ({0#} characters): this is not a PoB2 code": "ビルドコードが長すぎます（{0}文字）：PoB2のコードではありません",
+  "Places not read yet: {0#}. Move the mouse over them.": "未読み取りのマス：{0}。マウスを合わせてください。",
+  "Move the mouse over an item: it goes in your stash list.": "アイテムにマウスを合わせると、スタッシュのリストに入ります。",
+  "Stash mode on. Stop it with {0}": "スタッシュモード中。{0} で停止",
+  "This item could not be read": "このアイテムを読み取れませんでした",
+  "Press {0} on it": "カーソルを合わせて {0} を押してください",
+  "Press {0} to find its price": "{0} を押すと価格を調べます",
+  "asked {0} to {1}": "希望価格 {0}～{1}",
+  "Windows cannot read the language of your game here": "この PC の Windows はゲームの言語を読み取れません",
+  "Lines that could not be read on the screen: {0#}": "画面で読み取れなかった行：{0}"
 };

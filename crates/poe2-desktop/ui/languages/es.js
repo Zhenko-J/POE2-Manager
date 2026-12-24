@@ -1009,7 +1009,7 @@ export default {
   "Check an item": "Comprobar un objeto",
   "The item under the cursor. Press again to open its search on the trade site.": "El objeto bajo el cursor. Pulsa otra vez para abrir su búsqueda en el sitio de comercio.",
   "Prices on the screen": "Precios en pantalla",
-  "The open tab and your inventory. The first time takes a minute or two.": "La pestaña abierta y tu inventario. La primera vez tarda uno o dos minutos.",
+  "Your stash and your inventory, and what you hover goes in your stash list. Press again to stop. The first time takes a minute or two.": "Tu alijo y tu inventario, y lo que señalas con el ratón va a la lista de tu alijo. Pulsa otra vez para parar. La primera vez tarda uno o dos minutos.",
   "Read a battle": "Leer una batalla",
   "Fills in the Army page.": "Rellena la página Ejército.",
   "Writes /hideout in the chat.": "Escribe /hideout en el chat.",
@@ -1241,5 +1241,14 @@ export default {
   "{0#} skill group(s) listed twice in the file (identical copies) were counted once.": "{0} grupo(s) de habilidades aparecen dos veces en el archivo (copias idénticas) y se contaron una sola vez.",
   "{0#} passive(s) are not connected to the class start in PoB2's tree and were not allocated": "{0} pasiva(s) no están conectadas al inicio de la clase en el árbol de PoB2 y no se asignaron",
   "the code is not a valid compressed build: {0}": "el código no es un build comprimido válido: {0}",
-  "build code too long ({0#} characters): this is not a PoB2 code": "código de build demasiado largo ({0} caracteres): no es un código de PoB2"
+  "build code too long ({0#} characters): this is not a PoB2 code": "código de build demasiado largo ({0} caracteres): no es un código de PoB2",
+  "Places not read yet: {0#}. Move the mouse over them.": "Huecos sin leer: {0}. Pasa el ratón por encima.",
+  "Move the mouse over an item: it goes in your stash list.": "Pasa el ratón por un objeto: va a la lista de tu alijo.",
+  "Stash mode on. Stop it with {0}": "Modo alijo activado. Páralo con {0}",
+  "This item could not be read": "No se ha podido leer este objeto",
+  "Press {0} on it": "Pulsa {0} sobre él",
+  "Press {0} to find its price": "Pulsa {0} para buscar su precio",
+  "asked {0} to {1}": "se piden de {0} a {1}",
+  "Windows cannot read the language of your game here": "Windows no puede leer aquí el idioma de tu juego",
+  "Lines that could not be read on the screen: {0#}": "Líneas que no se han podido leer en pantalla: {0}"
 };

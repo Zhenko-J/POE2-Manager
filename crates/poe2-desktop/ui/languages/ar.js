@@ -1009,7 +1009,7 @@ export default {
   "Check an item": "فحص عنصر",
   "The item under the cursor. Press again to open its search on the trade site.": "العنصر تحت المؤشر. اضغط مرة أخرى لفتح البحث عنه في موقع التجارة.",
   "Prices on the screen": "الأسعار على الشاشة",
-  "The open tab and your inventory. The first time takes a minute or two.": "التبويب المفتوح وحقيبتك. تستغرق المرة الأولى دقيقة أو دقيقتين.",
+  "Your stash and your inventory, and what you hover goes in your stash list. Press again to stop. The first time takes a minute or two.": "مخزنك وحقيبتك، وما تمرّر الفأرة فوقه يدخل في قائمة المخزن. اضغط مرة أخرى للإيقاف. تستغرق المرة الأولى دقيقة أو دقيقتين.",
   "Read a battle": "قراءة معركة",
   "Fills in the Army page.": "يملأ صفحة «الجيش».",
   "Writes /hideout in the chat.": "يكتب /hideout في الدردشة.",
@@ -1241,5 +1241,14 @@ export default {
   "{0#} skill group(s) listed twice in the file (identical copies) were counted once.": "مجموعات المهارات المكررة في الملف (نسخ متطابقة) التي حُسبت مرة واحدة: {0}.",
   "{0#} passive(s) are not connected to the class start in PoB2's tree and were not allocated": "العقد غير المتصلة ببداية الفئة في شجرة PoB2، ولم تُفعّل: {0}",
   "the code is not a valid compressed build: {0}": "هذا الرمز ليس بناءً مضغوطًا صالحًا: {0}",
-  "build code too long ({0#} characters): this is not a PoB2 code": "رمز البناء طويل جدًا (عدد الأحرف: {0}): هذا ليس رمز PoB2"
+  "build code too long ({0#} characters): this is not a PoB2 code": "رمز البناء طويل جدًا (عدد الأحرف: {0}): هذا ليس رمز PoB2",
+  "Places not read yet: {0#}. Move the mouse over them.": "خانات لم تُقرأ بعد: {0}. مرّر الفأرة فوقها.",
+  "Move the mouse over an item: it goes in your stash list.": "مرّر الفأرة فوق غرض: يدخل في قائمة المخزن.",
+  "Stash mode on. Stop it with {0}": "وضع المخزن مفعّل. أوقفه بـ {0}",
+  "This item could not be read": "تعذّرت قراءة هذا الغرض",
+  "Press {0} on it": "اضغط {0} وأنت فوقه",
+  "Press {0} to find its price": "اضغط {0} للبحث عن سعره",
+  "asked {0} to {1}": "المطلوب من {0} إلى {1}",
+  "Windows cannot read the language of your game here": "لا يستطيع Windows هنا قراءة لغة لعبتك",
+  "Lines that could not be read on the screen: {0#}": "أسطر تعذّرت قراءتها على الشاشة: {0}"
 };

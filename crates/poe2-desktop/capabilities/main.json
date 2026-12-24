@@ -66,6 +66,7 @@
     "allow-get-build-id",
     "allow-set-stash-saving",
     "allow-remove-from-stash",
+    "allow-remove-stash-tab",
     "allow-recheck-stash-item",
     "allow-reprice-stash-item",
     "allow-open-stash-search",

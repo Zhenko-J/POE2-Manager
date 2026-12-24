@@ -1009,7 +1009,7 @@ export default {
   "Check an item": "ตรวจสอบไอเทม",
   "The item under the cursor. Press again to open its search on the trade site.": "ไอเทมที่ชี้อยู่ กดอีกครั้งเพื่อเปิดการค้นหาบนเว็บไซต์แลกเปลี่ยน",
   "Prices on the screen": "ราคาบนหน้าจอ",
-  "The open tab and your inventory. The first time takes a minute or two.": "แท็บที่เปิดอยู่และช่องเก็บของของคุณ ครั้งแรกใช้เวลาหนึ่งถึงสองนาที",
+  "Your stash and your inventory, and what you hover goes in your stash list. Press again to stop. The first time takes a minute or two.": "คลังเก็บของและช่องเก็บของของคุณ ไอเทมที่คุณชี้เมาส์จะเข้าไปในรายการคลังเก็บของ กดอีกครั้งเพื่อหยุด ครั้งแรกใช้เวลาหนึ่งถึงสองนาที",
   "Read a battle": "อ่านการรบ",
   "Fills in the Army page.": "กรอกหน้า \"กองทัพ\"",
   "Writes /hideout in the chat.": "พิมพ์ /hideout ในแชท",
@@ -1241,5 +1241,14 @@ export default {
   "{0#} skill group(s) listed twice in the file (identical copies) were counted once.": "กลุ่มสกิล {0} กลุ่มที่เขียนซ้ำในไฟล์ (เหมือนกันทุกอย่าง) ถูกนับเพียงครั้งเดียว",
   "{0#} passive(s) are not connected to the class start in PoB2's tree and were not allocated": "พาสซีฟ {0} จุดไม่ได้เชื่อมกับจุดเริ่มต้นของคลาสในผังของ PoB2 จึงไม่ได้อัป",
   "the code is not a valid compressed build: {0}": "โค้ดนี้ไม่ใช่บิลด์ที่บีบอัดอย่างถูกต้อง: {0}",
-  "build code too long ({0#} characters): this is not a PoB2 code": "โค้ดบิลด์ยาวเกินไป ({0} ตัวอักษร): นี่ไม่ใช่โค้ดของ PoB2"
+  "build code too long ({0#} characters): this is not a PoB2 code": "โค้ดบิลด์ยาวเกินไป ({0} ตัวอักษร): นี่ไม่ใช่โค้ดของ PoB2",
+  "Places not read yet: {0#}. Move the mouse over them.": "ช่องที่ยังไม่ได้อ่าน: {0} เลื่อนเมาส์ไปบนช่องเหล่านั้น",
+  "Move the mouse over an item: it goes in your stash list.": "เลื่อนเมาส์ไปบนไอเทม: ไอเทมจะเข้าไปในรายการคลังเก็บของ",
+  "Stash mode on. Stop it with {0}": "โหมดคลังเก็บของเปิดอยู่ หยุดด้วย {0}",
+  "This item could not be read": "อ่านไอเทมนี้ไม่ได้",
+  "Press {0} on it": "กด {0} ขณะชี้ไอเทม",
+  "Press {0} to find its price": "กด {0} เพื่อค้นหาราคา",
+  "asked {0} to {1}": "ตั้งราคา {0} ถึง {1}",
+  "Windows cannot read the language of your game here": "Windows บนเครื่องนี้อ่านภาษาของเกมคุณไม่ได้",
+  "Lines that could not be read on the screen: {0#}": "บรรทัดที่อ่านจากหน้าจอไม่ได้: {0}"
 };

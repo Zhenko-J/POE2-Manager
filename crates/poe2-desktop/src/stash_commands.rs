@@ -18,6 +18,7 @@ use crate::{
     settings::SettingsStore,
     slot::Slot,
     stash::{StashItem, StashStore},
+    stash_tabs::StashTab,
     win,
 };
 
@@ -29,6 +30,8 @@ const PRICES_STOPPED: &str = "The price search stopped: restart the app";
 pub struct StashView {
     /// The items, the last added first.
     items: Vec<StashItem>,
+    /// The tabs seen in the game, the first seen first.
+    tabs: Vec<StashTab>,
     /// Whether checked items are added.
     saving: bool,
 }
@@ -41,6 +44,7 @@ pub fn get_stash(
 ) -> StashView {
     StashView {
         items: stash.items(),
+        tabs: stash.tabs(),
         saving: store.save_items(),
     }
 }
@@ -62,7 +66,16 @@ pub fn set_stash_saving(
         .map_err(|error| format!("{error:#}"))
 }
 
-/// Removes one item, or all of them (`id` absent).
+/// Forgets a tab the player no longer has, and its items.
+#[tauri::command]
+pub fn remove_stash_tab(
+    id: String,
+    stash: tauri::State<'_, Arc<StashStore>>,
+) -> Result<(), String> {
+    stash.remove_tab(&id).map_err(|error| format!("{error:#}"))
+}
+
+/// Removes one item, or everything (`id` absent), the tabs too.
 #[tauri::command]
 pub fn remove_from_stash(
     id: Option<String>,

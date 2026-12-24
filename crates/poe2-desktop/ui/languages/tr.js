@@ -1009,7 +1009,7 @@ export default {
   "Check an item": "Eşya kontrol et",
   "The item under the cursor. Press again to open its search on the trade site.": "İmlecin altındaki eşya. Takas sitesindeki aramasını açmak için tekrar bas.",
   "Prices on the screen": "Ekrandaki fiyatlar",
-  "The open tab and your inventory. The first time takes a minute or two.": "Açık sekme ve envanterin. İlk seferinde bir iki dakika sürer.",
+  "Your stash and your inventory, and what you hover goes in your stash list. Press again to stop. The first time takes a minute or two.": "Depon ve envanterin; üzerine geldiğin eşyalar depo listene girer. Durdurmak için yeniden bas. İlk seferinde bir iki dakika sürer.",
   "Read a battle": "Savaş oku",
   "Fills in the Army page.": "“Ordu” sayfasını doldurur.",
   "Writes /hideout in the chat.": "Sohbete /hideout yazar.",
@@ -1241,5 +1241,14 @@ export default {
   "{0#} skill group(s) listed twice in the file (identical copies) were counted once.": "Dosyada iki kez yazılmış {0} yetenek grubu (aynı kopyalar) bir kez sayıldı.",
   "{0#} passive(s) are not connected to the class start in PoB2's tree and were not allocated": "{0} pasif, PoB2’nin ağacında sınıfın başlangıcına bağlı değil ve alınmadı",
   "the code is not a valid compressed build: {0}": "bu kod geçerli bir sıkıştırılmış build değil: {0}",
-  "build code too long ({0#} characters): this is not a PoB2 code": "build kodu çok uzun ({0} karakter): bu bir PoB2 kodu değil"
+  "build code too long ({0#} characters): this is not a PoB2 code": "build kodu çok uzun ({0} karakter): bu bir PoB2 kodu değil",
+  "Places not read yet: {0#}. Move the mouse over them.": "Henüz okunmayan yer: {0}. Fareyi üzerlerinde gezdir.",
+  "Move the mouse over an item: it goes in your stash list.": "Fareyi bir eşyanın üzerine getir: depo listene girer.",
+  "Stash mode on. Stop it with {0}": "Depo modu açık. Durdurmak için {0}",
+  "This item could not be read": "Bu eşya okunamadı",
+  "Press {0} on it": "Üzerindeyken {0} tuşuna bas",
+  "Press {0} to find its price": "Fiyatını bulmak için {0} tuşuna bas",
+  "asked {0} to {1}": "istenen {0} ile {1} arası",
+  "Windows cannot read the language of your game here": "Windows burada oyununun dilini okuyamıyor",
+  "Lines that could not be read on the screen: {0#}": "Ekranda okunamayan satır: {0}"
 };

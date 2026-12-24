@@ -16,6 +16,16 @@ export function percent(value) {
   return `${Math.round(value)}%`;
 }
 
+/** How long ago `when` was (a date, its text or milliseconds), in words; null when it cannot be read. */
+export function ago(when, now = Date.now()) {
+  const minutes = when === null ? NaN : Math.floor((now - new Date(when)) / 60000);
+  if (!Number.isFinite(minutes)) return null;
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  return hours < 48 ? `${hours} h ago` : `${Math.floor(hours / 24)} days ago`;
+}
+
 /** Local date and time from Unix seconds. */
 export function dateTime(unixSeconds) {
   return new Date(unixSeconds * 1000).toLocaleString("en-GB");

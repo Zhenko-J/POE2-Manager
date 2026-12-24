@@ -1009,7 +1009,7 @@ The game hides the app. In its display options, choose Windowed Fullscreen.
 Check an item
 The item under the cursor. Press again to open its search on the trade site.
 Prices on the screen
-The open tab and your inventory. The first time takes a minute or two.
+Your stash and your inventory, and what you hover goes in your stash list. Press again to stop. The first time takes a minute or two.
 Read a battle
 Fills in the Army page.
 Writes /hideout in the chat.
@@ -1241,3 +1241,12 @@ The class has equal base attributes, so the first of strength, dexterity, intell
 {0#} passive(s) are not connected to the class start in PoB2's tree and were not allocated
 the code is not a valid compressed build: {0}
 build code too long ({0#} characters): this is not a PoB2 code
+Places not read yet: {0#}. Move the mouse over them.
+Move the mouse over an item: it goes in your stash list.
+Stash mode on. Stop it with {0}
+This item could not be read
+Press {0} on it
+Press {0} to find its price
+asked {0} to {1}
+Windows cannot read the language of your game here
+Lines that could not be read on the screen: {0#}

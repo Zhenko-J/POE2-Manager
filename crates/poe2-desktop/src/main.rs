@@ -37,6 +37,7 @@ mod hotkey;
 mod kept;
 mod keys;
 mod language_commands;
+mod look;
 mod loot_commands;
 mod loot_files;
 mod options;
@@ -46,6 +47,7 @@ mod place;
 mod price_check_commands;
 mod price_commands;
 mod prices;
+mod read_text;
 mod screen;
 mod search_commands;
 mod secrets;
@@ -54,6 +56,11 @@ mod setup;
 mod slot;
 mod stash;
 mod stash_commands;
+mod stash_look;
+mod stash_mode;
+mod stash_tabs;
+mod stash_watch;
+mod tab_name;
 mod upgrade_commands;
 mod win;
 mod workbench_commands;
@@ -98,7 +105,7 @@ use crate::{
     secrets::SECRETS_FILE,
     settings::{AttributeSetting, SETTINGS_FILE, SettingsStore, TargetSetting},
     slot::Slot,
-    stash::{STASH_FILE, StashStore},
+    stash::{STASH_FILE, StashStore, Under},
 };
 
 /// Label of the main window declared in `tauri.conf.json`.
@@ -121,8 +128,8 @@ struct Shared {
     prices: Option<Sender<PriceRequest>>,
     /// What the overlay is about now.
     shown: Mutex<Shown>,
-    /// Text of each item still being evaluated, by key press.
-    pressed: Mutex<HashMap<u64, String>>,
+    /// Each item still being evaluated, by key press.
+    pressed: Mutex<HashMap<u64, Pressed>>,
     settings: Arc<SettingsStore>,
     stash: Arc<StashStore>,
     /// One capture at a time: a press during the previous capture is ignored.
@@ -130,6 +137,9 @@ struct Shared {
     /// The same for the way to the hideout: two at once would mix their letters in the chat.
     leaving: AtomicBool,
 }
+
+/// An item being evaluated: its text, and its place when it is in the stash and its mode is on.
+type Pressed = (String, Option<Under>);
 
 /// The key press the overlay is showing. Answers about an older press are dropped.
 #[derive(Default)]
@@ -195,14 +205,14 @@ impl Shared {
         shown.press
     }
 
-    /// Adds the item of `press` to the stash list when the player turned that on; returns
-    /// what the overlay says about it.
+    /// Adds the item of `press` to the stash list when the player turned that on, or is keeping the
+    /// tabs of the stash; returns what the overlay says about it.
     fn save(&self, press: u64, message: &Message, build: &str) -> Option<String> {
-        let text = self.pressed().remove(&press)?;
-        if !self.settings.save_items() {
+        let (text, under) = self.pressed().remove(&press)?;
+        if under.is_none() && !self.settings.save_items() {
             return None;
         }
-        match self.stash.add(press, &text, message, build) {
+        match self.stash.add(press, &text, message, build, under) {
             Ok(count) => count.map(|count| {
                 let items = if count == 1 { "item" } else { "items" };
                 format!("Saved to your list ({count} {items})")
@@ -226,7 +236,7 @@ impl Shared {
         }
     }
 
-    fn pressed(&self) -> std::sync::MutexGuard<'_, HashMap<u64, String>> {
+    fn pressed(&self) -> std::sync::MutexGuard<'_, HashMap<u64, Pressed>> {
         self.pressed
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -583,9 +593,12 @@ fn on_key(app: &AppHandle, shared: &Arc<Shared>, shortcut: &Shortcut) {
         }
         Some(Action::Prices) => {
             overlay::hide(app);
-            screen::on_press(app);
+            stash_mode::on_press(app);
         }
-        Some(Action::Army) => army::on_press(app),
+        Some(Action::Army) => {
+            stash_mode::stop(app); // both would draw at the same place
+            army::on_press(app);
+        }
         Some(Action::Hideout) => {
             if shared.leaving.swap(true, Ordering::SeqCst) {
                 return;
@@ -618,8 +631,11 @@ fn on_press(app: &AppHandle, shared: &Arc<Shared>, shortcut: Shortcut) {
         let held = Held::of(&shortcut);
         let keys = Arc::clone(&app.state::<Arc<Keys>>());
         keys.expect_again(&app, &shortcut);
+        let under = stash_mode::under(&app);
         let result = capture(&win::WinPlatform { held });
         shared.capturing.store(false, Ordering::SeqCst);
+        // The mouse stayed on it: the copied text is the one of the item at this place.
+        let under = under.filter(|under| stash_mode::under(&app).as_ref() == Some(under));
         match result {
             Ok(text) => {
                 // From here on everything is in English, whatever the language of the game.
@@ -628,7 +644,7 @@ fn on_press(app: &AppHandle, shared: &Arc<Shared>, shortcut: Shortcut) {
                 let next = shared.shown().next(&read.text, visible);
                 match next {
                     Next::Open(url) => open_search(&app, &shared, &url),
-                    Next::Evaluate => evaluate(&app, &shared, read),
+                    Next::Evaluate => evaluate(&app, &shared, read, under),
                     Next::Wait => {}
                 }
             }
@@ -652,11 +668,11 @@ fn open_search(app: &AppHandle, shared: &Arc<Shared>, url: &str) {
 }
 
 /// Sends a copied item to the engine.
-fn evaluate(app: &AppHandle, shared: &Arc<Shared>, read: poe2_lang::Reading) {
+fn evaluate(app: &AppHandle, shared: &Arc<Shared>, read: poe2_lang::Reading, under: Option<Under>) {
     let notes = engine::reading_notes(&read);
     let text = read.text;
     let press = shared.begin_press(&text);
-    shared.pressed().insert(press, text.clone());
+    shared.pressed().insert(press, (text.clone(), under));
     overlay::show(app, &Message::pending(&text));
     if shared
         .requests
@@ -711,6 +727,7 @@ fn run() -> Result<()> {
         .manage(Arc::new(loot_commands::LootPrices::default()))
         .manage(Arc::new(Keys::default()))
         .manage(Arc::new(screen::Screen::default()))
+        .manage(Arc::new(stash_mode::StashMode::default()))
         .manage(Arc::new(Card::new(demo)))
         .manage(guide_commands::Drawn::default())
         .invoke_handler(tauri::generate_handler![
@@ -779,6 +796,7 @@ fn run() -> Result<()> {
             stash_commands::get_build_id,
             stash_commands::set_stash_saving,
             stash_commands::remove_from_stash,
+            stash_commands::remove_stash_tab,
             stash_commands::recheck_stash_item,
             stash_commands::reprice_stash_item,
             stash_commands::open_stash_search,
@@ -962,7 +980,7 @@ fn run() -> Result<()> {
                 }
             });
             if let Some(text) = demo_text {
-                evaluate(&handle, &shared, poe2_lang::to_english(&text));
+                evaluate(&handle, &shared, poe2_lang::to_english(&text), None);
             }
             if !demo {
                 let keys = Arc::clone(&app.state::<Arc<Keys>>());
@@ -1103,7 +1121,7 @@ mod tests {
         let (shared, jobs) = shared_in(folder.clone());
         let press = |text: &str| {
             let press = shared.begin_press(text);
-            shared.pressed().insert(press, text.to_owned());
+            shared.pressed().insert(press, (text.to_owned(), None));
             press
         };
 

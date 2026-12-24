@@ -1009,7 +1009,7 @@ export default {
   "Check an item": "查詢物品",
   "The item under the cursor. Press again to open its search on the trade site.": "游標下的物品。再按一次，即可在交易網站開啟搜尋。",
   "Prices on the screen": "畫面上的價格",
-  "The open tab and your inventory. The first time takes a minute or two.": "開啟的倉庫頁和你的背包。第一次需要一兩分鐘。",
+  "Your stash and your inventory, and what you hover goes in your stash list. Press again to stop. The first time takes a minute or two.": "你的倉庫和背包，滑鼠移過的物品會進入倉庫清單。再按一次停止。第一次需要一兩分鐘。",
   "Read a battle": "讀取戰鬥",
   "Fills in the Army page.": "填寫「軍隊」頁面。",
   "Writes /hideout in the chat.": "在聊天欄輸入 /hideout。",
@@ -1241,5 +1241,14 @@ export default {
   "{0#} skill group(s) listed twice in the file (identical copies) were counted once.": "檔案中重複列出的 {0} 個技能群組（內容相同）只計算一次。",
   "{0#} passive(s) are not connected to the class start in PoB2's tree and were not allocated": "{0} 個天賦在 PoB2 的天賦樹中沒有連到職業起點，因此未配置",
   "the code is not a valid compressed build: {0}": "這段代碼不是有效的壓縮流派：{0}",
-  "build code too long ({0#} characters): this is not a PoB2 code": "流派代碼太長（{0} 個字元）：這不是 PoB2 代碼"
+  "build code too long ({0#} characters): this is not a PoB2 code": "流派代碼太長（{0} 個字元）：這不是 PoB2 代碼",
+  "Places not read yet: {0#}. Move the mouse over them.": "尚未讀取的格子：{0}。將滑鼠移到它們上面。",
+  "Move the mouse over an item: it goes in your stash list.": "將滑鼠移到物品上：它會進入倉庫清單。",
+  "Stash mode on. Stop it with {0}": "倉庫模式已開啟。按 {0} 停止",
+  "This item could not be read": "無法讀取這件物品",
+  "Press {0} on it": "在它上面按 {0}",
+  "Press {0} to find its price": "按 {0} 查詢價格",
+  "asked {0} to {1}": "開價 {0} 至 {1}",
+  "Windows cannot read the language of your game here": "這台電腦的 Windows 無法辨識遊戲的語言",
+  "Lines that could not be read on the screen: {0#}": "螢幕上無法讀取的行：{0}"
 };

@@ -18,7 +18,7 @@ use anyhow::{Context, Result};
 use poe2_advisor::{ItemHeader, Rarity};
 use poe2_assistant::{
     market::{PriceLine, pick_league, reference_price},
-    trade::{similar_search, trade_price_line},
+    trade::{similar_search, trade_price_line, usual_range},
 };
 use poe2_market::{
     CurrencyOverview, DEFAULT_USER_AGENT, MarketError, NinjaClient, TradeCheck, TradeClient,
@@ -230,14 +230,20 @@ impl<N: Transport, T: TradeTransport> Prices<N, T> {
         };
         let league = self.league()?;
         let line = if self.options.trade_search {
-            match self.trade.check(&league, &search.query, now) {
+            match self.trade.sample(&league, &search.query, now) {
                 Ok(check) => {
                     let rates = self.ninja.currency(&league, "Currency").ok();
                     let line = trade_price_line(&check, &search.criteria, &league, rates.as_ref());
                     PriceLine {
                         detail: match check.total {
                             0 => String::new(),
-                            total => format!("{total} similar for sale"),
+                            total => {
+                                let range = rates
+                                    .as_ref()
+                                    .and_then(|rates| usual_range(&check.cheapest(), rates));
+                                let range = range.map(|range| format!(", {range}"));
+                                format!("{total} similar for sale{}", range.unwrap_or_default())
+                            }
                         },
                         ..line
                     }

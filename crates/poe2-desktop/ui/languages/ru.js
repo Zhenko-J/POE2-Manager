@@ -1009,7 +1009,7 @@ export default {
   "Check an item": "Проверить предмет",
   "The item under the cursor. Press again to open its search on the trade site.": "Предмет под курсором. Нажмите ещё раз, чтобы открыть его поиск на сайте торговли.",
   "Prices on the screen": "Цены на экране",
-  "The open tab and your inventory. The first time takes a minute or two.": "Открытая вкладка и ваш инвентарь. В первый раз — одна-две минуты.",
+  "Your stash and your inventory, and what you hover goes in your stash list. Press again to stop. The first time takes a minute or two.": "Ваш тайник и инвентарь, а предметы под курсором попадают в список тайника. Нажмите ещё раз, чтобы остановить. В первый раз — одна-две минуты.",
   "Read a battle": "Считать битву",
   "Fills in the Army page.": "Заполняет страницу «Армия».",
   "Writes /hideout in the chat.": "Пишет /hideout в чат.",
@@ -1241,5 +1241,14 @@ export default {
   "{0#} skill group(s) listed twice in the file (identical copies) were counted once.": "Групп умений, записанных в файле дважды (одинаковые копии) и посчитанных один раз: {0}.",
   "{0#} passive(s) are not connected to the class start in PoB2's tree and were not allocated": "Пассивных умений, не связанных с началом класса в дереве PoB2 и поэтому не взятых: {0}",
   "the code is not a valid compressed build: {0}": "этот код не является сжатым билдом: {0}",
-  "build code too long ({0#} characters): this is not a PoB2 code": "код билда слишком длинный (символов: {0}): это не код PoB2"
+  "build code too long ({0#} characters): this is not a PoB2 code": "код билда слишком длинный (символов: {0}): это не код PoB2",
+  "Places not read yet: {0#}. Move the mouse over them.": "Ещё не прочитано ячеек: {0}. Наведите на них мышь.",
+  "Move the mouse over an item: it goes in your stash list.": "Наведите мышь на предмет: он попадёт в список тайника.",
+  "Stash mode on. Stop it with {0}": "Режим тайника включён. Остановить: {0}",
+  "This item could not be read": "Не удалось прочитать этот предмет",
+  "Press {0} on it": "Нажмите на нём {0}",
+  "Press {0} to find its price": "Нажмите {0}, чтобы узнать цену",
+  "asked {0} to {1}": "просят от {0} до {1}",
+  "Windows cannot read the language of your game here": "Windows здесь не умеет читать язык вашей игры",
+  "Lines that could not be read on the screen: {0#}": "Строк, которые не удалось прочитать на экране: {0}"
 };

@@ -70,6 +70,7 @@ const APP_COMMANDS: &[&str] = &[
     "get_build_id",
     "set_stash_saving",
     "remove_from_stash",
+    "remove_stash_tab",
     "recheck_stash_item",
     "reprice_stash_item",
     "open_stash_search",

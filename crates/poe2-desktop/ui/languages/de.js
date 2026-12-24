@@ -1009,7 +1009,7 @@ export default {
   "Check an item": "Gegenstand prüfen",
   "The item under the cursor. Press again to open its search on the trade site.": "Der Gegenstand unter dem Mauszeiger. Drücke noch einmal, um seine Suche auf der Handelsseite zu öffnen.",
   "Prices on the screen": "Preise auf dem Bildschirm",
-  "The open tab and your inventory. The first time takes a minute or two.": "Das offene Truhenfach und dein Inventar. Beim ersten Mal dauert es ein bis zwei Minuten.",
+  "Your stash and your inventory, and what you hover goes in your stash list. Press again to stop. The first time takes a minute or two.": "Deine Truhe und dein Inventar, und was du mit der Maus berührst, kommt in deine Truhenliste. Zum Beenden erneut drücken. Beim ersten Mal dauert es ein bis zwei Minuten.",
   "Read a battle": "Schlacht lesen",
   "Fills in the Army page.": "Füllt die Seite „Armee“ aus.",
   "Writes /hideout in the chat.": "Schreibt /hideout in den Chat.",
@@ -1241,5 +1241,14 @@ export default {
   "{0#} skill group(s) listed twice in the file (identical copies) were counted once.": "{0} Fertigkeitengruppe(n) stehen doppelt in der Datei (gleiche Kopien) und wurden einmal gezählt.",
   "{0#} passive(s) are not connected to the class start in PoB2's tree and were not allocated": "{0} passive Fertigkeit(en) sind im Baum von PoB2 nicht mit dem Startpunkt der Klasse verbunden und wurden nicht zugewiesen",
   "the code is not a valid compressed build: {0}": "der Code ist kein gültiger komprimierter Build: {0}",
-  "build code too long ({0#} characters): this is not a PoB2 code": "Build-Code zu lang ({0} Zeichen): Das ist kein PoB2-Code"
+  "build code too long ({0#} characters): this is not a PoB2 code": "Build-Code zu lang ({0} Zeichen): Das ist kein PoB2-Code",
+  "Places not read yet: {0#}. Move the mouse over them.": "Noch nicht gelesene Plätze: {0}. Fahre mit der Maus darüber.",
+  "Move the mouse over an item: it goes in your stash list.": "Fahre mit der Maus über einen Gegenstand: Er kommt in deine Truhenliste.",
+  "Stash mode on. Stop it with {0}": "Truhenmodus an. Beenden mit {0}",
+  "This item could not be read": "Dieser Gegenstand konnte nicht gelesen werden",
+  "Press {0} on it": "Drücke {0} darauf",
+  "Press {0} to find its price": "Drücke {0}, um den Preis zu suchen",
+  "asked {0} to {1}": "gefordert {0} bis {1}",
+  "Windows cannot read the language of your game here": "Windows kann die Sprache deines Spiels hier nicht lesen",
+  "Lines that could not be read on the screen: {0#}": "Zeilen, die auf dem Bildschirm nicht gelesen werden konnten: {0}"
 };

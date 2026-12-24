@@ -629,6 +629,7 @@ impl<'a> StashGrid<'a> {
             }
         }
         grid.spread_tints();
+        grid.hide_panel_edges();
         Some(grid)
     }
 
@@ -638,12 +639,29 @@ impl<'a> StashGrid<'a> {
         self.count
     }
 
-    /// What each cell holds, one row after the other. A cell under a panel is mostly
-    /// [`Cell::Unknown`]; one it covers a part of can still be read.
+    /// What each cell holds, one row after the other. [`Cell::Unknown`]: something stands over it, or
+    /// it is around a panel.
     #[must_use]
     pub fn cells(&self) -> &[Cell] {
         &self.cells
     }
+}
+
+/// What a panel can reach in one direction: one cell more on each side, but not over the item it is
+/// against. `is_against`: they are on the same rows, or the same columns.
+fn around(
+    (panel, long): (usize, usize),
+    (item, item_long): (usize, usize),
+    is_against: bool,
+) -> std::ops::Range<usize> {
+    let (from, to) = (panel.saturating_sub(1), panel + long + 1);
+    if is_against && panel + long <= item {
+        return from..to.min(item);
+    }
+    if is_against && item + item_long <= panel {
+        return from.max(item + item_long)..to;
+    }
+    from..to
 }
 
 /// The sides of all cells that are lines in one direction.
@@ -828,6 +846,70 @@ impl StashGrid<'_> {
                 self.tints[at] = self.tints[next];
                 self.lent[at] = true;
                 self.cells[at] = self.cells[next];
+            }
+        }
+    }
+
+    /// The edges of a panel fall anywhere in a cell: what is left of it to see can be taken for an
+    /// item, or for nothing. Around a panel, no cell is told, but on the side of the item the mouse
+    /// is on: its panel stops there.
+    fn hide_panel_edges(&mut self) {
+        let nowhere = Place {
+            column: self.count * 2,
+            row: self.count * 2,
+            width: 0,
+            height: 0,
+        };
+        let item = self.hovered().unwrap_or(nowhere);
+        let side = self.count;
+        let mut left: Vec<bool> = self.cells.iter().map(|c| *c == Cell::Unknown).collect();
+        while let Some(first) = left.iter().position(|is_left| *is_left) {
+            // The cells that are hidden together.
+            left[first] = false;
+            let mut hidden = vec![first];
+            let mut next = 0;
+            while let Some(at) = hidden.get(next).copied() {
+                next += 1;
+                let (column, row) = (at % side, at / side);
+                let beside = [
+                    (column > 0).then(|| at - 1),
+                    (column + 1 < side).then_some(at + 1),
+                    (row > 0).then(|| at - side),
+                    (row + 1 < side).then_some(at + side),
+                ];
+                for at in beside.into_iter().flatten() {
+                    if std::mem::take(&mut left[at]) {
+                        hidden.push(at);
+                    }
+                }
+            }
+            // A few cells are the words the game writes near the mouse.
+            if hidden.len() < side * side / 36 {
+                continue;
+            }
+            let hidden = hidden.into_iter().map(|at| (at % side, at / side));
+            let Some(panel) = Place::around(hidden) else {
+                continue;
+            };
+            let (columns, rows) = (
+                around(
+                    (panel.column, panel.width),
+                    (item.column, item.width),
+                    panel.row < item.row + item.height && item.row < panel.row + panel.height,
+                ),
+                around(
+                    (panel.row, panel.height),
+                    (item.row, item.height),
+                    panel.column < item.column + item.width
+                        && item.column < panel.column + panel.width,
+                ),
+            );
+            for row in rows.start..rows.end.min(side) {
+                for column in columns.start..columns.end.min(side) {
+                    if !item.has(column, row) {
+                        self.cells[row * side + column] = Cell::Unknown;
+                    }
+                }
             }
         }
     }
@@ -1594,6 +1676,40 @@ mod tests {
         assert!(grid.look(hovered).is_some());
         assert!(grid.look(place(10, 2, 1, 1)).is_some());
         assert_eq!(grid.look(place(11, 11, 2, 1)), None);
+    }
+
+    #[test]
+    fn a_cell_the_edge_of_a_panel_crosses_is_not_told() {
+        let mut drawn = Drawn::new(1920, 1080, 126.0, 12);
+        let hovered = place(3, 8, 2, 3);
+        drawn.item(hovered, GREEN, armour);
+        // From the middle of a row, and of a column, to the item: its title is golden.
+        let ((left, top, cell), (_, below, _)) = (drawn.cell(1, 1), drawn.cell(0, 8));
+        let (left, top) = (left + cell * 0.6, top + cell * 0.3);
+        drawn.fill(left, top, cell * 6.0, below - top, [1, 1, 1]);
+        drawn.fill(left, top, cell * 6.0, cell * 0.8, [92, 74, 30]);
+        let grid = drawn.grid();
+        assert_eq!(grid.hovered(), Some(hovered));
+        for (at, cell) in grid.cells().iter().enumerate() {
+            let (column, row) = (at % 12, at / 12);
+            let expected = if hovered.has(column, row) {
+                Cell::Hovered
+            } else if (1..8).contains(&column) && (1..8).contains(&row) {
+                Cell::Unknown
+            } else {
+                continue;
+            };
+            assert_eq!(*cell, expected, "{column} {row}");
+        }
+        // What the panel does not reach, and the row of the item, are read as before.
+        for (column, row) in [(11, 0), (10, 5), (0, 8), (9, 8), (1, 11)] {
+            assert_eq!(
+                grid.cells()[row * 12 + column],
+                Cell::Empty,
+                "{column} {row}"
+            );
+        }
+        assert_eq!(grid.places(), [hovered]);
     }
 
     #[test]

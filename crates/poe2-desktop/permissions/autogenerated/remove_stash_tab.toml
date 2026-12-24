@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-remove-stash-tab"
+description = "Enables the remove_stash_tab command without any pre-configured scope."
+commands.allow = ["remove_stash_tab"]
+
+[[permission]]
+identifier = "deny-remove-stash-tab"
+description = "Denies the remove_stash_tab command without any pre-configured scope."
+commands.deny = ["remove_stash_tab"]

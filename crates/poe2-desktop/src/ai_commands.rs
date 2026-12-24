@@ -465,7 +465,6 @@ mod tests {
             id: text.to_owned(),
             text: format!("{text}\n--------\n+1 to Life"),
             title: text.to_owned(),
-            base: None,
             rarity: "rare".to_owned(),
             verdict: Some(VerdictView {
                 slot: "Belt".to_owned(),
@@ -477,9 +476,7 @@ mod tests {
                 gain,
             }),
             kind: "upgrade".to_owned(),
-            notes: Vec::new(),
-            build: String::new(),
-            price: None,
+            ..StashItem::default()
         };
 
         let note = stash_note(vec![item("Small", 1.0), item("Big", 9.0)]).expect("note");

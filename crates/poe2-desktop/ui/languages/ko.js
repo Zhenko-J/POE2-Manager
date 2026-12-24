@@ -1009,7 +1009,7 @@ export default {
   "Check an item": "아이템 확인",
   "The item under the cursor. Press again to open its search on the trade site.": "커서 아래의 아이템입니다. 다시 누르면 거래 사이트에서 검색을 엽니다.",
   "Prices on the screen": "화면의 가격",
-  "The open tab and your inventory. The first time takes a minute or two.": "열린 탭과 인벤토리입니다. 처음에는 1~2분 걸립니다.",
+  "Your stash and your inventory, and what you hover goes in your stash list. Press again to stop. The first time takes a minute or two.": "보관함과 인벤토리이며, 마우스를 올린 아이템은 보관함 목록에 들어갑니다. 다시 누르면 멈춥니다. 처음에는 1~2분 걸립니다.",
   "Read a battle": "전투 읽기",
   "Fills in the Army page.": "'군대' 페이지를 채웁니다.",
   "Writes /hideout in the chat.": "채팅에 /hideout을 입력합니다.",
@@ -1241,5 +1241,14 @@ export default {
   "{0#} skill group(s) listed twice in the file (identical copies) were counted once.": "파일에 두 번 적힌 스킬 그룹 {0}개(같은 내용)는 한 번만 계산했습니다.",
   "{0#} passive(s) are not connected to the class start in PoB2's tree and were not allocated": "패시브 {0}개는 PoB2 트리에서 직업 시작점과 이어지지 않아 할당하지 않았습니다",
   "the code is not a valid compressed build: {0}": "이 코드는 올바른 압축 빌드가 아닙니다: {0}",
-  "build code too long ({0#} characters): this is not a PoB2 code": "빌드 코드가 너무 깁니다({0}자): PoB2 코드가 아닙니다"
+  "build code too long ({0#} characters): this is not a PoB2 code": "빌드 코드가 너무 깁니다({0}자): PoB2 코드가 아닙니다",
+  "Places not read yet: {0#}. Move the mouse over them.": "아직 읽지 않은 칸: {0}. 그 위로 마우스를 움직이세요.",
+  "Move the mouse over an item: it goes in your stash list.": "아이템 위에 마우스를 올리면 보관함 목록에 들어갑니다.",
+  "Stash mode on. Stop it with {0}": "보관함 모드 켜짐. {0} 키로 중지",
+  "This item could not be read": "이 아이템을 읽을 수 없습니다",
+  "Press {0} on it": "그 위에서 {0} 키를 누르세요",
+  "Press {0} to find its price": "{0} 키를 누르면 가격을 찾습니다",
+  "asked {0} to {1}": "희망 가격 {0}~{1}",
+  "Windows cannot read the language of your game here": "이 PC의 Windows는 게임 언어를 읽을 수 없습니다",
+  "Lines that could not be read on the screen: {0#}": "화면에서 읽을 수 없었던 줄: {0}"
 };

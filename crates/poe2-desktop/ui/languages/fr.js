@@ -1009,7 +1009,7 @@ export default {
   "Check an item": "Vérifier un objet",
   "The item under the cursor. Press again to open its search on the trade site.": "L'objet sous le curseur. Appuyez encore pour ouvrir sa recherche sur le site d'échange.",
   "Prices on the screen": "Prix à l'écran",
-  "The open tab and your inventory. The first time takes a minute or two.": "L'onglet ouvert et votre inventaire. La première fois prend une ou deux minutes.",
+  "Your stash and your inventory, and what you hover goes in your stash list. Press again to stop. The first time takes a minute or two.": "Votre réserve et votre inventaire, et ce que vous survolez va dans la liste de votre réserve. Appuyez de nouveau pour arrêter. La première fois prend une ou deux minutes.",
   "Read a battle": "Lire une bataille",
   "Fills in the Army page.": "Remplit la page Armée.",
   "Writes /hideout in the chat.": "Écrit /hideout dans le chat.",
@@ -1241,5 +1241,14 @@ export default {
   "{0#} skill group(s) listed twice in the file (identical copies) were counted once.": "{0} groupe(s) d'aptitudes écrit(s) deux fois dans le fichier (copies identiques) : compté(s) une seule fois.",
   "{0#} passive(s) are not connected to the class start in PoB2's tree and were not allocated": "{0} talent(s) passif(s) ne sont pas reliés au départ de la classe dans l'arbre de PoB2 et n'ont pas été pris",
   "the code is not a valid compressed build: {0}": "ce code n'est pas un build compressé valide : {0}",
-  "build code too long ({0#} characters): this is not a PoB2 code": "code de build trop long ({0} caractères) : ce n'est pas un code PoB2"
+  "build code too long ({0#} characters): this is not a PoB2 code": "code de build trop long ({0} caractères) : ce n'est pas un code PoB2",
+  "Places not read yet: {0#}. Move the mouse over them.": "Cases pas encore lues : {0}. Passez la souris dessus.",
+  "Move the mouse over an item: it goes in your stash list.": "Passez la souris sur un objet : il va dans la liste de votre réserve.",
+  "Stash mode on. Stop it with {0}": "Mode réserve activé. Arrêtez-le avec {0}",
+  "This item could not be read": "Cet objet n'a pas pu être lu",
+  "Press {0} on it": "Appuyez sur {0} dessus",
+  "Press {0} to find its price": "Appuyez sur {0} pour chercher son prix",
+  "asked {0} to {1}": "demandés de {0} à {1}",
+  "Windows cannot read the language of your game here": "Windows ne sait pas lire la langue de votre jeu sur ce PC",
+  "Lines that could not be read on the screen: {0#}": "Lignes qui n'ont pas pu être lues à l'écran : {0}"
 };

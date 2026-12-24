@@ -14,6 +14,19 @@ html, body { margin: 0; overflow: hidden; background: transparent; color: #e9e4d
 .total b { color: #d8b46a; font-size: 16px; }
 .muted { color: #a79f8f; }
 .small { font-size: 12px; }
+/* The mode of the stash: at the bottom, where the panels of the items leave room. */
+#totals.mode { top: auto; bottom: 14%; max-width: 330px; padding: 6px 12px; text-align: center; }
+/* An item without a price, and one the app has not seen yet: it says so, and hides nothing. */
+.price.unpriced span, .price.unseen span { width: 9px; height: 9px; margin: 0 3px 3px auto; padding: 0; border-radius: 50%; }
+.price.unpriced span { background: rgba(10, 9, 8, 0.7); border: 2px solid #a79f8f; }
+.price.unseen { box-shadow: inset 0 0 0 1px rgba(240, 173, 78, 0.5); }
+.price.unseen span { background: #f0ad4e; }
+/* The item under the mouse */
+[hidden] { display: none !important; }
+#card { position: absolute; box-sizing: border-box; width: max-content; max-width: 300px; padding: 7px 12px; background: #0f0d0b; border: 1px solid rgba(216, 180, 106, 0.6); border-radius: 8px; text-align: center; overflow-wrap: anywhere; }
+.name { font-weight: 600; color: #d8b46a; }
+.name.magic { color: #9a9aff; } .name.rare { color: #f5ee7e; } .name.unique { color: #e08a45; }
+.worth { color: #ffd97f; font-size: 17px; font-weight: 700; }
 /* The battle to come */
 .title { color: #d8b46a; font-size: 16px; font-weight: 600; }
 .positive { color: #6fd08c; } .negative { color: #f0786c; } .warn-text { color: #f0ad4e; }
