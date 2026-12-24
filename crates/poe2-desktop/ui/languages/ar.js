@@ -1051,7 +1051,7 @@ export default {
   "More numbers": "أرقام أخرى",
   "How much damage you can take before you die": "مقدار الضرر الذي تتحمله قبل أن تموت",
   "lower than the target": "أقل من الهدف",
-  "Changed your gear since? Save the build again in Path of Building 2.": "هل غيّرت معداتك بعده؟ احفظ البناء من جديد في Path of Building 2.",
+  "Changed your gear since? Save the build again in Path of Building 2.": "هل غيّرت معداتك بعد ذلك؟ احفظ البناء من جديد في Path of Building 2.",
   "1 warning": "تحذير واحد",
   "{0#} warnings": "التحذيرات: {0}",
   "See what to do": "اعرف ما عليك فعله",
