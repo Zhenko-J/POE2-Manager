@@ -1244,5 +1244,6 @@ export default {
   "The target is level {0#}, you are level {1#}: some of it is for later.": "El objetivo es de nivel {0} y tú eres nivel {1}: una parte es para más adelante.",
   "taking points back costs gold": "recuperar puntos cuesta oro",
   "The target is level {0#}, you are level {1#}: look for an earlier step in the list “Step”.": "El objetivo es de nivel {0} y tú eres nivel {1}: busca una etapa anterior en la lista «Etapa».",
-  "The target has no gear.": "El objetivo no tiene equipo."
+  "The target has no gear.": "El objetivo no tiene equipo.",
+  "One more": "Una más"
 };

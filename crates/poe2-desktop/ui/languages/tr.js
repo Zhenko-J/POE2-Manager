@@ -1244,5 +1244,6 @@ export default {
   "The target is level {0#}, you are level {1#}: some of it is for later.": "Hedef {0}. seviye, sen {1}. seviyesin: bir kısmı daha sonrası için.",
   "taking points back costs gold": "puanları geri almak altın ister",
   "The target is level {0#}, you are level {1#}: look for an earlier step in the list “Step”.": "Hedef {0}. seviye, sen {1}. seviyesin: “Aşama” listesinde daha erken bir aşama ara.",
-  "The target has no gear.": "Hedefin ekipmanı yok."
+  "The target has no gear.": "Hedefin ekipmanı yok.",
+  "One more": "Bir tane daha"
 };

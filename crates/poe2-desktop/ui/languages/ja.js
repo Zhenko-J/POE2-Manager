@@ -1244,5 +1244,6 @@ export default {
   "The target is level {0#}, you are level {1#}: some of it is for later.": "目標はレベル{0}、あなたはレベル{1}です：一部はもっと後のものです。",
   "taking points back costs gold": "ポイントを戻すにはゴールドが必要",
   "The target is level {0#}, you are level {1#}: look for an earlier step in the list “Step”.": "目標はレベル{0}、あなたはレベル{1}です：「段階」の一覧からもっと早い段階を探してください。",
-  "The target has no gear.": "目標には装備がありません。"
+  "The target has no gear.": "目標には装備がありません。",
+  "One more": "もう1つ"
 };

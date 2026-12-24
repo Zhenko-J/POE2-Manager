@@ -4,6 +4,7 @@
 import { createLook } from "./build-look.js";
 import { createSlot } from "./build-slot.js";
 import { createComparison } from "./compare.js";
+import { canReplace } from "./upgrades.js";
 import { el, swap } from "./dom.js";
 import { arrow, working } from "./tiles.js";
 
@@ -62,7 +63,7 @@ export function createBuilds(invoke, { go, setup, onReplaced }) {
     onEnd: (loaded) => ended(loaded, mine),
   });
   const look = createLook(invoke);
-  const comparison = createComparison(invoke, { go, canMeasure: () => !mine.isBusy() && !target.isBusy() });
+  const comparison = createComparison(invoke, { go, canMeasure: () => !mine.isBusy() && !target.isBusy(), canReplace: (slot) => canReplace(now.sheet, slot) });
 
   const missing = el("div");
   const below = el("div", "builds-below");

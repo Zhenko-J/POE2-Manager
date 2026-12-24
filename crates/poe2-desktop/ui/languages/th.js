@@ -1244,5 +1244,6 @@ export default {
   "The target is level {0#}, you are level {1#}: some of it is for later.": "เป้าหมายเลเวล {0} แต่คุณเลเวล {1}: บางส่วนไว้ทีหลัง",
   "taking points back costs gold": "การคืนแต้มต้องใช้ทอง",
   "The target is level {0#}, you are level {1#}: look for an earlier step in the list “Step”.": "เป้าหมายเลเวล {0} แต่คุณเลเวล {1}: ลองหาช่วงก่อนหน้าในรายการ “ช่วง”",
-  "The target has no gear.": "เป้าหมายไม่มีอุปกรณ์"
+  "The target has no gear.": "เป้าหมายไม่มีอุปกรณ์",
+  "One more": "เพิ่มอีกหนึ่ง"
 };

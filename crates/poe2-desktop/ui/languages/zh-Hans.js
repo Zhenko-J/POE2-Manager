@@ -1244,5 +1244,6 @@ export default {
   "The target is level {0#}, you are level {1#}: some of it is for later.": "目标为{0}级，你是{1}级：其中一部分留待以后。",
   "taking points back costs gold": "退回点数要花金币",
   "The target is level {0#}, you are level {1#}: look for an earlier step in the list “Step”.": "目标为{0}级，你是{1}级：请在“阶段”列表中找更早的阶段。",
-  "The target has no gear.": "目标没有装备。"
+  "The target has no gear.": "目标没有装备。",
+  "One more": "再加一个"
 };

@@ -1244,5 +1244,6 @@ export default {
   "The target is level {0#}, you are level {1#}: some of it is for later.": "Цель рассчитана на уровень {0}, а у вас {1}: часть — на потом.",
   "taking points back costs gold": "возврат очков стоит золота",
   "The target is level {0#}, you are level {1#}: look for an earlier step in the list “Step”.": "Цель рассчитана на уровень {0}, а у вас {1}: поищите более ранний этап в списке «Этап».",
-  "The target has no gear.": "У цели нет снаряжения."
+  "The target has no gear.": "У цели нет снаряжения.",
+  "One more": "Ещё один"
 };

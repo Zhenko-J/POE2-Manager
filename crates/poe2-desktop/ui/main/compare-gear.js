@@ -88,14 +88,21 @@ function itemHead(label, item) {
 }
 
 /** Both items side by side. In the target's, first what to look for: what the player lacks. */
-function detail({ live, target, mods, extra }, gain, { go }) {
+function detail({ slot, live, target, mods, extra }, gain, { go, canReplace }) {
   const has = ({ state }) => state === "same" || state === "better";
   const lines = (title, some) => (some.length ? [el("h4", "mods-title small", title), el("ul", "mod-lines", ...some.map(targetLine))] : []);
   const own = (live?.mods ?? []).map(({ text }) => el("li", `mod-line${extra.includes(text) ? " extra" : ""}`, el("span", "raw-line mod", text)));
   return el(
     "div",
     "change-detail",
-    el("div", "", ...itemHead("You", live), el("ul", "mod-lines", ...own)),
+    el(
+      "div",
+      "",
+      ...itemHead("You", live),
+      el("ul", "mod-lines", ...own),
+      // Under the player's item: under the target's, it would read "better than the target".
+      ...(canReplace(slot) ? [button("action", "Find better", () => go("upgrades", { slot }))] : []),
+    ),
     el(
       "div",
       "",

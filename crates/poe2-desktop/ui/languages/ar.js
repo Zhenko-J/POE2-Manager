@@ -1244,5 +1244,6 @@ export default {
   "The target is level {0#}, you are level {1#}: some of it is for later.": "الهدف في المستوى {0} وأنت في المستوى {1}: جزء منه لوقت لاحق.",
   "taking points back costs gold": "استرجاع النقاط يكلّف ذهبًا",
   "The target is level {0#}, you are level {1#}: look for an earlier step in the list “Step”.": "الهدف في المستوى {0} وأنت في المستوى {1}: ابحث عن مرحلة أبكر في قائمة ”المرحلة“.",
-  "The target has no gear.": "الهدف بلا عتاد."
+  "The target has no gear.": "الهدف بلا عتاد.",
+  "One more": "واحدة إضافية"
 };

@@ -44,12 +44,13 @@ function gemGroup(kind, label, gems) {
   return [el("div", "gem-group", el("span", "gem-kind small", label), el("ul", "gem-chips", ...gems.map(chip)))];
 }
 
-function skillRow(skill) {
+/** `again`: the other side runs this skill too, but fewer times. */
+function skillRow(skill, again) {
   const isNew = skill.status === "target_only";
   const supports = skill.target_gems.map((gem) => gem.name).filter((name) => name !== skill.skill);
   const gaps = skill.gem_gaps.filter(isBehind);
   const own = gaps.find((gap) => gap.name === skill.skill); // beside the name: the gem itself is there
-  const head = el("div", "skill-name", gemTile(skill.skill), el("span", "gem-name active", skill.skill), ...(isNew ? [el("span", "chip good", "New")] : []), ...(own ? gapOf(own) : []));
+  const head = el("div", "skill-name", gemTile(skill.skill), el("span", "gem-name active", skill.skill), ...(isNew ? [el("span", "chip good", again ? "One more" : "New")] : []), ...(own ? gapOf(own) : []));
   return el(
     "li",
     "skill-row",
@@ -68,10 +69,11 @@ function gemsSection(skills) {
   const mine = skills.filter((skill) => skill.status === "live_only");
   const todo = skills.filter((skill) => skill.status !== "live_only" && needsWork(skill));
   const right = skills.filter((skill) => skill.status === "matched" && !needsWork(skill));
+  const both = new Set(skills.filter((skill) => skill.status === "matched").map(({ skill }) => skill));
   const node = el("section", "card", el("h2", "card-title", "Gems"));
-  node.append(todo.length ? el("ul", "skill-rows", ...todo.map(skillRow)) : el("p", "positive", "✓ You already have all of them."));
+  node.append(todo.length ? el("ul", "skill-rows", ...todo.map((skill) => skillRow(skill, both.has(skill.skill)))) : el("p", "positive", "✓ You already have all of them."));
   if (right.length) node.append(gemStrip("Already right", right));
-  if (mine.length) node.append(el("details", "only-mine", el("summary", "muted", "Only you"), el("ul", "skill-rows", ...mine.map(({ skill }) => el("li", "skill-name", gemTile(skill), el("span", "", skill))))));
+  if (mine.length) node.append(el("details", "only-mine", el("summary", "muted", "Only you"), el("ul", "skill-rows", ...mine.map(({ skill }) => el("li", "skill-name", gemTile(skill), el("span", "", skill), ...(both.has(skill) ? [el("span", "chip", "One more")] : []))))));
   return node;
 }
 
@@ -179,10 +181,10 @@ function meters({ gear, skills, stats, tree }, sections) {
 }
 
 /**
- * Creates what draws the comparisons. `ctx`: `{ go(page, source), canMeasure() }`, see
+ * Creates what draws the comparisons. `ctx`: `{ go(page, source), canMeasure(), canReplace(slot) }`, see
  * compare-gear.js.
  */
-export function createComparison(invoke, { go, canMeasure }) {
+export function createComparison(invoke, { go, canMeasure, canReplace }) {
   const kept = { opened: new Set(), groups: new Map(), order: [] }; // from one save of the character to the next
   let shown = null; // { key, tree, node, measure }
   let held = null; // slot whose row had the keyboard before the comparison was drawn again
@@ -194,7 +196,7 @@ export function createComparison(invoke, { go, canMeasure }) {
       const key = JSON.stringify([gear, skills, stats, level]);
       if (shown?.key === key && shown.tree === tree) return shown.node;
       held = shown?.node.contains(document.activeElement) ? document.activeElement.dataset.slot : null;
-      const gearPart = gearSection(gear, { invoke, go, level, canMeasure, ...kept });
+      const gearPart = gearSection(gear, { invoke, go, level, canMeasure, canReplace, ...kept });
       const sections = { gear: gearPart.node, gems: gemsSection(skills), tree: treeSection(tree, go), stats: statsSection(stats) };
       const node = el("div", "comparison", meters(comparison, sections), sections.gear, el("div", "compare-columns", sections.gems, el("div", "compare-column", sections.tree, sections.stats)));
       shown = { key, tree, node, measure: gearPart.measure };

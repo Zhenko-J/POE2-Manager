@@ -1244,5 +1244,6 @@ export default {
   "The target is level {0#}, you are level {1#}: some of it is for later.": "목표는 {0}레벨이고 내 레벨은 {1}입니다: 일부는 나중을 위한 것입니다.",
   "taking points back costs gold": "포인트를 되돌리려면 골드가 듭니다",
   "The target is level {0#}, you are level {1#}: look for an earlier step in the list “Step”.": "목표는 {0}레벨이고 내 레벨은 {1}입니다: “단계” 목록에서 더 이른 단계를 찾아보세요.",
-  "The target has no gear.": "목표에 장비가 없습니다."
+  "The target has no gear.": "목표에 장비가 없습니다.",
+  "One more": "하나 더"
 };
