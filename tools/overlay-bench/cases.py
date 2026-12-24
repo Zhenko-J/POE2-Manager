@@ -1,0 +1,708 @@
+"""The cases of the bench: each one shows something, acts, and answers what it saw.
+
+To add one, write a function under `@case(name, what is expected)`; the first line of its
+description is the situation. It takes a `Stage` (see `stage.py`): `game` shows the made-up game,
+`check` presses the key of the card, `expect` judges, `proof` keeps a picture. The bench closes the
+windows and puts the PC back as it was.
+"""
+
+import random
+import re
+import time
+from contextlib import contextmanager
+from functools import lru_cache
+from itertools import count
+from pathlib import Path
+
+from PIL import Image
+
+import desktop
+import scenes
+from app import GUIDE, PRICES
+from desktop import Rect
+from stage import Mismatch, NotRun, case
+
+SAMPLES = scenes.ROOT / "crates/poe2-lang/tests/samples"
+
+CURRENCY = """Item Class: Stackable Currency
+Rarity: Currency
+Exalted Orb
+--------
+Stack Size: 15/20"""
+
+UNIDENTIFIED = """Item Class: Helmets
+Rarity: Unique
+Felt Cap
+--------
+Item Level: 30
+--------
+Unidentified"""
+
+UNREADABLE = """Item Class: Rings
+--------
+This text has no line for its rarity"""
+
+
+def sample(language, number):
+    """An item as the game writes it in this language: 0 is a rare ring, 4 the unique Goldrim."""
+    return (SAMPLES / f"{language}.txt").read_text("utf-8").split("=====")[number].strip()
+
+
+def names(text):
+    """The lines between the rarity and the first separator."""
+    return text.split("--------")[0].strip().splitlines()[2:]
+
+
+# --- The card of an item ---------------------------------------------------------------------------
+
+
+def expect_names(stage, card, wanted):
+    stage.expect([card.title, card.base] == wanted, f"names on the card: {card.title!r}, {card.base!r}")
+    stage.well_placed(card)
+    stage.measure(first_card_s=card.first, whole_card_s=card.whole)
+
+
+@case("card/rare-french", "its name and its base in English, beside the cursor; the game keeps the keyboard")
+def rare_in_french(stage):
+    """A rare ring, copied by a game in French."""
+    stage.game([sample("fr", 0)])
+    card = stage.check()
+    stage.proof(card.rect)
+    expect_names(stage, card, names(sample("en", 0)))
+    return card.said()
+
+
+@case("card/currency", "its name")
+def currency(stage):
+    """A stack of Exalted Orbs."""
+    stage.game([CURRENCY])
+    card = stage.check()
+    stage.proof(card.rect)
+    expect_names(stage, card, ["Exalted Orb", ""])
+    return card.said()
+
+
+@case("card/unique", "its name and its base")
+def unique(stage):
+    """An identified unique."""
+    text = sample("en", 4).removesuffix("Unidentified").strip()
+    stage.game([text])
+    card = stage.check()
+    stage.proof(card.rect)
+    expect_names(stage, card, names(text))
+    return card.said()
+
+
+@case("card/unidentified-unique", "that it is not identified, and the uniques it can be")
+def unidentified_unique(stage):
+    """A unique that is not identified: only its base is known."""
+    if not stage.app.main("get_setup")["pob_found"]:
+        raise NotRun("Path of Building 2 is needed: --pob-src")
+    stage.game([UNIDENTIFIED])
+    card = stage.check()
+    stage.proof(card.rect)
+    stage.expect("Not identified" in card.notes and "Goldrim" in card.said(), f"the card says: {card.said()}")
+    stage.well_placed(card)
+    return card.said()
+
+
+@case("card/unreadable", "one sentence that says so, without a technical word")
+def unreadable(stage):
+    """A text that is not an item."""
+    stage.game([UNREADABLE])
+    card = stage.check()
+    stage.proof(card.rect)
+    stage.expect("not an item" in card.said(), f"the card says: {card.said()}")
+    stage.well_placed(card)
+    return card.said()
+
+
+@case("card/nothing", "one sentence that says so; the clipboard is left alone")
+def nothing(stage):
+    """No item under the cursor."""
+    stage.game()
+    before = desktop.clipboard_sequence()
+    card = stage.check()
+    stage.proof(card.rect)
+    stage.expect("item" in card.said().lower(), f"the card says: {card.said()}")
+    stage.expect(desktop.clipboard_sequence() == before, "the clipboard changed")
+    stage.well_placed(card)
+    stage.measure(first_card_s=card.first)
+    return card.said()
+
+
+@case("card/languages", "the same English names for each")
+def languages(stage):
+    """The same ring in German, Japanese and Russian."""
+    spoken = ("de", "ja", "ru")
+    game = stage.game([sample(language, 0) for language in spoken])
+    for number, language in enumerate(spoken):
+        stage.aim(*game.over(number))
+        card = stage.check()
+        stage.proof(card.rect)
+        stage.expect([card.title, card.base] == names(sample("en", 0)), f"in {language}: {card.title!r}, {card.base!r}")
+    return f"{card.title}, {card.base} for {', '.join(spoken)}"
+
+
+@case("card/twice", "a card each time; nothing else opens")
+def twice(stage):
+    """The key pressed again on the same item, without a trade search to open."""
+    stage.game([sample("en", 0)])
+    first = stage.check()
+    stage.pause(0.3)
+    second = stage.check()
+    stage.proof(second.rect)
+    stage.expect(first.title == second.title, f"{first.title!r}, then {second.title!r}")
+    stage.well_placed(second)
+    stage.measure(first_s=first.whole, second_s=second.whole)
+    return f"{second.title} both times"
+
+
+@case("card/modifier-held", "a card for each press")
+def modifier_held(stage):
+    """Shift stays down while the other key is pressed twice, on two items."""
+    held, _, key = (stage.app.keys["check"] or "").rpartition("+")
+    if held not in ("shift", "ctrl"):
+        raise NotRun("the key of the card has no Shift nor Ctrl here")
+    game = stage.game([sample("en", 0), CURRENCY])
+    seen = []
+    try:
+        desktop.key_down(held)
+        for number in range(2):
+            stage.aim(*game.over(number))
+            seen.append(stage.check(key=key).title)
+    finally:
+        desktop.key_up(held)
+    stage.proof()
+    stage.expect(seen == ["Viper Loop", "Exalted Orb"], f"cards: {seen}")
+    return " then ".join(seen)
+
+
+@case("card/quick-press", "a card, or a sentence that says to hold the key longer; no key stays down")
+def quick_press(stage):
+    """The key pressed for a few thousandths of a second, five times."""
+    stage.game([CURRENCY])
+    said = []
+    for _ in range(5):
+        lines = len(stage.windows[0].events())
+        reports = len(stage.app.reports())
+        stage.press(stage.app.keys["check"], hold=0)
+        stage.wait_for("a card", lambda: len(stage.app.reports()) > reports, 3)
+        stage.pause(0.4)
+        said.append(stage.app.card_texts()["title"])
+        alone = [one for one in stage.windows[0].events(lines, "key") if one["vk"] == ord("C") and one["down"] and not one["ctrl"]]
+        stage.expect(not alone, "the game received a C without Ctrl: it opens a panel")
+    stage.proof()
+    known = [title for title in said if title == "Exalted Orb" or "eleased" in title]
+    stage.expect(len(known) == len(said), f"cards: {said}")
+    stage.measure(read=said.count("Exalted Orb"))
+    return f"read {said.count('Exalted Orb')} times of {len(said)}; otherwise: {', '.join({*said} - {'Exalted Orb'}) or '-'}"
+
+
+def at_each_place(stage, places):
+    """Checks the item with the cursor at each place, given as shares of the window."""
+    area = stage.windows[0].client
+    closest = None
+    for across, down in places:
+        stage.aim(area.left + 4 + across * (area.width - 8), area.top + 4 + down * (area.height - 8))
+        card = stage.check(hold=0.1)
+        stage.proof()
+        try:
+            stage.well_placed(card)
+        except Mismatch as error:
+            raise Mismatch(f"cursor at {across:.0%} across, {down:.0%} down: {error}") from None
+        edges = zip(card.rect, area)
+        closest = min([abs(ours - theirs) for ours, theirs in edges] + ([closest] if closest is not None else []))
+    stage.measure(closest_to_an_edge_px=closest)
+    return f"whole and beside the cursor at the {len(places)} places"
+
+
+@case("card/edges", "whole, in the game, never over the item")
+def edges(stage):
+    """The cursor near each corner and each edge of the screen."""
+    stage.game([sample("en", 0)])
+    return at_each_place(stage, [(0, 0), (0.5, 0), (1, 0), (1, 0.5), (1, 1), (0.5, 1), (0, 1), (0, 0.5)])
+
+
+@case("card/windowed", "whole, inside what the game draws, never over the item")
+def windowed(stage):
+    """The game in a window with a frame, the cursor near its corners."""
+    screen = desktop.primary_screen()
+    left, top = (screen.width - 1280) // 2, (screen.height - 720) // 2
+    stage.game([sample("en", 0)], rect=Rect(left, top, left + 1280, top + 720), mode="windowed")
+    return at_each_place(stage, [(0, 0), (1, 0), (1, 1), (0, 1)])
+
+
+@case("card/leaves-by-itself", "it leaves between 8 and 15 seconds after its last answer")
+def leaves_by_itself(stage):
+    """Nobody touches anything after the card came."""
+    stage.game([CURRENCY])
+    card = stage.check()
+    stage.proof(card.rect)
+    last = stage.app.reports()[-1]["at"] / 1000
+    stage.wait_for("the card gone", lambda: not stage.app.shown("overlay"), 20)
+    stayed = time.time() - last
+    stage.measure(stayed_s=stayed)
+    stage.expect(8 <= stayed <= 15, f"gone after {stayed:.1f} s")
+    return f"gone after {stayed:.1f} s"
+
+
+# What the player does next, and how it is said.
+WAYS_OUT = {
+    "click": ("a click of 30 ms", lambda stage: stage.click(*stage.windows[0].over())),
+    "escape": ("Escape", lambda stage: stage.press("escape", hold=0.06)),
+    "other-window": ("another window that comes in front", lambda stage: stage.other()),
+}
+
+
+def time_to_leave(stage, name, way):
+    """Does something, and answers how long the window `name` stayed after it."""
+    WAYS_OUT[way][1](stage)
+    done = time.monotonic()
+    stage.wait_for(f"nothing left over the game after {WAYS_OUT[way][0]}", lambda: not stage.app.shown(name), 2)
+    return time.monotonic() - done
+
+
+def card_hidden_by(way):
+    def hidden(stage):
+        stage.game([CURRENCY])
+        times = []
+        for _ in range(1 if way == "other-window" else 4):
+            card = stage.check()
+            stage.proof(card.rect)
+            stage.pause(0.3)
+            times.append(time_to_leave(stage, "overlay", way))
+        stage.measure(slowest_s=max(times))
+        return f"gone each time, {max(times):.2f} s at most"
+
+    return hidden
+
+
+for _way, (_words, _) in WAYS_OUT.items():
+    case(f"card/hidden-by-{_way}", "the card leaves within 2 seconds", situation=f"A card, then {_words}.")(card_hidden_by(_way))
+
+
+# --- Keys ------------------------------------------------------------------------------------------
+
+
+@case("keys/other-window", "nothing is copied nor shown; the other program receives the key")
+def other_window(stage):
+    """The key of the card pressed while another window is in front."""
+    stage.game([CURRENCY])
+    other = stage.other()
+    key = stage.app.keys["check"]
+    stage.wait_for("the key given back", lambda: desktop.hotkey_is_free(key), 2)
+    reports = len(stage.app.reports())
+    stage.press(key)
+    stage.pause(1)
+    stage.proof()
+    stage.expect(len(stage.app.reports()) == reports, "a card was shown")
+    received = [one for one in other.events(kind="key") if one["down"] and one["vk"] == desktop.virtual_key(key.split("+")[-1])]
+    stage.expect(received, "the other window did not receive the key")
+    stage.expect(not other.events(kind="copy") and not stage.windows[0].events(kind="copy"), "a copy was asked")
+    return "no card, no copy, and the other window had the key"
+
+
+@case("keys/given-back", "every key is free for other programs, then taken again")
+def given_back(stage):
+    """The game leaves the front, then comes back."""
+    game = stage.game()
+    other = stage.other()
+    keys = [key for key in stage.app.keys.values() if key]
+    left = time.monotonic()
+    stage.wait_for("the keys free for the others", lambda: all(map(desktop.hotkey_is_free, keys)), 2)
+    given = time.monotonic() - left
+    stage.proof()
+    stage.front(game)
+    back = time.monotonic()
+    stage.keys_taken()
+    taken = time.monotonic() - back
+    stage.expect(other.hwnd != desktop.foreground(), "the game did not come back")
+    stage.measure(given_back_s=given, taken_again_s=taken)
+    return f"{len(keys)} keys given back in {given:.2f} s, taken again in {taken:.2f} s"
+
+
+# --- The way to the hideout ------------------------------------------------------------------------
+
+
+@contextmanager
+def key_for(stage, action, key):
+    """Another key for this action, during one case."""
+    app = stage.app
+    before = None if app.is_usual(action) else app.keys[action]
+    app.set_key(action, key)
+    try:
+        yield app.keys[action]
+    finally:
+        app.set_key(action, before)
+
+
+def chat(window, after=0):
+    return [one.get("text", one["what"]) for one in window.events(after, "chat")]
+
+
+@case("hideout/command", "the chat opens once, and exactly /hideout is sent")
+def hideout(stage):
+    """The key of the hideout, in the game."""
+    game = stage.game()
+    at = stage.press(stage.app.keys["hideout"])
+    stage.wait_for("a line sent in the chat", lambda: "/hideout" in chat(game) or len(chat(game)) > 1, 3)
+    stage.pause(0.5)
+    stage.proof()
+    stage.expect(chat(game) == ["opened", "/hideout"], f"chat: {chat(game)}")
+    sent = [one["t"] for one in game.events(kind="chat")][-1] - at
+    stage.measure(sent_after_s=sent)
+    return f"/hideout sent {sent:.2f} s after the key"
+
+
+@case("hideout/keys-held", "nothing before the keys are released, then exactly /hideout")
+def hideout_with_keys_held(stage):
+    """Ctrl, Shift and F8 for the hideout, held for almost a second."""
+    with key_for(stage, "hideout", "ctrl+shift+f8") as key:
+        game = stage.game()
+        stage.press(key, hold=0.8)
+        released = time.time()
+        stage.wait_for("a line sent in the chat", lambda: len(chat(game)) > 1, 3)
+        stage.pause(0.3)
+        stage.proof()
+        early = [one for one in game.events(kind="chat") if one["t"] < released - 0.05]
+        stage.expect(not early, "the app wrote while the keys were held")
+        stage.expect(chat(game) == ["opened", "/hideout"], f"chat: {chat(game)}")
+    return "/hideout, once the keys were released"
+
+
+@case("hideout/keys-never-released", "a sentence that says to release them; nothing is written")
+def hideout_with_keys_stuck(stage):
+    """Ctrl, Shift and F8 for the hideout, held for more than two seconds."""
+    with key_for(stage, "hideout", "ctrl+shift+f8") as key:
+        game = stage.game()
+        stage.press(key, hold=2.3)
+        window = stage.wait_for("a sentence", lambda: stage.app.shown("overlay"), 2)
+        stage.pause(0.3)
+        said = stage.app.card_texts()
+        stage.proof(window.rect)
+        stage.expect(not chat(game), f"chat: {chat(game)}")
+        stage.expect("elease" in " ".join(said.values()), f"the card says: {said}")
+    return said["title"]
+
+
+@case("hideout/other-window", "nothing is written, neither in the game nor in the other window")
+def hideout_then_away(stage):
+    """Another window comes in front while the keys of the hideout are still held."""
+    with key_for(stage, "hideout", "ctrl+shift+f8") as key:
+        game = stage.game()
+        other = stage.other()
+        stage.front(game)
+        stage.keys_taken()
+        held = key.split("+")
+        try:
+            for name in held:
+                desktop.key_down(name)
+            stage.pause(0.3)
+            stage.front(other)
+        finally:
+            for name in reversed(held):
+                desktop.key_up(name)
+        stage.pause(1.2)
+        stage.proof()
+        stage.expect(not chat(game) and not chat(other), f"chat of the game: {chat(game)}, of the other: {chat(other)}")
+        written = [one for one in other.events(kind="key") if one["down"] and one["vk"] in (0x0D, 0xE7)]
+        stage.expect(not written, "the other window received what was meant for the game")
+    return "nothing written anywhere"
+
+
+# --- The prices on the screen ----------------------------------------------------------------------
+
+VERSIONS = {"Greater": 2, "Perfect": 3}  # better versions of an orb share its picture
+LABELS = """(() => {
+  const scale = window.devicePixelRatio;
+  return [...document.querySelectorAll("#labels .price")].map((node) => {
+    const { left, top } = node.getBoundingClientRect();
+    return { left: left * scale, top: top * scale, text: node.innerText.trim() };
+  });
+})()"""
+
+
+def show_prices(stage):
+    """Presses the key, and answers how long the prices took."""
+    at = stage.press(stage.app.keys["prices"], hold=0.08)
+    stage.wait_for("something over the game", lambda: stage.app.shown("prices"), 10)
+    seen = time.time() - at
+    stage.pause(0.15)
+    return seen
+
+
+@lru_cache
+def priced_items(app):
+    """`[(name, picture, count, version)]` of items of one case, their prices, and a divine orb."""
+    folder = app.data / "pictures"
+    if not (folder / "index.json").exists():
+        raise NotRun("the app has no picture of the items yet")
+    files = scenes.read_index(folder)
+    sharing = {}
+    for name, file in files.items():
+        sharing.setdefault(file, []).append(name)
+    version = lambda name: VERSIONS.get(name.split(" ")[0], 1)
+    usable = []
+    for name, file in sorted(files.items()):
+        if len({version(other) for other in sharing[file]}) == len(sharing[file]) and Image.open(folder / file).size == (108, 108):
+            usable.append(name)
+    random.Random(7).shuffle(usable)
+    asked = usable[:59]
+    prices = app.main("get_material_prices", names=[*asked, "Divine Orb"])
+    values = {name: line["exalted"] for name, line in prices.items() if line["state"] == "known" and line["exalted"]}
+    if "Divine Orb" not in values:
+        raise NotRun("the price of a Divine Orb is not known")
+    counts = random.Random(8)
+    good = [(name, Image.open(folder / files[name]), counts.choice((1, 3, 7, 12, 20, 48, 135, 469)), version(name)) for name in asked if values.get(name, 0) >= 0.05]
+    if len(good) < 8:
+        raise NotRun(f"only {len(good)} items with a price and a picture")
+    return good, values, values["Divine Orb"]
+
+
+def amounts(text, divine):
+    """What a label is worth, in exalted orbs: two amounts when it says two prices."""
+    found = re.findall(r"([\d.]+) (\w+)", text.replace(",", ""))
+    return [float(number) * (1 if unit == "ex" else divine) for number, unit in found]
+
+
+def stash(stage, wanted=24, rect=None, **options):
+    """Shows a stash and an inventory of real items; answers their places and the prices."""
+    items, values, divine = priced_items(stage.app)
+    items = items[:wanted]
+    area = rect or desktop.primary_screen()
+    in_stash = len(items) * 2 // 3
+    scene, placed = scenes.stash_scene((area.width, area.height), scenes.scattered(items, {"stash": in_stash, "inventory": len(items) - in_stash}))
+    file = stage.folder / "stash.png"
+    scene.save(file, compress_level=1)
+    stage.game(picture=file, rect=rect, **options)
+    # Away from the items: the game would show the description of the one under the cursor.
+    stage.aim((area.left + area.right) / 2, area.top + 20)
+    return placed, values, divine
+
+
+def compare(placed, labels, values, divine, case_side):
+    """Sorts the items: right, wrong price, missed; then the labels on nothing."""
+    right, wrong, missed, left_over = [], [], [], list(labels)
+    for one in placed:
+        near = [label for label in left_over if abs(label["left"] - one.left) < case_side / 4 and abs(label["top"] - one.top) < case_side / 4]
+        if not near:
+            missed.append(one.name)
+            continue
+        left_over.remove(near[0])
+        truth = values[one.name] * one.count
+        said = amounts(near[0]["text"], divine)
+        # Two readings of the prices can be a few minutes apart, and a label is rounded.
+        good = said and min(said) * 0.9 - 0.06 <= truth <= max(said) * 1.1 + 0.06 and "×?" not in near[0]["text"]
+        (right if good else wrong).append(f"{one.name} ×{one.count}: {near[0]['text']} for {truth:.2f} ex")
+    return right, wrong, missed, [label["text"] for label in left_over]
+
+
+def judge_prices(stage, placed, values, divine):
+    seen = show_prices(stage)
+    page = stage.app.page(PRICES)
+    labels = page.evaluate(LABELS)
+    said = page.evaluate("document.getElementById('totals').innerText.replaceAll('\\n', ' · ')")
+    stage.proof()
+    height = stage.windows[0].client.height
+    right, wrong, missed, extra = compare(placed, labels, values, divine, height * scenes.CASE)
+    stage.measure(shown_after_s=seen, right=len(right), wrong=wrong, missed=missed, on_nothing=extra, totals=said)
+    summary = f"{len(right)} right of {len(placed)}, {len(wrong)} wrong, {len(missed)} missed, {len(extra)} on nothing, after {seen:.1f} s"
+    stage.expect(not wrong and not extra and len(missed) <= len(placed) // 10, f"{summary}. {'; '.join(wrong[:3] + missed[:3])} {said if not labels else ''}".strip())
+    return f"{summary}. {said}"
+
+
+@case("prices/labels", "the right price on each item, for the whole stack; at most 1 in 10 missed", app="prices")
+def labels(stage):
+    """A stash and an inventory with 24 items on the whole screen."""
+    return judge_prices(stage, *stash(stage))
+
+
+@case("prices/windowed", "the right price on each item, for the whole stack; at most 1 in 10 missed", app="prices")
+def labels_in_a_window(stage):
+    """The same in a window of 1600 by 900 with a frame."""
+    screen = desktop.primary_screen()
+    left, top = (screen.width - 1600) // 2, (screen.height - 900) // 2
+    return judge_prices(stage, *stash(stage, rect=Rect(left, top, left + 1600, top + 900), mode="windowed"))
+
+
+@case("prices/black", "a sentence that says which display option to choose", app="prices")
+def black(stage):
+    """A game whose picture is black, as in exclusive full screen."""
+    return sentence(stage, "black", "indowed")
+
+
+@case("prices/nothing-priced", "a sentence that says so", app="prices")
+def nothing_priced(stage):
+    """A game that shows no item."""
+    return sentence(stage, "grey", "No item")
+
+
+def sentence(stage, colour, words):
+    stage.game(colour=colour)
+    show_prices(stage)
+    said = stage.app.page(PRICES).evaluate("document.getElementById('totals').innerText.trim()")
+    stage.proof()
+    stage.expect(words in said, f"it says: {said!r}")
+    return said
+
+
+WAYS_OUT["second-press"] = ("the same key again", lambda stage: stage.press(stage.app.keys["prices"], hold=0.08))
+
+
+def prices_hidden_by(way):
+    def hidden(stage):
+        stash(stage, wanted=8)
+        times = []
+        for _ in range(1 if way == "other-window" else 3):
+            show_prices(stage)
+            stage.proof()
+            stage.pause(0.3)
+            times.append(time_to_leave(stage, "prices", way))
+            stage.pause(0.3)
+            stage.expect(not stage.app.shown("prices"), "the prices came back")
+        stage.measure(slowest_s=max(times))
+        return f"gone each time, {max(times):.2f} s at most"
+
+    return hidden
+
+
+for _way, (_words, _) in WAYS_OUT.items():
+    case(f"prices/hidden-by-{_way}", "the prices leave within 2 seconds, and stay away", app="prices", situation=f"Prices on the screen, then {_words}.")(prices_hidden_by(_way))
+
+
+def add_pictures(folder):
+    """One case for each picture of this folder: real screens, whose items nobody listed."""
+    for file in sorted(path for path in Path(folder).iterdir() if path.suffix.lower() in (".jpg", ".jpeg", ".png")):
+        case(f"prices/picture-{file.stem}", "prices on the items: to be judged on the picture", app="prices", situation=f"The picture {file.name}, as large as the screen allows.")(prices_on(file))
+
+
+def prices_on(file):
+    def on_picture(stage):
+        screen = desktop.primary_screen()
+        with Image.open(file) as picture:
+            width, height = picture.size
+        smaller = min(1, screen.width / width, screen.height / height)
+        stage.game(picture=file, rect=Rect(screen.left, screen.top, screen.left + round(width * smaller), screen.top + round(height * smaller)))
+        seen = show_prices(stage)
+        page = stage.app.page(PRICES)
+        labels = page.evaluate(LABELS)
+        said = page.evaluate("document.getElementById('totals').innerText.replaceAll('\\n', ' · ')")
+        stage.proof()
+        stage.measure(shown_after_s=seen, labels=[one["text"] for one in labels], drawn_at=round(smaller, 3))
+        stage.expect(labels, f"no price: {said}")
+        return f"{len(labels)} prices after {seen:.1f} s. {said}"
+
+    return on_picture
+
+
+# --- The panel of the guide ------------------------------------------------------------------------
+
+# Clearfell has a bonus to tick.
+CLEARFELL = '2026/01/02 09:43:{second:02} 1786135093 2caa22d2 [DEBUG Client 4438] Generating level 2 area "G1_2" with seed 25\n'
+_seconds = count()
+BOX = """(() => {
+  const box = document.querySelector("#panel input");
+  if (!box) return null;
+  const { left, top, width, height } = box.getBoundingClientRect(), scale = window.devicePixelRatio;
+  return { x: (left + width / 2) * scale, y: (top + height / 2) * scale, ticked: box.checked };
+})()"""
+
+
+@contextmanager
+def guide_panel(stage, place="top_left"):
+    """The panel, for a player in Clearfell. Answers a function that gives its window."""
+    app = stage.app
+    was_on = app.main("get_guide")["on"]
+    log = stage.folder / "Client.txt"
+    log.write_text("", "utf-8")
+    try:
+        app.main("set_guide_log", path=str(log))
+        app.main("set_guide", on=True)
+        app.main("set_guide_panel", on=True, place=place)
+        with log.open("a", encoding="utf-8", newline="") as lines:
+            lines.write(CLEARFELL.format(second=next(_seconds) % 60))
+        yield lambda: app.shown("guide")
+    finally:
+        app.main("set_guide_panel", on=False, place="middle_left")
+        app.main("set_guide", on=was_on)
+        app.main("set_guide_log", path="")
+
+
+@case("guide/places", "at each place, in the game and close to its edge")
+def guide_places(stage):
+    """The panel at its four places."""
+    with guide_panel(stage) as panel:
+        game = stage.game().client
+        stage.wait_for("the panel", panel, 6)
+        gaps = {}
+        for place in ("top_right", "middle_right", "middle_left", "top_left"):
+            stage.app.main("set_guide_panel", on=True, place=place)
+            stage.pause(0.8)
+            window = stage.wait_for("the panel", panel, 2)
+            rect, unit = window.rect, max(window.scale, game.height / 1080)
+            stage.proof()
+            across = rect.left - game.left if place.endswith("left") else game.right - rect.right
+            down = rect.top - game.top if place.startswith("top") else abs((rect.top + rect.bottom) - (game.top + game.bottom)) / 2
+            gaps[place] = [across, down]
+            stage.expect(game.contains(rect), f"{place}: {tuple(rect)} goes out of the game")
+            near = across <= 40 * unit and (down <= 40 * unit if place.startswith("top") else down <= 3)
+            stage.expect(near, f"{place}: {across} px from the side, {down} px from the top or the middle")
+        stage.measure(gaps_px=gaps, size_px=[rect.width, rect.height])
+    return ", ".join(f"{place} {across:.0f} px from the side" for place, (across, _) in gaps.items())
+
+
+@case("guide/clicks", "a click on a box ticks it and does not reach the game; beside the panel it does")
+def guide_clicks(stage):
+    """A click on a box to tick, on the title of the panel, then beside the panel."""
+    with guide_panel(stage) as panel:
+        game = stage.game()
+        window = stage.wait_for("the panel", panel, 6)
+        page = stage.app.page(GUIDE)
+        box = stage.wait_for("a box to tick", lambda: page.evaluate(BOX), 3)
+        stage.pause(0.5)
+        window = panel()
+        clicks = lambda: len([one for one in game.events(kind="button") if one["down"]])
+
+        stage.click(window.rect.left + box["x"], window.rect.top + box["y"])
+        stage.pause(0.6)
+        after = page.evaluate(BOX)
+        reached = clicks()
+        if after and after["ticked"] != box["ticked"]:  # put back
+            stage.click(window.rect.left + after["x"], window.rect.top + after["y"])
+            stage.pause(0.4)
+        stage.proof(window.rect)
+        stage.expect(after and after["ticked"] != box["ticked"], "the box did not change")
+        stage.expect(reached == 0, "the click on the box also reached the game")
+
+        before = clicks()
+        stage.click(window.rect.left + 8, window.rect.top + 8)
+        stage.pause(0.3)
+        through = clicks() - before
+        before = clicks()
+        stage.click(window.rect.right + 40, window.rect.top + 8)
+        stage.pause(0.3)
+        stage.expect(clicks() == before + 1, "the click beside the panel did not reach the game")
+        stage.expect(desktop.foreground() == game.hwnd, "the game lost the keyboard")
+        stage.measure(click_on_the_title_reaches_the_game=bool(through))
+    return f"the box took its click; the title {'lets it through' if through else 'keeps it'}; beside, the game had it"
+
+
+@case("guide/other-window", "it leaves with the game, and comes back with it")
+def guide_hidden(stage):
+    """Another window comes in front, then the game again."""
+    with guide_panel(stage) as panel:
+        game = stage.game()
+        stage.wait_for("the panel", panel, 6)
+        stage.other()
+        left = time.monotonic()
+        stage.wait_for("the panel gone", lambda: not panel(), 2)
+        gone = time.monotonic() - left
+        stage.front(game)
+        back = time.monotonic()
+        window = stage.wait_for("the panel again", panel, 2)
+        came = time.monotonic() - back
+        stage.pause(0.2)
+        stage.proof(window.rect)
+        stage.measure(gone_after_s=gone, back_after_s=came)
+    return f"gone after {gone:.2f} s, back after {came:.2f} s"

@@ -1,6 +1,6 @@
 # ADR-0003 — Build the overlay with Tauri
 
-- Status: accepted on 2026-12-20
+- Status: accepted on 2026-12-20, completed by ADR-0020 (how long the copy is awaited, how windows are shown)
 - Date: 2026-12-20
 
 ## Context

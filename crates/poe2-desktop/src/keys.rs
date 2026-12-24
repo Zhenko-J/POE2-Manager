@@ -13,7 +13,9 @@ use tauri::{AppHandle, Emitter as _, Manager as _};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt as _, Shortcut};
 
 use crate::{
-    hotkey::{self, default_hotkey, label, parse_free_hotkey, parse_hotkey},
+    engine::Message,
+    hotkey::{self, Usual, label, parse_free_hotkey, parse_hotkey, usual_hotkey},
+    overlay,
     settings::SettingsStore,
     win,
 };
@@ -39,9 +41,23 @@ pub enum Action {
 
 impl Action {
     const ALL: [Self; 4] = [Self::Check, Self::Prices, Self::Army, Self::Hideout];
+
+    /// The key it has until the player chooses another one (ADR-0020).
+    fn usual(self) -> String {
+        usual_hotkey(match self {
+            Self::Check => Usual::Item,
+            Self::Prices => Usual::Screen,
+            Self::Army => Usual::Battle,
+            Self::Hideout => Usual::Hideout,
+        })
+    }
 }
 
-/// The chosen keys, as the settings file keeps them. Only the first one has a default.
+/// What the settings keep when the player wants no key at all.
+const NO_KEY: &str = "";
+
+/// The keys the player changed, as the settings file keeps them: nothing for the usual one,
+/// [`NO_KEY`] for a key taken away.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct KeySettings {
@@ -61,7 +77,15 @@ impl KeySettings {
         *self == Self::default()
     }
 
-    /// The key of `action`.
+    /// The key of `action` in use, usual or not; `None`: the player wants none.
+    fn wanted(&self, action: Action) -> Option<String> {
+        let key = self
+            .get(action)
+            .map_or_else(|| action.usual(), str::to_owned);
+        (key != NO_KEY).then_some(key)
+    }
+
+    /// What the player chose for `action`.
     #[must_use]
     pub fn get(&self, action: Action) -> Option<&str> {
         match action {
@@ -148,15 +172,12 @@ impl Keys {
     /// from the command line and wins for this run. A key that cannot be used is reported in the
     /// settings page, not fatal.
     pub fn start(self: &Arc<Self>, app: &AppHandle, settings: &KeySettings, check: Option<&str>) {
-        for action in Action::ALL {
-            let chosen = match action {
-                Action::Check => Some(
-                    check
-                        .or_else(|| settings.get(action))
-                        .map_or_else(default_hotkey, str::to_owned),
-                ),
-                _ => settings.get(action).map(str::to_owned),
-            };
+        // A key the player chose comes before one the app gives.
+        let mut actions = Action::ALL;
+        actions.sort_by_key(|action| settings.get(*action).is_none());
+        for action in actions {
+            let asked = check.filter(|_| action == Action::Check);
+            let chosen = asked.map(str::to_owned).or_else(|| settings.wanted(action));
             let Some(text) = chosen else { continue };
             let result = parse(action, &text).and_then(|shortcut| {
                 self.refuse_twice(action, &shortcut)?;
@@ -172,7 +193,7 @@ impl Keys {
                 // A key chosen on another keyboard, or a settings file changed by hand.
                 Err(error) => {
                     eprintln!("{error}");
-                    let usual = (action == Action::Check).then(default_hotkey);
+                    let usual = (action == Action::Check).then(|| action.usual());
                     let read = |text: String| hotkey::parse(&text).ok();
                     let Some(shortcut) = usual.or(Some(text)).and_then(read) else {
                         continue;
@@ -181,10 +202,12 @@ impl Keys {
                         action,
                         shortcut,
                         refused: action != Action::Check,
-                        problem: Some(
+                        problem: Some(if error == TWICE {
+                            error
+                        } else {
                             "The key you chose cannot be used with this keyboard: choose another one"
-                                .to_owned(),
-                        ),
+                                .to_owned()
+                        }),
                     }
                 }
             };
@@ -194,10 +217,24 @@ impl Keys {
         self.tell(app, settings);
         let (keys, app) = (Arc::clone(self), app.clone());
         thread::spawn(move || {
+            let (mut before, mut warned) = (false, false);
             loop {
-                if keys.take(&app, win::game_in_front().is_some()) {
+                let in_front = win::game_in_front().is_some();
+                if keys.take(&app, in_front) {
                     keys.tell(&app, &app.state::<Arc<SettingsStore>>().keys());
                 }
+                if in_front && !before {
+                    crate::screen::game_came(&app);
+                    // A key that does nothing would say nothing: tell it once, where it is used.
+                    if let Some(name) = keys.lost().filter(|_| !warned) {
+                        warned = true;
+                        let text = format!(
+                            "Another program uses {name}: choose another key in the settings"
+                        );
+                        overlay::show(&app, &Message::sentence(&text));
+                    }
+                }
+                before = in_front;
                 thread::sleep(LOOK);
             }
         });
@@ -236,6 +273,13 @@ impl Keys {
         news
     }
 
+    /// A key another program holds.
+    fn lost(&self) -> Option<String> {
+        let bound = self.lock();
+        let lost = |one: &&Bound| one.problem.as_deref() == Some(TAKEN);
+        bound.iter().find(lost).map(|one| label(&one.shortcut))
+    }
+
     fn report(&self, action: Action, problem: Option<String>) {
         if let Some(one) = self.lock().iter_mut().find(|one| one.action == action) {
             one.problem = problem;
@@ -247,14 +291,10 @@ impl Keys {
             .lock()
             .iter()
             .any(|one| one.action != action && one.shortcut.id() == shortcut.id());
-        if taken {
-            Err("This key already does something else in the app".to_owned())
-        } else {
-            Ok(())
-        }
+        if taken { Err(TWICE.to_owned()) } else { Ok(()) }
     }
 
-    /// Changes the key of `action`; `None` removes it (the first one goes back to its default).
+    /// Changes the key of `action`: `None` goes back to the usual one, [`NO_KEY`] takes it away.
     /// The former key stays when the new one cannot be used.
     fn change(
         &self,
@@ -263,12 +303,10 @@ impl Keys {
         action: Action,
         key: Option<String>,
     ) -> Result<(), String> {
-        let wanted = match (&key, action) {
-            (None, Action::Check) => Some(default_hotkey()),
-            _ => key.clone(),
-        }
-        .map(|text| parse(action, &text))
-        .transpose()?;
+        let wanted = Some(key.clone().unwrap_or_else(|| action.usual()))
+            .filter(|text| text != NO_KEY)
+            .map(|text| parse(action, &text))
+            .transpose()?;
         if let Some(shortcut) = &wanted {
             self.refuse_twice(action, shortcut)?;
         }
@@ -333,6 +371,8 @@ impl Keys {
     }
 }
 
+/// Why the app refuses a key.
+const TWICE: &str = "This key already does something else in the app";
 /// Why Windows refuses a key.
 const TAKEN: &str = "Another program already uses this key: choose another one";
 
@@ -365,7 +405,7 @@ pub fn get_keys(
     keys.view(&store.keys())
 }
 
-/// Chooses the key of `action`; `None`: no key, or the usual one for the item check.
+/// Chooses the key of `action`; `None`: the usual one, an empty text: none.
 #[tauri::command]
 pub async fn set_key(
     app: AppHandle,
@@ -431,5 +471,27 @@ mod tests {
         assert_eq!(read, settings);
         assert_eq!(read.get(Action::Prices), Some("ctrl+shift+KeyP"));
         assert_eq!(read.get(Action::Check), None);
+    }
+
+    #[test]
+    fn every_action_has_its_own_key_from_the_start_and_can_lose_it() {
+        let mut settings = KeySettings::default();
+        let keys = Keys::default();
+        for action in Action::ALL {
+            let text = settings.wanted(action).expect("a usual key");
+            let one = bound(action, &text);
+            assert!(keys.refuse_twice(action, &one.shortcut).is_ok(), "{text}");
+            keys.lock().push(one);
+        }
+
+        settings.set(Action::Hideout, Some(NO_KEY.to_owned()));
+        let text = serde_json::to_string(&settings).expect("json");
+        let read: KeySettings = serde_json::from_str(&text).expect("read");
+        assert_eq!(read.wanted(Action::Hideout), None);
+        settings.set(Action::Hideout, None);
+        assert_eq!(
+            settings.wanted(Action::Hideout),
+            Some(Action::Hideout.usual())
+        );
     }
 }

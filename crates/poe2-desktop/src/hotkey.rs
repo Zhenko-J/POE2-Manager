@@ -1,4 +1,4 @@
-//! The keys that work while the game is in front (ADR-0014).
+//! The keys that work while the game is in front (ADR-0014, ADR-0020).
 //!
 //! The key that checks an item makes the app send Ctrl+C to the game, so the key held with it
 //! matters: with Ctrl, only "C" is sent; with Shift, Shift is released (virtually) and then
@@ -78,17 +78,38 @@ fn left_of_one() -> Option<Code> {
     }
 }
 
-/// Key that checks an item until another one is chosen: Shift and the key left of 1, or a
-/// function key on the keyboards (British, Swiss, Japanese…) where the library has no name for
-/// it: Shift and another key would write "@" or "!".
+/// What a key does before the player chooses another one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Usual {
+    /// The item under the cursor.
+    Item,
+    /// The prices of the whole screen.
+    Screen,
+    /// The battle on the screen.
+    Battle,
+    /// The way to the hideout.
+    Hideout,
+}
+
+/// Key of `what` until another one is chosen (ADR-0020): keys the game leaves free, and F5, which
+/// other tools use for the hideout too. The item has Shift and the key left of 1, or F6 on the
+/// keyboards (British, Swiss, Japanese…) where the library has no name for that key: Shift and
+/// another key would write "@" or "!".
 #[must_use]
-pub fn default_hotkey() -> String {
-    left_of_one()
-        .map_or_else(
-            || Shortcut::new(None, Code::F6),
-            |key| Shortcut::new(Some(Modifiers::SHIFT), key),
-        )
-        .into_string()
+pub fn usual_hotkey(what: Usual) -> String {
+    let alone = |key| Shortcut::new(None, key);
+    match what {
+        Usual::Item => left_of_one()
+            .filter(|_| !win::writes_quote_with_shift(win::key_left_of_one()))
+            .map_or_else(
+                || alone(Code::F6),
+                |key| Shortcut::new(Some(Modifiers::SHIFT), key),
+            ),
+        Usual::Screen => alone(Code::F2),
+        Usual::Battle => alone(Code::F3),
+        Usual::Hideout => alone(Code::F5),
+    }
+    .into_string()
 }
 
 /// Reads the name of a key, whatever it is used for.
@@ -101,26 +122,24 @@ pub fn parse(text: &str) -> Result<Shortcut, String> {
         .map_err(|error| format!("invalid hotkey \"{text}\": {error}"))
 }
 
+/// Why a key is refused, in the settings.
+const TYPING: &str = "You type with this key: hold Ctrl with it, or use F1 to F11";
+const SYSTEM: &str = "Windows uses this key: choose another one";
+
 /// Refuses what would take a key away from every program.
-fn check_free(text: &str, shortcut: &Shortcut) -> Result<(), String> {
+fn check_free(shortcut: &Shortcut) -> Result<(), String> {
     let (mods, key) = (shortcut.mods, shortcut.key);
     // Any other key (letter, digit, punctuation, Insert/Delete, Space, Enter, arrows…) is used
     // for typing or for a system shortcut (Shift+Insert = paste).
     let may_shift = is_function(key) || key == Code::Backquote || left_of_one() == Some(key);
     if mods.is_empty() && (!is_function(key) || key == Code::F12) {
-        return Err(format!(
-            "hotkey \"{text}\" refused: alone, only F1 to F11 are accepted (the other keys are used for typing)"
-        ));
+        return Err(TYPING.to_owned());
     }
     if mods == Modifiers::SHIFT && !may_shift {
-        return Err(format!(
-            "hotkey \"{text}\" refused: with Shift alone only the key left of 1 and F1 to F12 are accepted (the other keys are used for typing and for system shortcuts)"
-        ));
+        return Err(TYPING.to_owned());
     }
     if mods == Modifiers::CONTROL && RESERVED_KEYS.contains(&key) {
-        return Err(format!(
-            "hotkey \"{text}\" refused: Ctrl+C, V, X, A, Z and Y are used for copy-paste and undo across the whole system"
-        ));
+        return Err(SYSTEM.to_owned());
     }
     Ok(())
 }
@@ -136,11 +155,9 @@ pub fn parse_hotkey(text: &str) -> Result<Shortcut, String> {
         && shortcut.mods != Modifiers::CONTROL
         && shortcut.mods != Modifiers::SHIFT
     {
-        return Err(format!(
-            "hotkey \"{text}\" refused: only \"ctrl+<key>\" and \"shift+<key>\" are accepted (the Ctrl+C sent to the game depends on it)"
-        ));
+        return Err("Here, hold only Ctrl or only Shift".to_owned());
     }
-    check_free(text, &shortcut)?;
+    check_free(&shortcut)?;
     Ok(shortcut)
 }
 
@@ -152,9 +169,7 @@ pub fn parse_hotkey(text: &str) -> Result<Shortcut, String> {
 pub fn parse_free_hotkey(text: &str) -> Result<Shortcut, String> {
     let shortcut = parse(text)?;
     if shortcut.mods.contains(Modifiers::SUPER) {
-        return Err(format!(
-            "hotkey \"{text}\" refused: Windows keeps the shortcuts of its own key"
-        ));
+        return Err(SYSTEM.to_owned());
     }
     let system = [
         Code::F4,
@@ -165,11 +180,9 @@ pub fn parse_free_hotkey(text: &str) -> Result<Shortcut, String> {
         Code::Delete,
     ];
     if shortcut.mods.contains(Modifiers::ALT) && system.contains(&shortcut.key) {
-        return Err(format!(
-            "hotkey \"{text}\" refused: Windows uses it to switch or close windows"
-        ));
+        return Err(SYSTEM.to_owned());
     }
-    check_free(text, &shortcut)?;
+    check_free(&shortcut)?;
     Ok(shortcut)
 }
 
@@ -200,10 +213,15 @@ pub fn label(shortcut: &Shortcut) -> String {
 }
 
 /// Windows' number of a key that writes a character.
-fn virtual_key(code: Code) -> Option<u32> {
+#[must_use]
+pub fn virtual_key(code: Code) -> Option<u32> {
     let name = code.to_string();
-    if let Some(letter) = name.strip_prefix("Key").filter(|rest| rest.len() == 1) {
-        return letter.bytes().next().map(u32::from);
+    let single = ["Key", "Digit"]
+        .into_iter()
+        .find_map(|kind| name.strip_prefix(kind))
+        .filter(|rest| rest.len() == 1);
+    if let Some(sign) = single {
+        return sign.bytes().next().map(u32::from);
     }
     Some(match code {
         Code::Semicolon => 0xBA,
@@ -233,12 +251,20 @@ mod tests {
 
     #[test]
     fn the_default_key_is_valid_on_this_keyboard() {
-        let shortcut = parse_hotkey(&default_hotkey()).expect("default");
+        let shortcut = parse_hotkey(&usual_hotkey(Usual::Item)).expect("default");
         if left_of_one().is_some() {
             assert_eq!(Held::of(&shortcut), Held::Shift);
             assert!(label(&shortcut).starts_with("Shift + "), "{shortcut:?}");
         } else {
             assert_eq!(label(&shortcut), "F6");
+        }
+        for (what, name) in [
+            (Usual::Screen, "F2"),
+            (Usual::Battle, "F3"),
+            (Usual::Hideout, "F5"),
+        ] {
+            let shortcut = parse_free_hotkey(&usual_hotkey(what)).expect(name);
+            assert_eq!(label(&shortcut), name);
         }
     }
 
@@ -268,7 +294,7 @@ mod tests {
             let text = format!("ctrl+{key}");
             for error in [parse_hotkey(&text), parse_free_hotkey(&text)] {
                 let error = error.expect_err(&text);
-                assert!(error.contains("copy-paste"), "{text}: {error}");
+                assert_eq!(error, SYSTEM, "{text}");
             }
         }
     }
@@ -284,7 +310,7 @@ mod tests {
             "shift+enter",
         ] {
             let error = parse_hotkey(text).expect_err(text);
-            assert!(error.contains("F1 to F12"), "{text}: {error}");
+            assert_eq!(error, TYPING, "{text}");
             assert!(parse_free_hotkey(text).is_err(), "{text}");
         }
     }

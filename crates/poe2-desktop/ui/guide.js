@@ -23,13 +23,23 @@ function draw({ guide }) {
 async function refresh() {
   try {
     draw(await invoke("get_guide"));
+    setTimeout(fit); // another area can be as high, with its boxes elsewhere
   } catch (error) {
     console.error("cannot read the guide", error);
   }
 }
 
+/** The app gives the window this height, and lets every click through but those on a box. */
+function fit() {
+  const ticks = [...panel.querySelectorAll("input")].map((box) => {
+    const { left, top, width, height } = box.getBoundingClientRect();
+    return [left - 5, top - 5, width + 10, height + 10];
+  });
+  invoke("fit_guide_panel", { height: Math.ceil(panel.getBoundingClientRect().height), ticks });
+}
+
 // The words change length with the language: the window follows what is shown.
-new ResizeObserver(() => invoke("fit_guide_panel", { height: Math.ceil(panel.getBoundingClientRect().height) })).observe(panel);
+new ResizeObserver(fit).observe(panel);
 startLanguage(invoke);
 window.__TAURI__.event.listen("guide-updated", refresh);
 refresh();

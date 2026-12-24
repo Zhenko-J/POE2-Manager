@@ -3,6 +3,21 @@
 What changes for the player, the newest first. The format follows [Keep a Changelog](https://keepachangelog.com), the
 versions [Semantic Versioning](https://semver.org).
 
+## Not released yet
+
+### In the game
+
+- Every key works from the start: F2 shows the prices, F3 reads a battle, F5 goes to your hideout, and Shift with the key
+  left of 1 still checks an item. Change or remove them in the settings.
+- The card of an item stands beside the panel instead of over it, shows the name at once, and leaves when you move on.
+  It is shorter, and larger on a large screen.
+- The same key pressed twice without letting Shift go now opens the search. A slow game no longer loses the copy.
+- Prices on the largest stash tabs too, larger on a large screen. Nothing is downloaded before you press the key, and one
+  missing picture no longer stops everything.
+- The small panel of the guide lets the clicks go to the game, except on a box to tick.
+- The app says what to do when the game hides it (exclusive full screen) or runs as administrator.
+- What goes wrong is written in `report.txt`, in the app's data folder.
+
 ## 0.1.0 — 2026-12-23
 
 First public version. Almost nothing was tried in the real game yet:

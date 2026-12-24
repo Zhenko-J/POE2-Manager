@@ -18,8 +18,8 @@ function label({ left, top, width, height, text, worth, each }) {
     top: `${top / scale}px`,
     width: `${side}px`,
     height: `${height / scale}px`,
-    // The text stays inside its item, whatever the size of the game.
-    fontSize: `${Math.max(8, Math.min(13, (side * 1.75) / Math.max(6, said.length)))}px`,
+    // The text stays inside its item and grows with it, whatever the size of the game.
+    fontSize: `${Math.max(8, Math.min(side * 0.26, (side * 1.75) / Math.max(6, said.length)))}px`,
   });
   return node;
 }
@@ -42,14 +42,18 @@ function battle({ army, unread }) {
 async function refresh() {
   try {
     const view = await invoke("get_screen_view");
+    // On a large screen the total is as easy to read as on a small one.
+    totals.style.zoom = Math.max(1, Math.min(2.5, window.innerHeight / 1080));
     labels.replaceChildren(...view.labels.map(label));
     totals.replaceChildren(...view.totals.map(totalLine));
     if (view.army) totals.append(...battle(view));
     else if (view.note) totals.append(el("div", "", view.note));
     else {
-      if (view.hours) totals.append(el("div", "warn-text", `These prices are ${view.hours} hours old: poe.ninja did not answer since.`));
-      totals.append(el("div", "muted small", `poe.ninja prices, ${view.league}. Click or Escape to close.`));
+      if (view.hours) totals.append(el("div", "warn-text", `Prices from ${view.hours} hours ago`));
+      totals.append(el("div", "muted small", `poe.ninja · ${view.league}`));
     }
+    // The window is shown once this is done.
+    setTimeout(() => invoke("screen_drawn"));
   } catch (error) {
     console.error("cannot read the prices", error);
   }

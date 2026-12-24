@@ -330,18 +330,20 @@ the source: chosen items, looks by price (stacks by total value), hidden ones. `
 the chosen one, keeps the plan in `loot-filter.json` and is the only code that writes in the game's folder, never over a
 file without our first line. `loot_commands.rs` keeps the prices 30 minutes, apart from the price thread so that an item
 checked in game never waits. Pages: `loot.js`, `loot-look.js` (label sample and look editor).
-**Keys (ADR-0014).** `keys.rs` binds each key to an action and changes it while the app runs; `hotkey.rs` says which keys
-are accepted. An action without a key is off.
+**Keys (ADR-0014, ADR-0020).** `keys.rs` binds each key to an action and changes it while the app runs; `hotkey.rs` says
+which keys are accepted and which one each action has until the player chooses (`usual_hotkey`). The settings keep nothing for
+a usual key, and an empty text for a key taken away.
 
 **Prices on the screen (ADR-0015, optional).** `screen.rs` prepares prices (`poe2_assistant::screen_prices`) and pictures
-in the background once a key is chosen, then one press is one `win::picture_of`, one `Finder::find`, one `ScreenView`
-shown in the window `prices` until the player clicks.
+in the background at the first press of its key, then each time the game comes in front. One press is one
+`win::picture_of`, one `Finder::find` (a second one at half size where the open tab shows nothing: the largest tabs), one
+`ScreenView` shown in the window `prices` until the player moves on. The page says when it is drawn (`screen_drawn`).
 
 **Guide (ADR-0013, optional).** `guide_files.rs` finds the log, reads it from where it was left (the last 64 MB the first
 time) and keeps `guide.json`; it reads nothing while the guide is off. `guide_commands::follow` is a thread that looks at
-the log every second and, every half second, whether the game is in front (`win::game_in_front`: title and edges of the
-window), to show the third window, `guide`, made only when wanted. Pages: `guide.js`, `guide-parts.js` shared with the
-panel (`ui/guide.html`). They send English; the words of the campaign are in the dictionaries of `poe2-lang` (kind `N`).
+the log every second and, more often, whether the game is in front (title and edges of its window), to show the third
+window, `guide`, made only when wanted. The game gets the clicks on it, but those on a box to tick: the page gives their
+places (`fit_guide_panel`). Pages: `guide.js`, `guide-parts.js` shared with the panel (`ui/guide.html`). They send English; the words of the campaign are in the dictionaries of `poe2-lang` (kind `N`).
 **Ask AI (R6, optional).** `ai_commands.rs` gathers the facts (sheet, comparison, tree, upgrades of every slot measured
 once per build, last checked item, stash list), then asks the chosen provider from a blocking task, never from the engine
 thread. `secrets.rs` keeps keys and the ChatGPT session in `ai-secrets.bin`, encrypted by Windows for the account
@@ -440,12 +442,14 @@ read at startup and they changed (a second conversion at startup when a target i
 `.build` path that no longer exists is shown as "Live .build file not found: <path>" in place of the sheet
 (the bars stay usable); switching source polls the file before loading it, so a failure leaves nothing half-done. The page never
 reads the file: the path goes to the app (`std::path::absolute`, size cap in the parser).
-**Overlay** (ADR-0003). One press of the key that checks an item: `capture` lets go of Shift, sends one Ctrl+C to the game,
-waits 150 ms, compares the sequence number of the clipboard and reads the text **once**; the `engine` thread (Lua is not
-`Send`) measures it with `poe2-assistant`; `main` shows the card near the cursor, in a transparent window that takes neither the
-focus nor the clicks, and hides it after 10 s. `win` is the only `unsafe` module. The key accepts Ctrl or Shift alone, or a
-function key, because of that Ctrl+C; `hotkey::default_hotkey` is Shift and the key left of 1, whatever the keyboard, or F6 when
-the library has no name for that key. Every key is bound only while the game is in front (`keys.rs`), so the other programs keep
+**Overlay** (ADR-0003, ADR-0020). One press of the key that checks an item: `capture` lets go of Shift, sends one Ctrl+C
+to the game, waits until the sequence number of the clipboard changes (half a second at most) and reads the text **once**; the
+`engine` thread (Lua is not `Send`) measures it with `poe2-assistant`; `overlay.rs` shows the card in a transparent window that
+takes neither the focus nor the clicks, and hides it when the player moves on. The page gives its height (`fit_card`);
+`place.rs` (pure) says where the card stands and how large it is. Windows over the game are shown by `win::show_over_game`,
+never by Tauri's `show`, which asks for the front. `full_screen.rs` warns in the main window when nothing can be shown over the
+game. What fails goes to `report.txt` in the data folder (`win::report_to`): every `eprintln!` ends there. `win` is the only
+`unsafe` module. The key accepts Ctrl or Shift alone, or a function key, because of that Ctrl+C. Every key is bound only while the game is in front (`keys.rs`), so the other programs keep
 theirs. Pages are static HTML, CSS and JS, text goes through `textContent`, the CSP starts at `default-src 'none'`, and each window
 has its own capability file with the commands it may call.
 **Files the player would miss** (`kept.rs`). Settings, stash list, loot plan, guide and army are each a `KeptFile`: written
@@ -520,7 +524,7 @@ What comes from outside is never trusted:
 | Dev machine | Variable `NoDefaultCurrentDirectoryInExePath=1` defined in the assistant's session: breaks the LuaJIT compilation | Build that fails without a clear message | Documented in `docs/development.md` and CLAUDE.md |
 | `poe2 mcp` | Tool arguments come from an LLM: `load_build` reads any local `.xml` under 10 MB (free path, network/UNC excluded and refused; symbolic links not resolved); PoB2 error messages (Lua trace, local paths) are returned as they are to the client; `rank_slot` blocks the loop ~13 s (one client, sequential, neither cancellation nor progress); the server accepts `tools/call` before `initialize` | Reading of an XML outside the builds folder; client that times out during a ranking | Restrict to PoB2's builds folders (`canonicalize`); truncate errors; long tools outside the read loop if a client asks for it |
 | Builds made on an older passive tree | PoB2 computes them with today's game data: damage, Spirit and resistances differ from what the author saw, and quest rewards (nodes of the tree since 1.0) are missing. The bridge itself is exact: with the PoB2 release of the time it gives the saved numbers (`docs/research/2026-12-22-damage-validation.md`) | Comparing the live character with an old guide misleads | `outdated_tree_alert` warns in the CLI, the MCP server and the sheet; ask for an up-to-date build |
-| `poe2-desktop` | The card of an item was tried in the game on 2026-12-20 (one try); prices, keys, guide, army and screen reading never were (`docs/in-game-checks.md`). The sequence number proves that the clipboard changed, not that the game copied: a clipboard manager that writes within 150 ms would have its text measured. `VK_C` is sent without a scancode. The setup was never run on a PC without the tools of a developer. A folder is typed or pasted: no dialog to pick it | A key without effect, a card about another text | The list of checks of `docs/in-game-checks.md`, then what the first players report |
+| `poe2-desktop` | The card of an item was tried in the game on 2026-12-20 (one try); prices, keys, guide, army and screen reading never were (`docs/in-game-checks.md`). `tools/overlay-bench` tries them on a window that behaves like the game, which proves what Windows does and not what the game does. The sequence number proves that the clipboard changed, not that the game copied: a clipboard manager that writes at that moment would have its text measured. Prices stay up to 20 s after a change of tab with the mouse wheel. The setup was never run on a PC without the tools of a developer. A folder is typed or pasted: no dialog to pick it | A key without effect, a card about another text | The list of checks of `docs/in-game-checks.md`, then what the first players report |
 | `poe2-pob` / `poe2 bis` | PoB2 only equips by itself into an **empty** slot (bug found on 2026-12-20: zero deltas on a complete build, fixed in `poe2_equip_item`, test `pob_equip_occupied`). The best slot is chosen by trying each one (`best_placement`, test `placement_real` on the real PoB2); the report shows the slot replaced and the gain of the others. The slots of an inactive weapon set and inactive slots are excluded (not checked on a build with weapon set 2 or 3 active); a two-handed weapon or dual wielding are not checked. Tree jewel sockets not handled (explicit error). One-handed weapon: PoB2 may place it in a free Weapon 2 (dual wielding, not checked). Name and base of an item shown without filtering control characters; a NaN from PoB2 gives "equivalent". Uniques with `Variant:`/`Version:` evaluated with PoB2's default variant, price matched by name only. Range values at the median. `best_placement` leaves the engine on the build even on failure; partial `SendInput`: C and Ctrl are released on a best-effort basis. Only one PoB2 test binary per process (one integration test per file) | Advice skewed for these slots; wrong variant price | Check on real builds; choose variant and slot explicitly |
 | `poe2-market` (data) | Duplicate currency identifiers: the last one overwrites the others; `ItemOverview::find` returns the first namesake (variants of the same unique not distinguished) | Price of a wrong variant shown | Distinguish by `variant` when a real case appears |
 | `poe2-market` | Unversioned poe.ninja API, no SLA ("breaking changes without notice", their doc); the old endpoint `currencyexchange/overview` already answers 404. The client only caches in memory: a new process makes the requests again (`poe2 price`: up to 10). The ETag is only read on a 200. No SQLite and no GGG fallback (planned, not done). User-Agent without contact (poe.ninja asks for one) | Prices unavailable or client blocked for too many requests | Disk cache and a project contact before a public release; GGG currency exchange fallback if poe.ninja closes |

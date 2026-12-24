@@ -126,7 +126,7 @@ impl StashStore {
         message: &Message,
         build: &str,
     ) -> Result<Option<usize>> {
-        if message.kind == "error" || message.rarity.is_empty() {
+        if message.rarity.is_empty() {
             return Ok(None);
         }
         if u64::try_from(text.len()).unwrap_or(u64::MAX) > MAX_ITEM_BYTES {
@@ -383,7 +383,7 @@ mod tests {
     fn what_is_not_an_item_is_not_saved() {
         let file = TempFile::new("other");
         let (stash, _) = StashStore::open(file.0.clone());
-        let error = Message::error(&anyhow::anyhow!("nothing copied"));
+        let error = Message::sentence("No item under the cursor");
 
         assert_eq!(stash.add(1, "text", &error, "").expect("ignored"), None);
         assert!(!file.0.exists(), "nothing to write");

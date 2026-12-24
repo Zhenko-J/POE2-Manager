@@ -1,6 +1,6 @@
 # ADR-0015 — Prices on the screen from one picture of the game
 
-- Status: accepted on 2026-12-23
+- Status: accepted on 2026-12-23, completed by ADR-0020 (ready from the first press, half-size tabs)
 - Date: 2026-12-23
 
 ## Context

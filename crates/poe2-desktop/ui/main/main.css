@@ -393,6 +393,7 @@ button.cmp-row:hover, button.cmp-row:focus-visible, .cmp-row.selected { border-c
 .key-buttons { display: flex; gap: 8px; flex: none; }
 .key-pick { min-width: 130px; }
 .key-pick.waiting { outline: 2px solid var(--accent); }
+.full-screen-advice { position: fixed; inset: 16px 16px auto; z-index: 10; display: flex; gap: 16px; align-items: center; justify-content: center; padding: 12px 16px; border: 1px solid var(--accent); border-radius: 8px; background: #221d18; font-size: 15px; }
 
 /* Army */
 .tip { padding: 8px 12px; margin-bottom: 8px; border: 1px solid var(--border); border-inline-start: 3px solid var(--accent); border-radius: 6px; background: var(--panel); }

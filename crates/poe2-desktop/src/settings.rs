@@ -148,6 +148,9 @@ pub struct Settings {
     /// Keys chosen by the player.
     #[serde(default, skip_serializing_if = "KeySettings::is_default")]
     pub keys: KeySettings,
+    /// The player looked at the prices on the screen once: they are made ready with the game.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub screen_prices: bool,
     /// Folder of Path of Building 2, when it is not where its installer puts it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pob_folder: Option<String>,
@@ -368,6 +371,24 @@ impl SettingsStore {
     /// The file cannot be written; the in-memory value is then left unchanged.
     pub fn set_keys(&self, keys: KeySettings) -> Result<()> {
         self.update(|settings| settings.keys = keys)
+    }
+
+    /// Whether the player already looked at the prices on the screen.
+    #[must_use]
+    pub fn screen_prices(&self) -> bool {
+        self.lock().screen_prices
+    }
+
+    /// Remembers that the player looks at the prices on the screen; writes the file once.
+    ///
+    /// # Errors
+    ///
+    /// The file cannot be written; the in-memory value is then left unchanged.
+    pub fn use_screen_prices(&self) -> Result<()> {
+        if self.screen_prices() {
+            return Ok(());
+        }
+        self.update(|settings| settings.screen_prices = true)
     }
 
     /// Remembers where PoB2 is and writes the file.

@@ -23,6 +23,7 @@ mod capture;
 mod chances;
 mod craft_commands;
 mod engine;
+mod full_screen;
 mod guide_commands;
 mod guide_files;
 mod hotkey;
@@ -32,7 +33,9 @@ mod language_commands;
 mod loot_commands;
 mod loot_files;
 mod options;
+mod overlay;
 mod pictures;
+mod place;
 mod price_check_commands;
 mod price_commands;
 mod prices;
@@ -55,11 +58,11 @@ use std::{
     process::ExitCode,
     sync::{
         Arc, Mutex,
-        atomic::{AtomicBool, AtomicU64, Ordering},
+        atomic::{AtomicBool, Ordering},
         mpsc::{RecvTimeoutError, Sender},
     },
     thread,
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 use anyhow::{Context, Result};
@@ -69,7 +72,7 @@ use poe2_assistant::{
 };
 use poe2_market::{DEFAULT_USER_AGENT, UreqTransport};
 use poe2_model::AttributeChoice;
-use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, WindowEvent};
 use tauri_plugin_global_shortcut::{Shortcut, ShortcutState};
 
 use crate::{
@@ -82,6 +85,7 @@ use crate::{
     keys::{Action, Keys},
     loot_files::{LOOT_FILE, LootStore},
     options::Options,
+    overlay::Card,
     pictures::{ItemPictures, PICTURES_FOLDER, PobFolder, SharedPictures},
     prices::{PriceAnswer, PriceJob, PriceOptions, PriceRequest},
     secrets::SECRETS_FILE,
@@ -90,23 +94,18 @@ use crate::{
     stash::{STASH_FILE, StashStore},
 };
 
-/// Label of the overlay window declared in `tauri.conf.json`.
-const WINDOW_LABEL: &str = "overlay";
 /// Label of the main window declared in `tauri.conf.json`.
 const MAIN_WINDOW_LABEL: &str = "main";
 /// File of the app's data folder that remembers a pause asked by the trade site.
 const TRADE_PAUSE_FILE: &str = "trade-pause.txt";
+/// What the app reports, in its data folder.
+const REPORT_FILE: &str = "report.txt";
 /// What the overlay says when a second press would open the search.
-const SEARCH_HINT: &str =
-    "Release the keys, then press them again on this item to open the search in your browser";
+const SEARCH_HINT: &str = "Press again: search on the trade site";
 /// Event telling the main window that PoB2 saved a new build.
 const SHEET_UPDATED_EVENT: &str = "sheet-updated";
 /// Event telling the main window that the stash list changed.
 const STASH_UPDATED_EVENT: &str = "stash-updated";
-/// Display time before automatic hiding (the window does not take focus).
-const AUTO_HIDE: Duration = Duration::from_secs(10);
-/// Offset of the window from the cursor, in physical pixels.
-const CURSOR_OFFSET: f64 = 16.0;
 
 /// State shared between the hotkey, the engine and the window.
 struct Shared {
@@ -123,8 +122,6 @@ struct Shared {
     capturing: AtomicBool,
     /// The same for the way to the hideout: two at once would mix their letters in the chat.
     leaving: AtomicBool,
-    /// Number of the last display, so that only the most recent one is hidden.
-    generation: AtomicU64,
 }
 
 /// The key press the overlay is showing. Answers about an older press are dropped.
@@ -137,18 +134,34 @@ struct Shown {
     message: Option<Message>,
     /// Search to open if the same item is pressed again.
     search_url: Option<String>,
-    /// Last time the overlay was shown.
-    at: Option<Instant>,
 }
 
 impl Shown {
-    /// The search to open when `text` is pressed again while the overlay still shows it.
-    fn search_to_open(&self, text: &str) -> Option<String> {
-        let visible = self.at.is_some_and(|at| at.elapsed() < AUTO_HIDE);
-        (visible && self.item_text == text)
-            .then(|| self.search_url.clone())
-            .flatten()
+    /// What pressing on `text` does, its card being still `visible` or not.
+    fn next(&self, text: &str, visible: bool) -> Next {
+        if !visible || self.item_text != text {
+            return Next::Evaluate;
+        }
+        if let Some(url) = &self.search_url {
+            return Next::Open(url.clone());
+        }
+        // Its answer is on its way: starting again would only ask for it twice.
+        match &self.message {
+            Some(message) if !message.is_waiting() => Next::Evaluate,
+            _ => Next::Wait,
+        }
     }
+}
+
+/// What a press on an item does.
+#[derive(Debug, PartialEq, Eq)]
+enum Next {
+    /// A new card.
+    Evaluate,
+    /// Nothing: the card is being completed.
+    Wait,
+    /// The search of the card, in the browser.
+    Open(String),
 }
 
 /// What the overlay receives from the two worker threads.
@@ -255,7 +268,6 @@ impl Shared {
             }
         };
         shown.message = Some(message.clone());
-        shown.at = Some(Instant::now());
         Some(message)
     }
 }
@@ -534,68 +546,9 @@ async fn set_attribute_choice(
     Ok(LiveSourceOutcome { source, warning })
 }
 
-/// Where something `length` long starts, moved back so that it ends before the end of a
-/// screen that starts at `from` and is `available` long.
-fn kept_inside(start: f64, length: u32, from: i32, available: u32) -> f64 {
-    let from = f64::from(from);
-    start
-        .min(from + f64::from(available) - f64::from(length))
-        .max(from)
-}
-
-/// Shows `message` near the cursor and schedules the automatic hiding.
-fn show_message(app: &AppHandle, shared: &Arc<Shared>, message: &Message) {
-    if let (Some(window), Ok(cursor)) =
-        (app.get_webview_window(WINDOW_LABEL), app.cursor_position())
-    {
-        let mut position =
-            PhysicalPosition::new(cursor.x + CURSOR_OFFSET, cursor.y + CURSOR_OFFSET);
-        // The card stays whole near the right and bottom edges of the screen.
-        if let (Ok(Some(screen)), Ok(size), Ok(scale)) = (
-            app.monitor_from_point(cursor.x, cursor.y),
-            window.outer_size(),
-            window.scale_factor(),
-        ) {
-            let (corner, area) = (screen.position(), screen.size());
-            // The size it will have there: another screen can have another scale.
-            let size: PhysicalSize<u32> = size
-                .to_logical::<f64>(scale)
-                .to_physical(screen.scale_factor());
-            position.x = kept_inside(position.x, size.width, corner.x, area.width);
-            position.y = kept_inside(position.y, size.height, corner.y, area.height);
-        }
-        if let Err(error) = window.set_position(position) {
-            eprintln!("cannot position the window : {error}");
-        }
-    }
-    update_message(app, shared, message);
-}
-
-/// Shows `message` where the overlay already is: an answer that arrives later must not
-/// move the text the player is reading.
-fn update_message(app: &AppHandle, shared: &Arc<Shared>, message: &Message) {
-    let Some(window) = app.get_webview_window(WINDOW_LABEL) else {
-        eprintln!("window `{WINDOW_LABEL}` not found");
-        return;
-    };
-    // Generation before the emission: two concurrent messages keep a consistent order.
-    let generation = shared.generation.fetch_add(1, Ordering::SeqCst) + 1;
-    if let Err(error) = app.emit("report", message) {
-        eprintln!("cannot send to the page: {error}");
-    }
-    if let Err(error) = window.show() {
-        eprintln!("cannot show the window : {error}");
-    }
-    let shared = Arc::clone(shared);
-    thread::spawn(move || {
-        thread::sleep(AUTO_HIDE);
-        if shared.generation.load(Ordering::SeqCst) == generation
-            && let Err(error) = window.hide()
-        {
-            eprintln!("cannot hide the window : {error}");
-        }
-    });
-}
+/// Windows drops every key sent to a game that has more rights than the app.
+const OUT_OF_REACH: &str =
+    "The game runs as administrator: start POE2 Manager as administrator too";
 
 /// A key chosen by the player was pressed.
 fn on_key(app: &AppHandle, shared: &Arc<Shared>, shortcut: &Shortcut) {
@@ -603,20 +556,40 @@ fn on_key(app: &AppHandle, shared: &Arc<Shared>, shortcut: &Shortcut) {
     if win::game_in_front().is_none() {
         return;
     }
+    if win::is_exclusive_full_screen() {
+        full_screen::tell(app);
+        return;
+    }
+    if win::game_is_out_of_reach() {
+        overlay::show(app, &Message::sentence(OUT_OF_REACH));
+        return;
+    }
     match app.state::<Arc<Keys>>().action(shortcut) {
-        Some(Action::Check) => on_press(app, shared, Held::of(shortcut)),
-        Some(Action::Prices) => screen::on_press(app),
+        // One thing at a time over the game.
+        Some(Action::Check) => {
+            screen::leave(app);
+            on_press(app, shared, Held::of(shortcut));
+        }
+        Some(Action::Prices) => {
+            overlay::hide(app);
+            screen::on_press(app);
+        }
         Some(Action::Army) => army::on_press(app),
         Some(Action::Hideout) => {
             if shared.leaving.swap(true, Ordering::SeqCst) {
                 return;
             }
             let (app, shared) = (app.clone(), Arc::clone(shared));
+            let key = hotkey::virtual_key(shortcut.key).and_then(|key| u16::try_from(key).ok());
             thread::spawn(move || {
-                let result = win::go_to_hideout();
+                let result = win::go_to_hideout(key);
                 shared.leaving.store(false, Ordering::SeqCst);
                 if let Err(error) = result {
-                    show_message(&app, &shared, &Message::error(&anyhow::Error::msg(error)));
+                    eprintln!("hideout: {error}");
+                    // Not over the program the player went to.
+                    if win::game_in_front().is_some() {
+                        overlay::show(&app, &Message::sentence(&error));
+                    }
                 }
             });
         }
@@ -637,15 +610,18 @@ fn on_press(app: &AppHandle, shared: &Arc<Shared>, held: Held) {
             Ok(text) => {
                 // From here on everything is in English, whatever the language of the game.
                 let read = poe2_lang::to_english(&text);
-                let again = shared.shown().search_to_open(&read.text);
-                match again {
-                    Some(url) => open_search(&app, &shared, &url),
-                    None => evaluate(&app, &shared, read),
+                let visible = app.state::<Arc<Card>>().is_shown();
+                let next = shared.shown().next(&read.text, visible);
+                match next {
+                    Next::Open(url) => open_search(&app, &shared, &url),
+                    Next::Evaluate => evaluate(&app, &shared, read),
+                    Next::Wait => {}
                 }
             }
             Err(error) => {
+                eprintln!("no item read: {error}");
                 shared.begin_press("");
-                show_message(&app, &shared, &Message::error(&anyhow::Error::new(error)));
+                overlay::show(&app, &Message::sentence(&error.to_string()));
             }
         }
     });
@@ -654,12 +630,9 @@ fn on_press(app: &AppHandle, shared: &Arc<Shared>, held: Held) {
 /// Second press on the same item: opens its search in the browser and hides the overlay.
 fn open_search(app: &AppHandle, shared: &Arc<Shared>, url: &str) {
     shared.begin_press("");
-    if let Err(error) = win::open_trade_search(url) {
-        show_message(app, shared, &Message::error(&anyhow::Error::msg(error)));
-    } else if let Some(window) = app.get_webview_window(WINDOW_LABEL)
-        && let Err(error) = window.hide()
-    {
-        eprintln!("cannot hide the window : {error}");
+    match win::open_trade_search(url) {
+        Ok(()) => overlay::hide(app),
+        Err(error) => overlay::show(app, &Message::sentence(&error)),
     }
 }
 
@@ -669,14 +642,13 @@ fn evaluate(app: &AppHandle, shared: &Arc<Shared>, read: poe2_lang::Reading) {
     let text = read.text;
     let press = shared.begin_press(&text);
     shared.pressed().insert(press, text.clone());
-    show_message(app, shared, &Message::info("Evaluating…"));
+    overlay::show(app, &Message::pending(&text));
     if shared
         .requests
         .send(Request::Evaluate { press, text, notes })
         .is_err()
     {
-        let error = anyhow::anyhow!("the PoB2 engine stopped: restart the app");
-        show_message(app, shared, &Message::error(&error));
+        overlay::show(app, &Message::sentence(engine::STOPPED));
     }
 }
 
@@ -724,6 +696,8 @@ fn run() -> Result<()> {
         .manage(Arc::new(loot_commands::LootPrices::default()))
         .manage(Arc::new(Keys::default()))
         .manage(Arc::new(screen::Screen::default()))
+        .manage(Arc::new(Card::default()))
+        .manage(guide_commands::Drawn::default())
         .invoke_handler(tauri::generate_handler![
             get_character_sheet,
             get_target_sheet,
@@ -754,7 +728,9 @@ fn run() -> Result<()> {
             setup::install_update,
             keys::get_keys,
             keys::set_key,
+            overlay::fit_card,
             screen::get_screen_view,
+            screen::screen_drawn,
             screen::get_screen_state,
             guide_commands::get_guide,
             guide_commands::set_guide,
@@ -832,6 +808,10 @@ fn run() -> Result<()> {
                 .app_data_dir()
                 .context("cannot find the app data folder")?
                 .join(SETTINGS_FILE);
+            if let Err(error) = win::report_to(&settings_path.with_file_name(REPORT_FILE)) {
+                eprintln!("cannot keep a report: {error}");
+            }
+            eprintln!("--- POE2 Manager {} starts", env!("CARGO_PKG_VERSION"));
             let (store, warning) = SettingsStore::open(settings_path.clone());
             let store = Arc::new(store);
             let settings = store.all();
@@ -913,7 +893,7 @@ fn run() -> Result<()> {
             }
             guide_commands::follow(handle.clone(), guide);
             // Window transparent to clicks: it never gets in the game's way; it hides itself.
-            if let Some(window) = app.get_webview_window(WINDOW_LABEL) {
+            if let Some(window) = app.get_webview_window(overlay::WINDOW_LABEL) {
                 window.set_ignore_cursor_events(true)?;
             }
             let (message_tx, message_rx) = std::sync::mpsc::channel::<Display>();
@@ -948,7 +928,6 @@ fn run() -> Result<()> {
                 stash,
                 capturing: AtomicBool::new(false),
                 leaving: AtomicBool::new(false),
-                generation: AtomicU64::new(0),
             });
             // A second `set` could only come from `setup` running twice; the first value wins.
             app.state::<Slot<Arc<Shared>>>().set(Arc::clone(&shared));
@@ -957,7 +936,7 @@ fn run() -> Result<()> {
             thread::spawn(move || {
                 for display in message_rx {
                     if let Some(message) = display_shared.receive(display) {
-                        update_message(&display_app, &display_shared, &message);
+                        overlay::update(&display_app, &message);
                     }
                     if display_shared.settings.save_items()
                         && let Err(error) =
@@ -1016,7 +995,6 @@ mod tests {
             stash: Arc::new(StashStore::open(folder.join(STASH_FILE)).0),
             capturing: AtomicBool::new(false),
             leaving: AtomicBool::new(false),
-            generation: AtomicU64::new(0),
         };
         (shared, jobs)
     }
@@ -1045,15 +1023,6 @@ mod tests {
     }
 
     #[test]
-    fn the_card_is_moved_back_into_the_screen_of_the_cursor() {
-        assert!((kept_inside(100.0, 500, 0, 1080) - 100.0).abs() < 1e-9);
-        assert!((kept_inside(900.0, 500, 0, 1080) - 580.0).abs() < 1e-9);
-        // A second screen on the left, and a card larger than it.
-        assert!((kept_inside(-200.0, 460, -1920, 1920) + 460.0).abs() < 1e-9);
-        assert!((kept_inside(-200.0, 3000, -1920, 1920) + 1920.0).abs() < 1e-9);
-    }
-
-    #[test]
     fn the_price_completes_the_verdict_then_the_same_press_opens_the_search() {
         let (shared, jobs) = shared();
         let press = shared.begin_press("ring");
@@ -1061,16 +1030,38 @@ mod tests {
         let verdict = shared.receive(evaluated(press)).expect("verdict");
         assert_eq!(verdict.price.map(|p| p.state), Some(PriceState::Loading));
         assert_eq!(jobs.try_iter().count(), 1, "one price check per press");
-        assert_eq!(shared.shown().search_to_open("ring"), None, "no link yet");
+        assert_eq!(
+            shared.shown().next("ring", true),
+            Next::Wait,
+            "no link yet: asking twice would not bring it sooner"
+        );
 
         let complete = shared.receive(priced(press)).expect("price");
         assert_eq!(complete.title, "Ring", "the verdict stays");
         assert!(complete.hint.is_some());
-        assert_eq!(
-            shared.shown().search_to_open("ring").as_deref(),
-            Some("url")
-        );
-        assert_eq!(shared.shown().search_to_open("other item"), None);
+        let next = |text, visible| shared.shown().next(text, visible);
+        assert_eq!(next("ring", true), Next::Open("url".to_owned()));
+        assert_eq!(next("ring", false), Next::Evaluate);
+        assert_eq!(next("other item", true), Next::Evaluate);
+    }
+
+    #[test]
+    fn an_item_without_a_search_is_looked_at_again_when_pressed_again() {
+        let (shared, _jobs) = shared();
+        let press = shared.begin_press("orb");
+        assert_eq!(shared.shown().next("orb", true), Next::Wait);
+
+        shared.receive(evaluated(press)).expect("verdict");
+        let answer = PriceAnswer {
+            line: PriceLine::known("5 exalted", ""),
+            search_url: None,
+            each: Vec::new(),
+        };
+        shared
+            .receive(Display::Priced(press, answer))
+            .expect("price");
+
+        assert_eq!(shared.shown().next("orb", true), Next::Evaluate);
     }
 
     #[test]

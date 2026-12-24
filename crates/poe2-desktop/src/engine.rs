@@ -24,7 +24,7 @@ use poe2_assistant::{
     chances::CraftPool,
     compare::{Comparison, compare_sheets},
     craft::CraftReport,
-    market::{PriceLine, has_reference_price},
+    market::{PriceLine, PriceState, has_reference_price},
     possible_uniques,
     sheet::CharacterSheet,
     tree_diff::{TreeComparison, compare_trees, single_tree},
@@ -38,6 +38,12 @@ use crate::prices::PriceJob;
 
 /// Maximum number of notes shown under the verdict (the window has a fixed height).
 const MAX_NOTES: usize = 3;
+/// Kind of a message that is one sentence and nothing else.
+const SENTENCE: &str = "sentence";
+/// Said over the game when the calculation cannot answer any more.
+pub const STOPPED: &str = "The calculation stopped: restart POE2 Manager";
+/// Most uniques an unidentified one is said to be: a longer list hides the game.
+const MAX_CANDIDATES: usize = 5;
 
 /// Pause between two polls of the builds folder when no request arrives.
 const BUILD_POLL: Duration = Duration::from_secs(1);
@@ -160,6 +166,8 @@ pub struct Message {
     pub hint: Option<String>,
     /// Set when the item was added to the player's stash list (or could not be).
     pub saved: Option<String>,
+    /// The verdict is still to come.
+    pub waiting: bool,
 }
 
 /// What changes if the item is worn.
@@ -259,15 +267,33 @@ impl Message {
         }
     }
 
-    /// Error message (full chain of causes).
+    /// One sentence and nothing else: what happened, or what to do.
     #[must_use]
-    pub fn error(error: &anyhow::Error) -> Self {
+    pub fn sentence(text: &str) -> Self {
         Self {
-            kind: "error",
-            title: "This did not work".to_owned(),
-            notes: vec![Note::new("bad", format!("{error:#}"))],
-            ..Self::default()
+            kind: SENTENCE,
+            ..Self::info(text)
         }
+    }
+
+    /// The item of `text` before its verdict: its name at once.
+    #[must_use]
+    pub fn pending(text: &str) -> Self {
+        let card = parse_item_header(text).map_or_else(|_| Self::info("…"), |h| Self::item(&h));
+        Self {
+            waiting: true,
+            ..card
+        }
+    }
+
+    /// Whether something is still to come: the verdict, or the price.
+    #[must_use]
+    pub fn is_waiting(&self) -> bool {
+        self.waiting
+            || self
+                .price
+                .as_ref()
+                .is_some_and(|price| price.state == PriceState::Loading)
     }
 
     /// The card of an item, without a verdict yet.
@@ -867,7 +893,10 @@ impl Engine {
     fn evaluate(&self, item_text: &str) -> (Message, Option<PriceJob>) {
         let header = match parse_item_header(item_text) {
             Ok(header) => header,
-            Err(error) => return (Message::error(&error.into()), None),
+            Err(error) => {
+                eprintln!("not an item: {error}");
+                return (Message::sentence(crate::win::NOT_READ), None);
+            }
         };
         // Currency, gems, runes…: nothing to compare with the build, only a price.
         if matches!(header.rarity, Rarity::Other(_)) {
@@ -926,8 +955,10 @@ impl Engine {
         let price = PriceJob::OneOf(names.collect());
         let text = match candidates.len() {
             1 => "Not identified: it can only be this one".to_owned(),
-            count => format!("Not identified: one of these {count}"),
+            count if count <= MAX_CANDIDATES => format!("Not identified: one of these {count}"),
+            count => format!("Not identified: {count} possible, the best for you first"),
         };
+        candidates.truncate(MAX_CANDIDATES);
         let message = Message {
             notes: vec![Note::new("muted", text)],
             candidates,
@@ -941,9 +972,7 @@ impl Engine {
         // The item may still have a price: say why there is no verdict, and go on.
         let card = Message::item(header);
         let without_verdict = |reason: &str| {
-            let reason = reason.lines().next().unwrap_or_default();
-            let text = format!("Not compared with your build: {reason}");
-            let notes = vec![Note::new("muted", text)];
+            let notes = vec![Note::new("muted", reason)];
             (
                 Message {
                     notes,
@@ -954,14 +983,18 @@ impl Engine {
         };
         let Some(evaluator) = &self.evaluator else {
             return match &self.last_error {
-                Some(error) => without_verdict(&format!("{error:#}")),
-                None => without_verdict("no PoB2 build found, save one in PoB2 or pass --build"),
+                Some(error) => {
+                    eprintln!("no build to compare with: {error:#}");
+                    without_verdict("No verdict: your character could not be read")
+                }
+                None => without_verdict("No verdict: add your character in POE2 Manager"),
             };
         };
         match evaluator.evaluate(item_text, self.config.focus) {
             Ok(report) => {
                 let warning = self.last_error.as_ref().map(|error| {
-                    format!("Build not reloaded, compared with the previous one: {error:#}")
+                    eprintln!("the build was not read again: {error:#}");
+                    "Compared with your former save: the last one could not be read".to_owned()
                 });
                 let mut notes = notes(&report.comparison, warning);
                 if report.borrowed {
@@ -975,7 +1008,10 @@ impl Engine {
                 };
                 (message, true)
             }
-            Err(error) => without_verdict(&format!("{error:#}")),
+            Err(error) => {
+                eprintln!("item not compared: {error:#}");
+                without_verdict("No verdict: your character cannot wear it, or it was not read")
+            }
         }
     }
 
@@ -1202,8 +1238,11 @@ pub fn spawn(
                             }));
                         match outcome {
                             Ok((mut message, price)) => {
-                                notes.append(&mut message.notes);
-                                message.notes = notes;
+                                // A sentence says it all: what was not read does not matter.
+                                if message.kind != SENTENCE {
+                                    notes.append(&mut message.notes);
+                                    message.notes = notes;
+                                }
                                 on_message(Evaluation {
                                     press,
                                     message,
@@ -1214,9 +1253,7 @@ pub fn spawn(
                             Err(_) => {
                                 on_message(Evaluation {
                                     press,
-                                    message: Message::error(&anyhow::anyhow!(
-                                        "the PoB2 engine crashed: restart the app"
-                                    )),
+                                    message: Message::sentence(STOPPED),
                                     build: String::new(),
                                     price: None,
                                 });
@@ -1439,13 +1476,13 @@ mod tests {
 
         let rare = evaluate(8, "Rarity: Rare\nDoom Loop\nSapphire Ring");
         assert!(
-            rare.message.notes[0].text.starts_with("Not compared"),
+            rare.message.notes[0].text.starts_with("No verdict"),
             "{rare:?}"
         );
         assert!(rare.price.is_none());
 
         let nonsense = evaluate(9, "hello");
-        assert_eq!(nonsense.message.kind, "error");
+        assert_eq!(nonsense.message.kind, SENTENCE);
     }
 
     #[test]

@@ -10,36 +10,46 @@
     reason = "Win32 calls (SendInput, clipboard, window in front); invariants documented in each block"
 )]
 
-use std::{thread, time::Duration};
+use std::{os::windows::io::IntoRawHandle as _, path::Path, thread, time::Duration};
 
 use windows_sys::Win32::{
-    Foundation::{HWND, LocalFree, POINT, RECT},
+    Foundation::{CloseHandle, HANDLE, HWND, LocalFree, POINT, RECT},
     Graphics::Gdi::{
         BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BitBlt, ClientToScreen, CreateCompatibleBitmap,
         CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC, DeleteObject, GetDC, GetDIBits, HBITMAP, HDC,
         ReleaseDC, SRCCOPY, SelectObject,
     },
-    Security::Cryptography::{
-        CRYPT_INTEGER_BLOB, CRYPTPROTECT_UI_FORBIDDEN, CryptProtectData, CryptUnprotectData,
+    Security::{
+        Cryptography::{
+            CRYPT_INTEGER_BLOB, CRYPTPROTECT_UI_FORBIDDEN, CryptProtectData, CryptUnprotectData,
+        },
+        GetTokenInformation, TOKEN_ELEVATION, TOKEN_QUERY, TokenElevation,
     },
     System::{
+        Console::{STD_ERROR_HANDLE, SetStdHandle},
         DataExchange::{
             CloseClipboard, GetClipboardData, GetClipboardSequenceNumber, OpenClipboard,
         },
         Memory::{GlobalLock, GlobalSize, GlobalUnlock},
         Registry::{HKEY_CURRENT_USER, RRF_RT_REG_SZ, RegGetValueW},
+        Threading::{
+            GetCurrentProcess, OpenProcess, OpenProcessToken, PROCESS_QUERY_LIMITED_INFORMATION,
+        },
     },
     UI::Input::KeyboardAndMouse::{
         GetAsyncKeyState, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP,
-        KEYEVENTF_UNICODE, MAPVK_VK_TO_CHAR, MAPVK_VSC_TO_VK, MapVirtualKeyW, SendInput, VK_C,
-        VK_CONTROL, VK_ESCAPE, VK_LBUTTON, VK_LSHIFT, VK_LWIN, VK_MENU, VK_RBUTTON, VK_RETURN,
-        VK_RSHIFT, VK_RWIN, VK_SHIFT,
+        KEYEVENTF_UNICODE, MAPVK_VK_TO_CHAR, MAPVK_VK_TO_VSC, MAPVK_VSC_TO_VK, MapVirtualKeyW,
+        SendInput, VK_C, VK_CONTROL, VK_ESCAPE, VK_LBUTTON, VK_LEFT, VK_LSHIFT, VK_LWIN, VK_MENU,
+        VK_RBUTTON, VK_RETURN, VK_RIGHT, VK_RSHIFT, VK_RWIN, VK_SHIFT, VkKeyScanW,
     },
     UI::{
-        Shell::ShellExecuteW,
+        Shell::{QUNS_RUNNING_D3D_FULL_SCREEN, SHQueryUserNotificationState, ShellExecuteW},
         WindowsAndMessaging::{
-            FindWindowW, GetClassNameW, GetClientRect, GetForegroundWindow, GetWindowRect,
-            GetWindowTextW, MB_ICONERROR, MB_OK, MessageBoxW, SW_SHOWNORMAL,
+            FindWindowW, GWL_EXSTYLE, GetClassNameW, GetClientRect, GetForegroundWindow,
+            GetWindowLongPtrW, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId,
+            HWND_TOPMOST, MB_ICONERROR, MB_OK, MessageBoxW, SW_HIDE, SW_SHOWNORMAL, SWP_NOACTIVATE,
+            SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SetWindowLongPtrW, SetWindowPos, ShowWindow,
+            WS_EX_TRANSPARENT,
         },
     },
 };
@@ -48,6 +58,9 @@ use poe2_assistant::MAX_ITEM_BYTES;
 use poe2_screen::Picture;
 
 use crate::{capture::Platform, hotkey::Held};
+
+/// Windows did not send the keys to the game.
+const BLOCKED: &str = "Windows blocked the key: press again";
 
 /// Clipboard format "UTF-16 text" (`CF_UNICODETEXT`).
 const CF_UNICODETEXT: u32 = 13;
@@ -64,12 +77,15 @@ fn wide(text: &str) -> Vec<u16> {
 }
 
 fn key_event(vk: u16, flags: u32) -> INPUT {
+    // A game can read the place of the key instead of its number: give both, as a keyboard does.
+    // SAFETY: no pointer argument.
+    let place = unsafe { MapVirtualKeyW(u32::from(vk), MAPVK_VK_TO_VSC) };
     INPUT {
         r#type: INPUT_KEYBOARD,
         Anonymous: INPUT_0 {
             ki: KEYBDINPUT {
                 wVk: vk,
-                wScan: 0,
+                wScan: u16::try_from(place).unwrap_or(0),
                 dwFlags: flags,
                 time: 0,
                 dwExtraInfo: 0,
@@ -80,7 +96,8 @@ fn key_event(vk: u16, flags: u32) -> INPUT {
 
 /// Events (key, release?) of the "copy": only "C" when Ctrl is held
 /// (`shift_to_release` = `None`); otherwise releases the held Shifts (left and/or right, with their
-/// own code), then a full Ctrl+C.
+/// own code), then a full Ctrl+C, and presses those Shifts again: they are still under the
+/// player's finger, and the next press of the same key needs them.
 fn copy_events(shift_to_release: Option<&[u16]>) -> Vec<(u16, bool)> {
     let Some(shifts) = shift_to_release else {
         return vec![(VK_C, false), (VK_C, true)];
@@ -92,6 +109,7 @@ fn copy_events(shift_to_release: Option<&[u16]>) -> Vec<(u16, bool)> {
         (VK_C, true),
         (VK_CONTROL, true),
     ]);
+    events.extend(shifts.iter().map(|vk| (*vk, false)));
     events
 }
 
@@ -137,7 +155,7 @@ impl Platform for WinPlatform {
         };
         if !modifier_down {
             return Err(format!(
-                "{modifier_name} released too early: keep {modifier_name} held until the card appears"
+                "Released too soon: hold {modifier_name} a little longer"
             ));
         }
         let inputs: Vec<INPUT> =
@@ -157,17 +175,27 @@ impl Platform for WinPlatform {
             if sent > 0 {
                 release_injected_keys(size);
             }
-            Err(format!(
-                "SendInput sent only {sent} of {count} events (protected or blocked window)"
-            ))
+            eprintln!("Windows took {sent} of {count} key events");
+            Err(BLOCKED.to_owned())
         }
     }
 
     fn read_text(&self) -> Result<Option<String>, String> {
-        // SAFETY: OpenClipboard(null) associates the clipboard with the current task;
-        // every path below closes it (CloseClipboard) before returning.
-        if unsafe { OpenClipboard(std::ptr::null_mut()) } == 0 {
-            return Err("clipboard busy in another application: press the hotkey again".to_owned());
+        /// A clipboard manager or the game itself can hold it for an instant after a copy.
+        const TRIES: usize = 10;
+        const PAUSE: Duration = Duration::from_millis(20);
+        let mut open = false;
+        for _ in 0..TRIES {
+            // SAFETY: OpenClipboard(null) associates the clipboard with the current task;
+            // every path below closes it (CloseClipboard) before returning.
+            open = unsafe { OpenClipboard(std::ptr::null_mut()) } != 0;
+            if open {
+                break;
+            }
+            thread::sleep(PAUSE);
+        }
+        if !open {
+            return Err("Another program holds the clipboard: press again".to_owned());
         }
         let result = read_unicode_text();
         // SAFETY: the clipboard was opened above by this thread.
@@ -179,6 +207,9 @@ impl Platform for WinPlatform {
         thread::sleep(duration);
     }
 }
+
+/// The clipboard holds something else than an item.
+pub const NOT_READ: &str = "This is not an item the app can read";
 
 /// Reads `CF_UNICODETEXT`. Called with the clipboard open. Read bounded to
 /// `MAX_ITEM_BYTES` according to the real size of the memory block.
@@ -199,7 +230,7 @@ fn read_unicode_text() -> Result<Option<String>, String> {
     // SAFETY: same handle; GlobalLock returns a pointer valid until GlobalUnlock.
     let ptr = unsafe { GlobalLock(handle) }.cast::<u16>();
     if ptr.is_null() {
-        return Err("cannot lock the clipboard".to_owned());
+        return Err(NOT_READ.to_owned());
     }
     let limit = available.min(max_units + 1);
     // SAFETY: the locked block contains `available` u16 units (size given by
@@ -210,11 +241,8 @@ fn read_unicode_text() -> Result<Option<String>, String> {
     // SAFETY: unlocks the lock taken above; `units` is no longer used.
     unsafe { GlobalUnlock(handle) };
     match text {
-        Err(_) => Err("the clipboard contains invalid UTF-16 text".to_owned()),
-        Ok(_) if end > max_units => Err(format!(
-            "clipboard text too long (more than {} KB): this is not an item",
-            MAX_ITEM_BYTES / 1024
-        )),
+        Err(_) => Err(NOT_READ.to_owned()),
+        Ok(_) if end > max_units => Err(NOT_READ.to_owned()),
         Ok(text) => Ok(Some(text)),
     }
 }
@@ -445,6 +473,117 @@ pub fn game_in_front() -> Option<Frame> {
     })
 }
 
+/// Whether the game runs as administrator and the app does not: Windows then drops, without a
+/// word, every key the app sends to it. Only the rights of its process are asked.
+#[must_use]
+pub fn game_is_out_of_reach() -> bool {
+    let Some(window) = game_window() else {
+        return false;
+    };
+    let mut number = 0;
+    // SAFETY: `number` is valid during the call. The process handle, null when refused, is
+    // closed once. `GetCurrentProcess` gives a constant that is never closed.
+    unsafe {
+        GetWindowThreadProcessId(window, &raw mut number);
+        let game = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, number);
+        if game.is_null() {
+            return false;
+        }
+        // A process with more rights than ours does not even let its rights be read.
+        let above = is_elevated(game).unwrap_or(true);
+        CloseHandle(game);
+        above && is_elevated(GetCurrentProcess()) == Some(false)
+    }
+}
+
+/// Whether `process` runs as administrator; `None`: Windows does not say.
+fn is_elevated(process: HANDLE) -> Option<bool> {
+    let mut token: HANDLE = std::ptr::null_mut();
+    let mut answer = TOKEN_ELEVATION::default();
+    let size = u32::try_from(std::mem::size_of::<TOKEN_ELEVATION>()).ok()?;
+    let mut written = 0;
+    // SAFETY: `process` is a live handle; the token is closed once; `answer` has the size given.
+    unsafe {
+        if OpenProcessToken(process, TOKEN_QUERY, &raw mut token) == 0 {
+            return None;
+        }
+        let read = GetTokenInformation(
+            token,
+            TokenElevation,
+            (&raw mut answer).cast(),
+            size,
+            &raw mut written,
+        );
+        CloseHandle(token);
+        (read != 0).then_some(answer.TokenIsElevated != 0)
+    }
+}
+
+/// Whether the program in front has the whole screen to itself: no window can stand over it.
+#[must_use]
+pub fn is_exclusive_full_screen() -> bool {
+    let mut state = 0;
+    // SAFETY: `state` is valid during the call.
+    let failed = unsafe { SHQueryUserNotificationState(&raw mut state) } < 0;
+    !failed && state == QUNS_RUNNING_D3D_FULL_SCREEN
+}
+
+/// Shows a window over the game and leaves the keyboard to the game: Tauri's own `show` asks for
+/// the front.
+pub fn show_over_game(window: HWND) {
+    let flags = SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW;
+    // SAFETY: no pointer; a window closed meanwhile makes the call fail.
+    if unsafe { SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, flags) } == 0 {
+        eprintln!("cannot show a window: {}", std::io::Error::last_os_error());
+    }
+}
+
+/// Hides a window shown by [`show_over_game`].
+pub fn hide_from_game(window: HWND) {
+    // SAFETY: no pointer; the answer only tells whether it was visible.
+    unsafe { ShowWindow(window, SW_HIDE) };
+}
+
+/// Lets the clicks on `window` go to the game under it, or not. The window is layered already:
+/// `set_ignore_cursor_events` made it so.
+pub fn let_clicks_through(window: HWND, through: bool) {
+    let mark = WS_EX_TRANSPARENT as isize;
+    // SAFETY: no pointer; only one flag of the style changes.
+    unsafe {
+        let style = GetWindowLongPtrW(window, GWL_EXSTYLE);
+        let wanted = if through { style | mark } else { style & !mark };
+        if wanted != style {
+            SetWindowLongPtrW(window, GWL_EXSTYLE, wanted);
+        }
+    }
+}
+
+/// Writes what the app reports to `file` from now on: the released app has no console, and
+/// "it does not work" says nothing. Started again when it grows too long.
+///
+/// # Errors
+///
+/// The file cannot be written, or Windows refused.
+pub fn report_to(file: &Path) -> std::io::Result<()> {
+    const LONGEST: u64 = 256 * 1024;
+    if let Some(folder) = file.parent() {
+        std::fs::create_dir_all(folder)?;
+    }
+    let long = std::fs::metadata(file).is_ok_and(|about| about.len() > LONGEST);
+    if long {
+        std::fs::remove_file(file)?;
+    }
+    let file = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(file)?;
+    // SAFETY: the handle is a file open for writing, never closed: it serves until the end.
+    if unsafe { SetStdHandle(STD_ERROR_HANDLE, file.into_raw_handle()) } == 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(())
+}
+
 /// Where the game draws, without its title bar, when it is in front.
 #[must_use]
 pub fn game_drawing() -> Option<Frame> {
@@ -561,10 +700,29 @@ pub fn picture_of(frame: Frame) -> Result<Picture, String> {
     Picture::new(columns, rows, rgba).map_err(|error| error.to_string())
 }
 
-/// Whether the player clicks or presses Escape now.
+/// Places on every keyboard of the keys that walk (W, A, S, D on a US one) and of the inventory
+/// (I): the panels close, or what is on them moves.
+const WALK: [u32; 5] = [0x11, 0x1E, 0x1F, 0x20, 0x17];
+
+/// Whether the player clicked, walked, closed a panel or went to another stash tab with the arrows
+/// since the last call: a quick press can start and end between two looks.
 #[must_use]
 pub fn is_moving_on() -> bool {
-    [VK_LBUTTON, VK_RBUTTON, VK_ESCAPE].into_iter().any(is_down)
+    let pressed = |vk: u16| {
+        // SAFETY: keyboard and mouse state read, no pointer argument.
+        unsafe { GetAsyncKeyState(i32::from(vk)) != 0 }
+    };
+    // Every key is looked at: the call also forgets the presses it tells.
+    let moved = [VK_LBUTTON, VK_RBUTTON, VK_ESCAPE, VK_LEFT, VK_RIGHT]
+        .into_iter()
+        .fold(false, |moved, vk| moved | pressed(vk));
+    let walked = WALK
+        .into_iter()
+        // SAFETY: no pointer argument.
+        .filter_map(|place| u16::try_from(unsafe { MapVirtualKeyW(place, MAPVK_VSC_TO_VK) }).ok())
+        .fold(false, |walked, vk| walked | pressed(vk));
+    // With Ctrl or Alt, it is a key of the app or of the game, not a step.
+    moved || (walked && !is_down(VK_CONTROL) && !is_down(VK_MENU))
 }
 
 /// Windows' number of the key left of 1, which differs from one keyboard to the next.
@@ -574,6 +732,16 @@ pub fn key_left_of_one() -> u32 {
     const PLACE: u32 = 0x29;
     // SAFETY: no pointer argument.
     unsafe { MapVirtualKeyW(PLACE, MAPVK_VSC_TO_VK) }
+}
+
+/// Whether Shift and this key write a quotation mark, as on a Brazilian keyboard: the searches of
+/// the game need it.
+#[must_use]
+pub fn writes_quote_with_shift(key: u32) -> bool {
+    const SHIFT: u32 = 1 << 8;
+    // SAFETY: no pointer argument.
+    let typed = unsafe { VkKeyScanW(u16::from(b'"')) };
+    u32::try_from(typed).is_ok_and(|typed| typed == (key | SHIFT))
 }
 
 /// The character printed on a key.
@@ -591,7 +759,7 @@ const HIDEOUT: &str = "/hideout";
 /// How long the player has to release the keys.
 const RELEASE: Duration = Duration::from_millis(1500);
 /// The game opens and reads its chat line once per picture it draws.
-const CHAT_PAUSE: Duration = Duration::from_millis(60);
+const CHAT_PAUSE: Duration = Duration::from_millis(120);
 
 fn send(inputs: &[INPUT]) -> Result<(), String> {
     let count = u32::try_from(inputs.len()).map_err(|_| "too many input events".to_owned())?;
@@ -602,7 +770,8 @@ fn send(inputs: &[INPUT]) -> Result<(), String> {
     if sent == count {
         Ok(())
     } else {
-        Err("Windows did not let the app write in the game".to_owned())
+        eprintln!("Windows took {sent} of {count} key events");
+        Err(BLOCKED.to_owned())
     }
 }
 
@@ -628,21 +797,25 @@ fn hideout_events() -> Vec<INPUT> {
         .collect()
 }
 
-/// Writes `/hideout` in the chat of the game, once the keys are released.
+/// Writes `/hideout` in the chat of the game, once the keys are released: Ctrl, Shift, Alt, and
+/// `key`, the one pressed with them, which would repeat its letter in the chat.
 ///
 /// # Errors
 ///
 /// The game is not in front, a key stays held, or Windows refused.
-pub fn go_to_hideout() -> Result<(), String> {
+pub fn go_to_hideout(key: Option<u16>) -> Result<(), String> {
     const NOT_IN_FRONT: &str = "The game is not in front";
-    let held = [VK_CONTROL, VK_SHIFT, VK_MENU, VK_LWIN, VK_RWIN];
+    let held: Vec<u16> = [VK_CONTROL, VK_SHIFT, VK_MENU, VK_LWIN, VK_RWIN]
+        .into_iter()
+        .chain(key)
+        .collect();
     let step = Duration::from_millis(20);
     let mut waited = Duration::ZERO;
     if game_window().is_none() {
         return Err(NOT_IN_FRONT.to_owned());
     }
     // Held, they would turn the letters into shortcuts of the game.
-    while held.into_iter().any(is_down) {
+    while held.iter().copied().any(is_down) {
         if waited >= RELEASE {
             return Err("Release the keys to go to your hideout".to_owned());
         }
@@ -748,6 +921,17 @@ mod tests {
     }
 
     #[test]
+    fn a_key_is_sent_with_its_place_on_the_keyboard() {
+        let event = key_event(VK_RSHIFT, 0);
+        // SAFETY: a keyboard event.
+        let place = unsafe { event.Anonymous.ki.wScan };
+        assert_eq!(
+            place, 0x36,
+            "the place of the right Shift on every keyboard"
+        );
+    }
+
+    #[test]
     fn with_shift_each_held_shift_is_released_then_a_full_ctrl_c_is_sent() {
         assert_eq!(
             copy_events(Some(&[VK_RSHIFT])),
@@ -757,9 +941,12 @@ mod tests {
                 (VK_C, false),
                 (VK_C, true),
                 (VK_CONTROL, true),
-            ]
+                (VK_RSHIFT, false),
+            ],
+            "Shift comes back: the same key can be pressed again without letting it go"
         );
         let both = copy_events(Some(&[VK_LSHIFT, VK_RSHIFT]));
         assert_eq!(&both[..2], &[(VK_LSHIFT, true), (VK_RSHIFT, true)]);
+        assert_eq!(&both[6..], &[(VK_LSHIFT, false), (VK_RSHIFT, false)]);
     }
 }

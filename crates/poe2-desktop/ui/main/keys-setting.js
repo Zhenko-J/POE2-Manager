@@ -3,10 +3,10 @@
 import { button, el } from "./dom.js";
 
 const ACTIONS = {
-  check: ["Check the item under the cursor", "Verdict for your character, and price. Press again on the same item to open its search on the trade site."],
-  prices: ["Show prices on the screen", "Writes the price on every item of the open tab and of your inventory, and what they are worth together. One key press, one picture of the game's window: it is read on this computer, then dropped. The first time, the pictures of the priced items are downloaded (about 1,100, one or two minutes)."],
-  army: ["Read the battle on the screen", "Fills in the Army page from the mission or the battlefield you are looking at. One picture of the game's window per key press, read on this computer, then dropped."],
-  hideout: ["Go to your hideout", "Writes /hideout in the chat and nothing else. A message you were typing would be sent: finish it first."],
+  check: ["Check an item", "The item under the cursor. Press again to open its search on the trade site."],
+  prices: ["Prices on the screen", "The open tab and your inventory. The first time takes a minute or two."],
+  army: ["Read a battle", "Fills in the Army page."],
+  hideout: ["Go to your hideout", "Writes /hideout in the chat."],
 };
 // Windows' number of the key: `code` names its place, which is not what is printed on it.
 const KEYS = { 186: "semicolon", 187: "equal", 188: "comma", 189: "minus", 190: "period", 191: "slash", 192: "backquote", 219: "bracketleft", 220: "backslash", 221: "bracketright", 222: "quote", 33: "pageup", 34: "pagedown", 35: "end", 36: "home", 45: "insert", 106: "numpadmultiply", 107: "numpadadd", 109: "numpadsubtract", 110: "numpaddecimal", 111: "numpaddivide", 19: "pause", 145: "scrolllock" };
@@ -22,11 +22,10 @@ export function keyName(event) {
   return [event.ctrlKey && "ctrl", event.altKey && "alt", event.shiftKey && "shift", key].filter(Boolean).join("+");
 }
 
-/** What the prices on the screen are waiting for. */
-function readiness(state) {
-  if (state.state === "preparing") return state.total ? `Getting ready: ${state.done} of ${state.total} pictures` : "Getting ready: reading the prices";
-  if (state.state === "ready") return `Ready: ${state.pictures} pictures, prices of ${state.league}`;
-  return state.state === "failed" ? `Not ready: ${state.reason}` : "";
+/** What the prices on the screen are waiting for, in the words the game shows. */
+function readiness({ state, done, total }) {
+  if (state === "preparing") return total ? `Getting the prices ready: ${Math.floor((done * 100) / total)}%` : "Getting the prices ready…";
+  return state === "failed" ? "The prices did not arrive: press again later" : "";
 }
 
 /**
@@ -43,6 +42,7 @@ export function keysSection(invoke, onKeys) {
     status.textContent = text;
     status.className = `status small${bad ? " error" : ""}`;
   };
+  // `key`: null for the one the app gives, an empty text for none.
   async function choose(action, key) {
     waiting = null;
     try {
@@ -58,20 +58,19 @@ export function keysSection(invoke, onKeys) {
     rows.replaceChildren(
       ...keys.map(({ action, label, usual, problem }) => {
         const [title, about] = ACTIONS[action];
-        const pick = button("action key-pick", waiting === action ? "Press the keys…" : (label ?? "No key"), () => {
+        const pick = button("action key-pick", waiting === action ? "Press a key…" : (label ?? "No key"), () => {
           waiting = waiting === action ? null : action;
-          say(waiting ? "Hold Ctrl or Shift and press a key, or press F1 to F11 alone. Escape: no change." : "");
+          say("");
           show(keys);
           rows.querySelector(".key-pick.waiting")?.focus();
         });
         pick.classList.toggle("waiting", waiting === action);
         pick.setAttribute("aria-label", `Key for: ${title}`);
-        const remove = action === "check" ? button("action quiet", "Usual key", () => choose(action, null)) : button("action quiet", "Remove", () => choose(action, null));
-        remove.hidden = usual;
+        const other = usual ? button("action quiet", "Remove", () => choose(action, "")) : button("action quiet", "Usual key", () => choose(action, null));
         const text = el("div", "key-text", el("div", "key-title", title), el("div", "muted small", about));
         if (problem) text.append(el("div", "status small error", problem));
         if (action === "prices" && label) text.append(ready);
-        return el("div", "key-row", text, el("div", "key-buttons", pick, remove));
+        return el("div", "key-row", text, el("div", "key-buttons", pick, other));
       }),
     );
   }
@@ -109,7 +108,7 @@ export function keysSection(invoke, onKeys) {
     "panel",
     null,
     el("h2", "panel-title", "Keys in the game"),
-    el("p", "muted", "They work while the game is in front. Click a key to change it."),
+    el("p", "muted", "Click a key to change it."),
     rows,
     status,
   );
@@ -119,8 +118,8 @@ export function keysSection(invoke, onKeys) {
       try {
         const keys = await invoke("get_keys");
         show(keys);
-        // The item check always has a key once the app listens to them.
-        return keys.some(({ action, label }) => action === "check" && label);
+        // Every key is listed from the start, but has its name only once the app listens to them.
+        return keys.some(({ label }) => label);
       } catch (error) {
         console.error("cannot read the keys", error);
         return false;

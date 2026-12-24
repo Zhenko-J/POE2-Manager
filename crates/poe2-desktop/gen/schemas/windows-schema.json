@@ -207,6 +207,12 @@
           "markdownDescription": "Enables the find_loot_names command without any pre-configured scope."
         },
         {
+          "description": "Enables the fit_card command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-fit-card",
+          "markdownDescription": "Enables the fit_card command without any pre-configured scope."
+        },
+        {
           "description": "Enables the fit_guide_panel command without any pre-configured scope.",
           "type": "string",
           "const": "allow-fit-guide-panel",
@@ -507,6 +513,12 @@
           "markdownDescription": "Enables the save_loot_plan command without any pre-configured scope."
         },
         {
+          "description": "Enables the screen_drawn command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-screen-drawn",
+          "markdownDescription": "Enables the screen_drawn command without any pre-configured scope."
+        },
+        {
           "description": "Enables the set_ai_key command without any pre-configured scope.",
           "type": "string",
           "const": "allow-set-ai-key",
@@ -685,6 +697,12 @@
           "type": "string",
           "const": "deny-find-loot-names",
           "markdownDescription": "Denies the find_loot_names command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the fit_card command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-fit-card",
+          "markdownDescription": "Denies the fit_card command without any pre-configured scope."
         },
         {
           "description": "Denies the fit_guide_panel command without any pre-configured scope.",
@@ -985,6 +1003,12 @@
           "type": "string",
           "const": "deny-save-loot-plan",
           "markdownDescription": "Denies the save_loot_plan command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the screen_drawn command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-screen-drawn",
+          "markdownDescription": "Denies the screen_drawn command without any pre-configured scope."
         },
         {
           "description": "Denies the set_ai_key command without any pre-configured scope.",

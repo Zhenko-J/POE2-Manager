@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "prices",
-  "description": "Prices drawn over the game: reads what to write and where, and the language; no other command, no file, shell or network access.",
+  "description": "Prices drawn over the game: reads what to write and where, says when it is drawn, and reads the language; no other command, no file, shell or network access.",
   "windows": ["prices"],
-  "permissions": ["core:event:default", "allow-get-screen-view", "allow-get-language", "allow-translate-game-texts"]
+  "permissions": ["core:event:default", "allow-get-screen-view", "allow-screen-drawn", "allow-get-language", "allow-translate-game-texts"]
 }

@@ -1,5 +1,6 @@
 //! Prices drawn over the game: one key press, one picture of the game's window, read on this
-//! computer and dropped (ADR-0015). Off until the player chooses a key for it.
+//! computer and dropped (ADR-0015). Nothing is read nor downloaded before the first press of its key
+//! (ADR-0020).
 
 use std::{
     collections::{BTreeMap, HashMap},
@@ -24,6 +25,7 @@ use tauri::{AppHandle, Emitter as _, Manager as _, PhysicalPosition, PhysicalSiz
 use crate::{
     army::ArmyAnswer,
     keys::{Action, Keys},
+    overlay::set_shown,
     pictures::SharedPictures,
     settings::SettingsStore,
     win,
@@ -41,7 +43,18 @@ const PRICES_LAST: Duration = Duration::from_secs(30 * 60);
 const PRICES_OLD: Duration = Duration::from_secs(2 * 3600);
 /// The prices leave by themselves after this long.
 const SHOWN: Duration = Duration::from_secs(20);
+/// The same for a sentence.
+const SAID: Duration = Duration::from_secs(6);
+/// The same while the prices are on their way: the first time takes a minute or two.
+const WAITED: Duration = Duration::from_secs(180);
+/// The longest the page takes to draw before its window is shown.
+const DRAWN: Duration = Duration::from_millis(1500);
+/// Pictures that may fail without giving up: their items only have no price for now.
+const LOST: usize = 20;
+/// Size of the items in the largest stash tabs.
+const HALF: f32 = 0.5;
 const LOOK: Duration = Duration::from_millis(50);
+const DRAWING: Duration = Duration::from_millis(10);
 /// Sides of a picture of one case, in the game's files.
 const CASE_PIXELS: usize = 104;
 /// Left edge of the inventory from the right of the window, for a window 1080 pixels high.
@@ -51,7 +64,7 @@ const INVENTORY: f32 = 660.0;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Default)]
 #[serde(tag = "state", rename_all = "lowercase")]
 pub enum Readiness {
-    /// No key chosen: nothing is read nor downloaded.
+    /// Its key was never pressed: nothing is read nor downloaded.
     #[default]
     Off,
     /// Prices and pictures are on their way.
@@ -122,6 +135,8 @@ pub struct ScreenView {
     hours: Option<u64>,
     /// Said instead of the prices.
     note: Option<String>,
+    /// The prices are on their way: they take the place of the note when they are there.
+    waiting: bool,
     /// The battle to come, when the key of the army was pressed.
     army: Option<ArmyAnswer>,
     /// Troops whose number could not be read.
@@ -157,31 +172,40 @@ pub struct Screen {
     /// Number of the last display; 0 in `shown`: nothing is shown.
     display: AtomicU64,
     shown: AtomicU64,
+    /// Whether the page drew the last view.
+    drawn: AtomicBool,
 }
 
 fn locked<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Prepares or forgets everything, after the key was chosen or removed.
+/// Forgets everything, once the key was removed.
 pub fn keys_changed(app: &AppHandle) {
     let screen = Arc::clone(&app.state::<Arc<Screen>>());
     let keys = Arc::clone(&app.state::<Arc<Keys>>());
     if keys.label(Action::Prices).is_some() {
-        if locked(&screen.tools).is_none() {
-            prepare(app);
+        return;
+    }
+    *locked(&screen.tools) = None;
+    tell(app, &screen, Readiness::Off);
+    if keys.label(Action::Army).is_none()
+        && let Some(window) = app.get_webview_window(WINDOW_LABEL)
+    {
+        // A window that is never seen would still cost memory while playing.
+        if let Err(error) = window.destroy() {
+            eprintln!("cannot close the prices: {error}");
         }
-    } else {
-        *locked(&screen.tools) = None;
-        tell(app, &screen, Readiness::Off);
-        if keys.label(Action::Army).is_none()
-            && let Some(window) = app.get_webview_window(WINDOW_LABEL)
-        {
-            // A window that is never seen would still cost memory while playing.
-            if let Err(error) = window.destroy() {
-                eprintln!("cannot close the prices: {error}");
-            }
-        }
+    }
+}
+
+/// The game came in front: gets everything ready for a player who uses these prices, so that the
+/// first press answers at once.
+pub fn game_came(app: &AppHandle) {
+    let wanted = app.state::<Arc<Keys>>().label(Action::Prices).is_some()
+        && app.state::<Arc<SettingsStore>>().screen_prices();
+    if wanted && locked(&app.state::<Arc<Screen>>().tools).is_none() {
+        prepare(app);
     }
 }
 
@@ -197,6 +221,10 @@ fn prepare(app: &AppHandle) {
     let screen = Arc::clone(&app.state::<Arc<Screen>>());
     if screen.preparing.swap(true, Ordering::SeqCst) {
         return;
+    }
+    if locked(&screen.tools).is_none() {
+        // Now, not in the thread: the failure of the last time must not be shown again.
+        tell(app, &screen, Readiness::Preparing { done: 0, total: 0 });
     }
     let app = app.clone();
     thread::spawn(move || {
@@ -214,6 +242,9 @@ fn prepare(app: &AppHandle) {
                 };
                 *locked(&screen.tools) = Some(Arc::new(tools));
                 tell(&app, &screen, ready);
+                if let Err(error) = app.state::<Arc<SettingsStore>>().use_screen_prices() {
+                    eprintln!("cannot remember that the prices are used: {error:#}");
+                }
             }
             Err(error) => {
                 let reason = format!("{error:#}");
@@ -234,7 +265,6 @@ fn make_tools(app: &AppHandle, screen: &Screen) -> Result<Tools> {
             tell(app, screen, Readiness::Preparing { done, total });
         }
     };
-    say(0, 0);
     let chosen = app.state::<Arc<SettingsStore>>().prices().league;
     let mut client = NinjaClient::new(UreqTransport::default());
     let league = pick_league(&mut client, chosen.clone())?;
@@ -248,14 +278,23 @@ fn make_tools(app: &AppHandle, screen: &Screen) -> Result<Tools> {
     }
     let total = groups.len();
     let (mut known, mut names) = (Vec::with_capacity(total), Vec::with_capacity(total));
+    let mut lost = 0;
     for (done, group) in groups.into_values().enumerate() {
         if done.is_multiple_of(10) {
             say(done, total);
         }
         let name = [prices.items[group[0]].name.clone()];
         // Locked for one picture only: the pages ask for theirs meanwhile.
-        let Some(bytes) = locked(&pictures).picture(&name)? else {
-            continue;
+        let result = locked(&pictures).picture(&name);
+        let bytes = match result {
+            Ok(Some(bytes)) => bytes,
+            Ok(None) => continue,
+            Err(error) if lost == LOST => return Err(error),
+            Err(error) => {
+                eprintln!("no picture of {}: {error:#}", name[0]);
+                lost += 1;
+                continue;
+            }
         };
         let Ok(picture) = Picture::from_webp(&bytes) else {
             continue;
@@ -289,6 +328,14 @@ pub fn on_press(app: &AppHandle) {
     present(app, frame, move |app| look(app, &shared, frame));
 }
 
+/// Hides what is shown over the game, if anything.
+pub fn leave(app: &AppHandle) {
+    let screen = Arc::clone(&app.state::<Arc<Screen>>());
+    if screen.shown.swap(0, Ordering::SeqCst) != 0 {
+        hide(app);
+    }
+}
+
 /// Shows over the game what `work` answers, or hides what is shown.
 pub fn present(
     app: &AppHandle,
@@ -301,8 +348,13 @@ pub fn present(
         return;
     }
     let app = app.clone();
+    let _ = win::is_moving_on(); // what the player did before does not count
     thread::spawn(move || {
         let view = work(&app);
+        // Items moved since the picture: the prices would be written on the wrong ones.
+        if !view.labels.is_empty() && win::is_moving_on() {
+            return;
+        }
         *locked(&screen.view) = view;
         if let Err(error) = show(&app, &screen, frame) {
             eprintln!("cannot show the prices: {error}");
@@ -310,24 +362,35 @@ pub fn present(
     });
 }
 
+/// What to say while the prices are not there.
+fn not_ready(readiness: &Readiness) -> ScreenView {
+    let text = match readiness {
+        Readiness::Failed { .. } => {
+            return ScreenView::note("The prices did not arrive: press again later".to_owned());
+        }
+        Readiness::Preparing { done, total } if *total > 0 => {
+            format!("Getting the prices ready: {}%", done * 100 / total)
+        }
+        _ => "Getting the prices ready…".to_owned(),
+    };
+    ScreenView {
+        waiting: true,
+        ..ScreenView::note(text)
+    }
+}
+
 /// One picture of the game, read at once.
 fn look(app: &AppHandle, screen: &Screen, frame: win::Frame) -> ScreenView {
     let note = ScreenView::note;
     let Some(tools) = locked(&screen.tools).clone() else {
         prepare(app);
-        return note(match &*locked(&screen.readiness) {
-            Readiness::Failed { reason } => format!("No prices: {reason}"),
-            Readiness::Preparing { done, total } if *total > 0 => {
-                format!("Getting ready: {done} of {total} pictures")
-            }
-            _ => "Getting ready: reading the prices".to_owned(),
-        });
+        return not_ready(&locked(&screen.readiness));
     };
     let chosen = app.state::<Arc<SettingsStore>>().prices().league;
     if tools.chosen != chosen {
         *locked(&screen.tools) = None; // the prices of another league are wrong ones
         prepare(app);
-        return note("Getting ready: reading the prices".to_owned());
+        return not_ready(&Readiness::Off);
     }
     let age = tools.made.elapsed();
     if age > PRICES_LAST {
@@ -351,11 +414,15 @@ fn look(app: &AppHandle, screen: &Screen, frame: win::Frame) -> ScreenView {
 pub fn picture_of(app: &AppHandle, frame: win::Frame) -> Result<Picture, String> {
     /// The windows change on their own thread, then Windows draws the screen again.
     const DRAWN_AGAIN: Duration = Duration::from_millis(60);
-    let ours: Vec<_> = [crate::WINDOW_LABEL, crate::guide_commands::PANEL_LABEL]
-        .into_iter()
-        .filter_map(|label| app.get_webview_window(label))
-        .filter(|window| window.is_visible().unwrap_or(false))
-        .collect();
+    let ours: Vec<_> = [
+        crate::overlay::WINDOW_LABEL,
+        crate::guide_commands::PANEL_LABEL,
+        WINDOW_LABEL,
+    ]
+    .into_iter()
+    .filter_map(|label| app.get_webview_window(label))
+    .filter(|window| window.is_visible().unwrap_or(false))
+    .collect();
     let leave_out = |out: bool| {
         for window in &ours {
             if let Err(error) = window.set_content_protected(out) {
@@ -385,17 +452,55 @@ fn is_item(found: &Found, written: Written) -> bool {
     }
 }
 
+/// An item on the screen, and what is written on it.
+struct Item {
+    found: Found,
+    written: Written,
+    /// Side of the cases there.
+    case: f32,
+}
+
+/// The items on `picture`, drawn at `size` times their usual size.
+fn items(tools: &Tools, picture: &Picture, size: f32) -> Vec<Item> {
+    let case = Finder::case(picture.height) * size;
+    let read = |found: Found| {
+        let written = read_count(picture, (found.left, found.top), case);
+        is_item(&found, written).then_some(Item {
+            found,
+            written,
+            case,
+        })
+    };
+    let found = tools.finder.find(picture, size);
+    found.into_iter().filter_map(read).collect()
+}
+
+/// The part of `picture` left of `edge`.
+fn left_of(picture: &Picture, edge: f32) -> Option<Picture> {
+    let width = (edge.max(0.0) as usize).min(picture.width);
+    let rows = picture.rgba.chunks_exact(picture.width.max(1) * 4);
+    let part = rows.flat_map(|row| &row[..width * 4]).copied().collect();
+    Picture::new(width, picture.height, part).ok()
+}
+
 fn read(tools: &Tools, picture: &Picture) -> ScreenView {
-    let case = Finder::case(picture.height);
     let inventory = picture.width as f32 - INVENTORY * picture.height as f32 / 1080.0;
+    let mut seen = items(tools, picture, 1.0);
+    // The largest tabs draw their items smaller: looked for only where nothing else is.
+    if seen.iter().all(|item| item.found.left >= inventory)
+        && let Some(tab) = left_of(picture, inventory)
+    {
+        seen.extend(items(tools, &tab, HALF));
+    }
     let mut labels = Vec::new();
     let mut sums: HashMap<&'static str, (f64, usize, bool)> = HashMap::new();
-    for found in tools.finder.find(picture, 1.0) {
+    for Item {
+        found,
+        written,
+        case,
+    } in seen
+    {
         let corner = (found.left, found.top);
-        let written = read_count(picture, corner, case);
-        if !is_item(&found, written) {
-            continue;
-        }
         let version = read_version(picture, corner, case);
         let Some((span, rolls)) = price(tools, &found, version) else {
             continue;
@@ -469,15 +574,14 @@ fn price(tools: &Tools, found: &Found, version: u8) -> Option<(Span, bool)> {
 }
 
 fn hide(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window(WINDOW_LABEL)
-        && let Err(error) = window.hide()
-    {
-        eprintln!("cannot hide the prices: {error}");
+    if let Some(window) = app.get_webview_window(WINDOW_LABEL) {
+        set_shown(&window, false);
     }
 }
 
 /// Shows the window over the game until the player moves on.
 fn show(app: &AppHandle, screen: &Arc<Screen>, frame: win::Frame) -> Result<()> {
+    screen.drawn.store(false, Ordering::SeqCst);
     let window = if let Some(window) = app.get_webview_window(WINDOW_LABEL) {
         window
     } else {
@@ -497,31 +601,67 @@ fn show(app: &AppHandle, screen: &Arc<Screen>, frame: win::Frame) -> Result<()> 
         side(frame.bottom - frame.top),
     ))?;
     app.emit_to(WINDOW_LABEL, UPDATED, ())?;
-    window.show()?;
+    let mut start = Instant::now();
+    // The page draws first: the prices of the last time must not flash.
+    while !screen.drawn.load(Ordering::SeqCst) && start.elapsed() < DRAWN {
+        thread::sleep(DRAWING);
+    }
     let number = screen.display.fetch_add(1, Ordering::SeqCst) + 1;
     screen.shown.store(number, Ordering::SeqCst);
-    let start = Instant::now();
+    set_shown(&window, true);
+    start = Instant::now();
     // A click moves items: the prices would then be written on the wrong ones.
     while screen.shown.load(Ordering::SeqCst) == number {
-        if win::is_moving_on() || win::game_in_front().is_none() || start.elapsed() > SHOWN {
+        thread::sleep(LOOK);
+        let (waiting, only_said) = {
+            let view = locked(&screen.view);
+            (view.waiting, view.note.is_some())
+        };
+        let time = match (waiting, only_said) {
+            (true, _) => WAITED,
+            (false, true) => SAID,
+            (false, false) => SHOWN,
+        };
+        if win::is_moving_on() || win::game_in_front().is_none() || start.elapsed() > time {
             let ours = &screen.shown;
             if ours
                 .compare_exchange(number, 0, Ordering::SeqCst, Ordering::SeqCst)
                 .is_ok()
             {
-                window.hide()?;
+                set_shown(&window, false);
             }
             break;
         }
-        thread::sleep(LOOK);
+        if waiting && let Some(view) = progress(app, screen, frame) {
+            if !view.waiting {
+                start = Instant::now();
+            }
+            *locked(&screen.view) = view;
+            app.emit_to(WINDOW_LABEL, UPDATED, ())?;
+        }
     }
     Ok(())
+}
+
+/// What to show now to a player who waits for the prices; `None`: nothing new.
+fn progress(app: &AppHandle, screen: &Screen, frame: win::Frame) -> Option<ScreenView> {
+    if locked(&screen.tools).is_some() {
+        return Some(look(app, screen, frame));
+    }
+    let view = not_ready(&locked(&screen.readiness));
+    (view.note != locked(&screen.view).note).then_some(view)
 }
 
 /// What the window over the game shows.
 #[tauri::command]
 pub fn get_screen_view(screen: tauri::State<'_, Arc<Screen>>) -> ScreenView {
     locked(&screen.view).clone()
+}
+
+/// The page drew the view: its window can be shown.
+#[tauri::command]
+pub fn screen_drawn(screen: tauri::State<'_, Arc<Screen>>) {
+    screen.drawn.store(true, Ordering::SeqCst);
 }
 
 /// How ready the app is to read the screen.
@@ -534,6 +674,27 @@ pub fn get_screen_state(screen: tauri::State<'_, Arc<Screen>>) -> Readiness {
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_player_who_waits_is_told_how_far_it_is() {
+        let said = |readiness| {
+            let view = not_ready(&readiness);
+            assert!(view.waiting, "the prices take its place");
+            view.note.expect("a sentence")
+        };
+        let failed = not_ready(&Readiness::Failed {
+            reason: "https://poe.ninja/x: timeout".to_owned(),
+        });
+        assert!(!failed.waiting, "nothing comes any more");
+        let note = failed.note.expect("a sentence");
+        assert!(!note.contains("http"), "{note}");
+        assert_eq!(said(Readiness::Off), "Getting the prices ready…");
+        let (done, total) = (250, 1000);
+        assert_eq!(
+            said(Readiness::Preparing { done, total }),
+            "Getting the prices ready: 25%"
+        );
+    }
+
     fn found(alike: f32, ahead: f32) -> Found {
         Found {
             id: 0,
@@ -545,6 +706,22 @@ mod tests {
             alike,
             ahead,
         }
+    }
+
+    #[test]
+    fn a_large_tab_is_looked_at_without_the_inventory() {
+        let (width, height) = (6, 2);
+        let rgba = (0..width * height * 4).map(|n| u8::try_from(n).expect("small"));
+        let picture = Picture::new(width, height, rgba.collect()).expect("picture");
+
+        let part = left_of(&picture, 4.6).expect("part");
+        assert_eq!((part.width, part.height), (4, 2));
+        assert_eq!(part.rgba[..16], picture.rgba[..16], "the first row");
+        assert_eq!(part.rgba[16..], picture.rgba[24..40], "the second one");
+        assert!(
+            left_of(&picture, -3.0).is_none(),
+            "a narrow window has no tab"
+        );
     }
 
     #[test]

@@ -1,58 +1,36 @@
 # To check in the real game
 
-The app was tested on samples and public screenshots; almost nothing below was tried in the game yet. Did you try one?
-Open an issue with its number and what you saw, right or wrong.
+Everything shown over the game was tried on a window that behaves like it (`tools/overlay-bench`) and on public
+screenshots. Only the real game can answer what follows. Did you try one? Open an issue with its number and what you saw,
+right or wrong, with the file `report.txt` of `%APPDATA%\dev.poe2manager.desktop`.
 
-Start with the setup of the latest release, or from the sources ([`development.md`](development.md)). The app needs a
-character: save your build once in Path of Building 2, or give the game's `.build` file in **Settings**.
+The game must be windowed or in *Windowed Fullscreen*. The keys below are those the app starts with.
 
-The game must be windowed or in *Windowed Fullscreen*. Any of its languages works: check that the card has no "lines not
-read" note.
+**First, five minutes in your hideout**
+1. Hover a rare of your inventory and press `Shift` + the key left of `1`. Does the card come at once, beside the panel? Does
+   the game do something too with that key? Keep Shift held and press again: does the search open?
+2. Open a currency tab and press `F2`. The first time takes a minute or two. Are the prices on the right
+   cases? Compare the total. Same with a unique tab and a large (quad) tab.
+3. From a town, press `F5`: does it take you to your hideout, without a word left in the chat? Does the game itself use `F5`?
+4. Turn on the small panel of the *Guide* during the campaign. Can you walk and fight through it, and tick a box?
+5. In the game's display options, choose *Fullscreen*, press a key, then look at POE2 Manager: does it say what to change?
 
-**Items**
-1. Hover a unique or a currency, press the key of *Settings > Keys in the game* (Shift + the key left of 1): card and price.
-2. Same on a rare, then press again on it: the search opens in the browser.
-3. *Settings > Prices*: turn on the price search, press on a rare: asking price of similar items.
-4. *Items I checked*: tick the box, press on five items, look at the groups.
-5. Paste the text of *Find items in your game's stash* in the game's search box. Do the right items light up, with a smallest
-   value too? How many characters does the box take?
+**Then, when the occasion comes**
 6. Press on an unidentified unique: is the list right?
-7. Wear a rune or an anointed amulet, then check another item of that slot: the card must say it counts them for both.
+7. Wear a rune or an anointed amulet and check another item of that slot: does the card count them for both?
 8. With the second weapon set active, check a weapon: is it compared with the right one?
+9. *Items I checked*: tick the box, press on five items. Paste the text of *Find items in your game's stash* in the game's search
+   box: do the right items light up? How many characters does the box take?
+10. *Loot filter*: press *Write my filter* and choose the copy in the game's options. Is it accepted? Do dropped orbs have the
+    look of the page? After writing again, is choosing another filter then this one enough?
+11. *Guide*: is the log found by itself? Does the area follow you? Is a permanent bonus ticked by itself, in your language?
+    After another character logs in, is it the right one?
+12. *Army*: `F3` on the battlefield, then on the page of a mission. Are the numbers right? Write down the
+    chance given and what happens.
+13. *Improve an item*: at the Reforging Bench, does a Forgemark keep the side it replaced? Does the *Verisium Anvil* keep the
+    affixes? How much quality does one catalyst add?
+14. Copy a waystone, a tablet and a jewel (Ctrl+Alt+C) and paste them in the workbench: are all the affixes read?
+15. *What to replace*, *Follow a build* and *Price an item*: is the advice sensible, are the listings those of the site?
+16. On a PC that never had the sources: run the setup, start the app without Path of Building 2, follow what Home says.
 
-**Get stronger**
-9. *What to replace*: is the advice sensible for your character?
-10. *Follow a build*: a `poe.ninja/poe2/pob/...` link, a Mobalytics `.build` export, a PoB2 code from Maxroll.
-11. *Improve an item*, other ways: at the Reforging Bench, does a Forgemark keep the side (prefix or suffix) it replaced?
-12. The workbench: does the *Verisium Anvil* keep the affixes? How much quality does one catalyst add? Is the story of an item
-    you made yourself right?
-13. Copy a waystone, a tablet and a jewel (Ctrl+Alt+C) and paste them there: are all the affixes read?
-
-**Prices and loot**
-14. *Price an item* (option on): search one of your rares. Are the listings the same as on the site? Untick a mod, search,
-    then check an item of the same kind in the game: its price must follow your ticks.
-15. *Loot filter*: are your filters in the list, those followed on the site too? Press *Write my filter*, choose the copy in the
-    game's options: does the game accept it without an error message?
-16. In game: do dropped orbs have the look of the page, and does a stack change look with its size? After writing again, is
-    choosing another filter then this one enough for the game to read it again?
-
-**Campaign**
-17. *Guide*: turn it on. Is the log found by itself? Does the area shown follow you within two seconds?
-18. Take a permanent bonus (a campaign boss of the list): is it ticked by itself, in the language of your game?
-19. Turn on the small panel: does it stay over the game without taking the keyboard, and leave when you go to your hideout
-    or to another window? Clicking its box must not move your character.
-20. Change character: is the right one followed after the login?
-
-**Keys and screen**
-21. Choose a key for the prices and one for the hideout. Do they work with the game in front, and only then? Does the hideout
-    key take you there, without a word left in the chat?
-22. Open a currency tab and press the prices key: are the prices on the right cases, at your resolution? Compare the total.
-23. Same with a unique tab, your inventory alone, a half-size (quad) tab. What is missing or wrong?
-24. In exclusive full screen the app must say to choose *Windowed Fullscreen*, not show nothing.
-25. Choose a key for the battles. On the battlefield, then on the page of a mission, press it: are the numbers right?
-26. *Army*: write down the chance the app gives and what happens, for a few battles, fighting as little as you can.
-
-**Setup**
-27. On a PC that never had the sources: run the setup, start the app without Path of Building 2, follow what Home says.
-
-Note what is wrong with the copied item text (Ctrl+C on the item) when an item is misread.
+When an item is misread, add its text (Ctrl+C on the item).
