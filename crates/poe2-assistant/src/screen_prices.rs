@@ -7,7 +7,8 @@ use anyhow::{Context, Result};
 use poe2_market::{NinjaClient, Transport};
 
 use crate::market::{
-    EXCHANGE_CATEGORIES, PriceLine, SMALL_CURRENCY, UNIQUE_CATEGORIES, amount, present,
+    DEAR_CURRENCY, EXCHANGE_CATEGORIES, PriceLine, SMALL_CURRENCY, UNIQUE_CATEGORIES, amount,
+    present,
 };
 
 /// Beyond this ratio, two prices of the same picture are worth telling apart.
@@ -71,12 +72,17 @@ pub fn screen_prices<T: Transport>(
     league: &str,
 ) -> Result<ScreenPrices> {
     let rates = client.currency(league, "Currency")?;
-    let large = rates
+    let rate = rates
         .convert(1.0, &rates.primary, SMALL_CURRENCY)
         .context("poe.ninja gives no rate for the Exalted Orb")?;
+    // Not always the currency of the values: the Standard league counts in exalted orbs.
+    let (large, large_name) = match rates.convert(1.0, DEAR_CURRENCY, SMALL_CURRENCY) {
+        Ok(divine) => (divine, DEAR_CURRENCY.to_owned()),
+        Err(_) => (rate, rates.primary.clone()),
+    };
     let mut items: BTreeMap<String, NamedPrice> = BTreeMap::new();
     let mut add = |name: String, value: f64, unique: bool| {
-        let value = value * large;
+        let value = value * rate;
         let span = Span {
             low: value,
             high: value,
@@ -102,7 +108,7 @@ pub fn screen_prices<T: Transport>(
     Ok(ScreenPrices {
         items: items.into_values().collect(),
         large,
-        large_name: rates.primary.clone(),
+        large_name,
     })
 }
 
@@ -154,7 +160,7 @@ impl ScreenPrices {
         };
         PriceLine {
             exalted: Some(exalted),
-            divine: Some(large),
+            divine: (self.large_name == DEAR_CURRENCY).then_some(large),
             ..PriceLine::known(&headline, detail)
         }
     }
@@ -233,6 +239,47 @@ mod tests {
             (4000.0, "20 div"),
         ] {
             assert_eq!(prices.short(value), text);
+        }
+    }
+
+    /// The same prices for every category: `currency` is what poe.ninja counts in.
+    struct Everywhere(&'static str);
+
+    impl Transport for Everywhere {
+        fn get(
+            &self,
+            _: &str,
+            _: Option<&str>,
+        ) -> Result<poe2_market::HttpResponse, poe2_market::MarketError> {
+            Ok(poe2_market::HttpResponse {
+                status: 200,
+                etag: None,
+                body: self.0.to_owned(),
+            })
+        }
+    }
+
+    #[test]
+    fn a_large_price_is_in_divine_orbs_whatever_the_league_counts_in() {
+        let in_divine = r#"{"core":{"primary":"divine"},"items":[
+            {"id":"divine","name":"Divine Orb"},{"id":"exalted","name":"Exalted Orb"},{"id":"chaos","name":"Chaos Orb"}],
+            "lines":[{"id":"divine","name":"Divine Orb","primaryValue":1.0},{"id":"exalted","name":"Exalted Orb","primaryValue":0.05},
+                {"id":"chaos","name":"Chaos Orb","primaryValue":0.2}]}"#;
+        let in_exalted = r#"{"core":{"primary":"exalted"},"items":[
+            {"id":"divine","name":"Divine Orb"},{"id":"exalted","name":"Exalted Orb"},{"id":"chaos","name":"Chaos Orb"}],
+            "lines":[{"id":"divine","name":"Divine Orb","primaryValue":20.0},{"id":"exalted","name":"Exalted Orb","primaryValue":1.0},
+                {"id":"chaos","name":"Chaos Orb","primaryValue":4.0}]}"#;
+        for answers in [in_divine, in_exalted] {
+            let mut client = NinjaClient::new(Everywhere(answers));
+            let prices = screen_prices(&mut client, "L").expect("prices");
+            let chaos = prices.named("Chaos Orb").expect("chaos").span;
+
+            assert!((chaos.low - 4.0).abs() < 1e-9 && chaos.is_exact());
+            assert!((prices.large - 20.0).abs() < 1e-9);
+            assert_eq!(prices.short(chaos.low * 220.0), "44 div");
+            let line = prices.line(chaos.low * 220.0, "");
+            assert_eq!(line.headline, "44 divine");
+            assert!((line.divine.expect("divine") - 44.0).abs() < 1e-9);
         }
     }
 

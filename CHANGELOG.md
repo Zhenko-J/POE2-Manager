@@ -49,6 +49,8 @@ versions [Semantic Versioning](https://semver.org).
   (one in five was not), and fewer orbs are missed. A rare ring no longer gets the price of a plain one,
   what you wear is no longer in the total, and an item worth a Divine Orb stands out.
 - The prices come in a league where a whole kind of unique item has nothing for sale: the app gave none at all.
+- Prices of the leagues that count in exalted orbs, Standard among them: large ones are said in divine orbs, and the total of the
+  stash is right. It was given as many divine orbs as there were exalted ones.
 - Nothing is downloaded before you press the key of the prices, and one missing picture no longer stops everything.
 - The small panel of the guide lets the clicks go to the game, except on a box to tick.
 - The app says what to do when the game hides it (exclusive full screen) or runs as administrator.
