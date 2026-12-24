@@ -7,14 +7,24 @@ versions [Semantic Versioning](https://semver.org).
 
 ### The app
 
-- Your character and the build you want are side by side on one page. Paste anything in either: a Path of Building code, a
-  pobb.in or poe.ninja link, or choose a file. No folder to find, no order to follow.
+- **A simpler app.** Seven words in the menu instead of seven sections and a column of numbers. Home puts your character facing
+  the build you follow, and says the one thing to do next.
+- Two thirds of the text is gone. A picture, a number or a word says it; what is still worth knowing is under a "?".
+- Your character and the build you want are side by side on one page, *Compare*. Paste anything in either: a Path of Building
+  code, a pobb.in or poe.ninja link, or choose a file. No folder to find, no order to follow.
 - The target can be opened without a character.
 - The comparison says what to change first: each item of the target is tried on your character. The ones that would make you
   weaker today, or that you cannot wear yet, are set apart.
 - Each item of the target shows which of its mods you already have, and your resistances before and after.
 - A guide with several steps lets you choose the one to compare with.
 - When a code or a link cannot be read, one sentence says what to do.
+- The items you check in the game have a word of their own in the menu, *Stash*, in place of *Items I checked*: pictures,
+  prices, their total, and a filter.
+- Pages have shorter names: *Find better*, *Craft*, *Price check*. The campaign, the loot filter, the army
+  and the AI are together under *More*.
+- Settings show what matters; the rest is under *Advanced*. No key and no account is needed.
+- Choose an item on a strip of pictures, always in view.
+- Everything can be used with the keyboard, down to a window 900 pixels wide.
 
 ### In the game
 

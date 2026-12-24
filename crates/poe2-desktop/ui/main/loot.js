@@ -1,9 +1,11 @@
-// Loot filter tab: looks by price, items chosen one by one, and the rules of the player's own
+// Loot filter page: looks by price, items chosen one by one, and the rules of the player's own
 // filter. The app writes a copy; the player's file is never changed (ADR-0012).
 
-import { button, el } from "./dom.js";
+import { button, el, failed, fold, help, iconButton, loading, note, segments, swap, tip } from "./dom.js";
+import { ago } from "./format.js";
+import { icon } from "./icons.js";
 import { closest } from "./language.js";
-import { extras, lookEditor, option, sample } from "./loot-look.js";
+import { extras, lookEditor, option, redraw, sample } from "./loot-look.js";
 
 const TYPING_MS = 250;
 const SAVE_MS = 500;
@@ -13,6 +15,7 @@ const ITEMS_SHOWN = 60;
 const HIDDEN = "hide";
 /** An item to show each look with, from the dearest look to the cheapest. */
 const SAMPLES = ["Mirror of Kalandra", "Divine Orb", "Chaos Orb", "Exalted Orb", "Regal Orb", "Orb of Transmutation"];
+const IN_THE_GAME = "In the game: Options, Game, then choose this filter. Already chosen? Choose another one, then this one again.";
 
 const failure = (error) => String(error).slice(0, 300);
 
@@ -31,7 +34,13 @@ function ruleTitle(rule) {
   return words.join(" · ") || rule.note || rule.conditions.join(", ") || "*";
 }
 
-/** Creates the tab. `invoke` calls a Tauri command. */
+/** A text the page must not translate: a file, a rule of the player. */
+function asWritten(node) {
+  node.translate = false;
+  return node;
+}
+
+/** Creates the page. `invoke` calls a Tauri command. */
 export function createLoot(invoke) {
   let view = null; // what get_loot_filter answered
   let plan = null;
@@ -43,17 +52,26 @@ export function createLoot(invoke) {
   let latestSort = 0;
   let latestRules = 0;
   let latestFind = 0;
+  let made = null; // the copy written last: { name, when }
+  let unwritten = false; // choices changed since, during this visit
+  let writing = false;
+  let problem = ""; // why the choices or the copy could not be written
 
-  const root = el("div", "loot-tab");
-  const filterPanel = el("section", "panel");
+  const root = el("div", "loot-tab stack");
+  const filterBox = el("div", "row loot-source");
+  const folderBox = el("div", "loot-folder");
+  const writeStatus = el("div", "row loot-state");
+  const doneBox = el("div");
   const pricePanel = el("section", "panel");
-  const ownPanel = el("section", "panel");
-  const rulesPanel = el("section", "panel");
-  const writePanel = el("section", "panel loot-write");
   const priceStatus = el("p", "status");
-  const writeStatus = el("p", "status");
   const write = button("action primary", "Write my filter", writeFilter);
-  writePanel.append(el("div", "setting-row", write, writeStatus));
+  const topPanel = el("section", "panel loot-top", el("div", "row", filterBox, el("div", "row loot-write", writeStatus, write)), folderBox, doneBox);
+  const ownCount = el("span", "guide-count");
+  const ownFold = fold("Always show, always hide");
+  const rulesFold = fold("Rules of your filter");
+  const folderFold = fold("Folder of your filters");
+  ownFold.firstChild.append(ownCount);
+  const morePanel = el("section", "panel loot-more", ownFold, rulesFold, folderFold);
 
   const say = (node, text, kind = "") => {
     node.textContent = text;
@@ -64,62 +82,78 @@ export function createLoot(invoke) {
     try {
       await invoke("save_loot_plan", { plan });
     } catch (error) {
-      say(writeStatus, failure(error), "error");
+      drawState(failure(error));
     }
   }, SAVE_MS);
   const sortAgain = calm(sort, TYPING_MS);
 
   function changed({ prices = false } = {}) {
     save();
+    unwritten = true;
+    if (!writing) drawState();
     if (prices && piles) sortAgain();
   }
 
   async function start() {
-    root.replaceChildren(el("div", "empty", "Looking for your filters…"));
+    swap(root, loading("Looking for your filters…"));
     try {
       language = (await invoke("get_language").catch(() => null)) ?? closest(navigator.languages);
       take(await invoke("get_loot_filter"));
     } catch (error) {
-      started = false; // tried again when the tab is opened again
-      root.replaceChildren(el("div", "empty error-card", failure(error)));
+      started = false; // tried again when the page is opened again
+      swap(root, failed(failure(error), button("action", "Try again", open)));
     }
+  }
+
+  function open() {
+    started = true;
+    start();
   }
 
   function take(answer) {
     view = answer;
     plan = answer.plan;
-    root.replaceChildren(filterPanel, pricePanel, ownPanel, rulesPanel, writePanel);
+    made = answer.made;
     write.disabled = !view.found;
-    if (!view.found) say(writeStatus, "Choose the folder of your filters first, at the top of this page.", "warn");
+    swap(root, topPanel, pricePanel, morePanel);
     drawFilter();
+    drawState();
     drawPrices();
     drawOwn();
     loadRules();
-    if (view.made) sayMade(view.made);
   }
 
   // --- The player's filter ---
 
-  function drawFilter(problem = "") {
+  function sourcePicker() {
     const picker = el("select", "action");
     picker.id = "loot-source";
-    picker.append(option("", "None: only the rules made here"));
-    for (const source of view.sources) {
-      const node = option(source.id, source.name);
-      node.translate = false;
-      picker.append(node);
-    }
+    picker.dataset.key = "source";
+    picker.append(option("", "None: only the rules made here"), ...view.sources.map((source) => asWritten(option(source.id, source.name))));
     picker.value = plan.source ?? "";
-    const gone = plan.source && picker.value !== plan.source;
-    if (gone) picker.value = "";
     picker.addEventListener("change", () => {
       plan.source = picker.value || null;
       changed();
       drawFilter();
       loadRules();
     });
-    const label = el("label", "muted", "Start from this filter");
+    return picker;
+  }
+
+  function drawFilter(refused = "") {
+    const picker = sourcePicker();
+    const gone = plan.source && picker.value !== plan.source;
+    if (gone) picker.value = "";
+    const label = el("label", "loot-name", "Your loot filter");
     label.htmlFor = picker.id;
+    const parts = [label, picker];
+    if (!plan.source) parts.push(help("Without a filter to start from, the items not listed here keep the look of the game."));
+    parts.push(iconButton("refresh", "Look again", async () => {
+      await start();
+      root.querySelector("#loot-source")?.focus(); // the button pressed is gone
+    }), el("span", "muted small", "Your own file is never changed."));
+    if (gone) parts.push(el("span", "gap", "The filter you chose is not in the folder any more."));
+    redraw(filterBox, ...parts);
 
     const folder = el("input", "text-input");
     folder.value = view.folder;
@@ -132,23 +166,15 @@ export function createLoot(invoke) {
         drawFilter(failure(error));
       }
     };
-    const place = el(
-      "details",
-      "",
-      el("summary", "muted", "Folder of your filters"),
+    const row = [
       el("div", "setting-row", folder, button("action", "Use this folder", () => setFolder(folder.value)), button("action", "The game's folder", () => setFolder(""))),
-    );
-    place.open = !view.found || Boolean(problem);
-    filterPanel.replaceChildren(
-      el("h2", "panel-title", "Your loot filter"),
-      el("p", "muted", "The app adds its rules in front of a copy of your filter. Your own file is never changed."),
-      el("div", "setting-row", label, picker, button("action", "Look again", start)),
-    );
-    if (!view.found) filterPanel.append(el("p", "gap", "This folder does not exist on this computer: start the game once, or choose another folder."));
-    else if (gone) filterPanel.append(el("p", "gap", "The filter you chose is not in the folder any more."));
-    else if (!plan.source) filterPanel.append(el("p", "muted small", "Without a filter to start from, the items not listed here keep the look of the game."));
-    if (problem) filterPanel.append(el("p", "status error", problem));
-    filterPanel.append(place);
+      ...(refused ? [el("p", "status error", refused)] : []),
+    ];
+    // Nothing can be written without it: it comes first then.
+    folderFold.hidden = !view.found;
+    swap(folderBox, ...(view.found ? [] : [el("p", "gap row", icon("warning"), el("span", "", "This folder does not exist on this computer: start the game once, or choose another folder.")), ...row]));
+    if (view.found) swap(folderFold, folderFold.firstChild, ...row);
+    if (refused) folderFold.open = true;
   }
 
   // --- Looks by price ---
@@ -168,7 +194,7 @@ export function createLoot(invoke) {
   }
 
   function amount(value, label, onChange) {
-    const node = el("input", "text-input budget");
+    const node = el("input", "text-input loot-price");
     node.type = "number";
     node.min = "0";
     node.step = "any";
@@ -194,75 +220,76 @@ export function createLoot(invoke) {
     return tier.from;
   }
 
+  /** The pencil that opens and closes `editor`; `make()`: the fields. */
+  function lookButton(editor, make) {
+    const node = iconButton("edit", "Change the look", () => {
+      const closed = !editor.firstChild;
+      swap(editor, ...(closed ? [make()] : []));
+      node.setAttribute("aria-expanded", String(closed));
+      node.classList.toggle("active", closed);
+    });
+    node.setAttribute("aria-expanded", "false");
+    return node;
+  }
+
   function tierRow(tier, place) {
     const shown = el("div", "loot-sample");
-    const drawSample = () => shown.replaceChildren(sample(SAMPLES[place] ?? SAMPLES.at(-1), tier.look), extras(tier.look));
+    const drawSample = () => swap(shown, sample(SAMPLES[place] ?? SAMPLES.at(-1), tier.look), extras(tier.look));
     drawSample();
-    const editor = el("div", "");
-    const open = button("action", "Change the look", () => {
-      const closed = !editor.firstChild;
-      open.textContent = closed ? "Close" : "Change the look";
-      editor.replaceChildren(
-        ...(closed
-          ? [
-              lookEditor(tier.look, view, (look) => {
-                tier.look = look;
-                drawSample();
-                changed();
-              }),
-            ]
-          : []),
-      );
-    });
+    const editor = el("div");
+    const edit = lookButton(editor, () =>
+      lookEditor(tier.look, view, (look) => {
+        tier.look = look;
+        drawSample();
+        changed();
+      }),
+    );
+    shown.addEventListener("click", () => edit.click()); // the pencil is the way of the keyboard
     const items = el("div", "loot-pile");
     items.dataset.pile = place;
-    return el(
-      "div",
-      "loot-tier",
-      el("div", "loot-row", el("span", "muted", "From"), amount(tier.from, "Price in exalted orbs", (value) => setFrom(place, value)), el("span", "muted", "exalted"), shown, open),
-      editor,
-      items,
-    );
+    const from = el("div", "loot-from", el("span", "muted", "From"), amount(tier.from, "Price in exalted orbs", (value) => setFrom(place, value)), el("span", "muted", "exalted"));
+    return el("div", "loot-tier", el("div", "loot-row", from, shown, edit), editor, items);
+  }
+
+  function kind(text, about, key) {
+    const box = el("input");
+    box.type = "checkbox";
+    box.checked = plan[key];
+    box.addEventListener("change", () => {
+      plan[key] = box.checked;
+      changed({ prices: true });
+    });
+    tip(box, about);
+    return tip(el("label", "loot-tick", box, el("span", "", text)), about);
+  }
+
+  /** Under the looks: what is too cheap to show, and the items behind each look. */
+  function footer() {
+    const hidden = el("div", "loot-pile");
+    hidden.dataset.pile = HIDDEN;
+    const below = amount(plan.hide_below, "Hide exchange items under", (value) => {
+      if (value !== null) {
+        plan.hide_below = value;
+        changed({ prices: true });
+      }
+      return plan.hide_below;
+    });
+    const hide = el("div", "row", el("span", "muted", "Hide exchange items under"), below, el("span", "muted", "exalted"), help("0 hides nothing. Unique and quest items are never hidden."));
+    return [el("div", "row loot-foot", hide, el("div", "row", priceStatus, button("action", "See which items", sort))), hidden];
   }
 
   function drawPrices() {
-    const kind = (text, key) => {
-      const box = el("input");
-      box.type = "checkbox";
-      box.checked = plan[key];
-      box.addEventListener("change", () => {
-        plan[key] = box.checked;
-        changed({ prices: true });
-      });
-      return el("label", "loot-tick", box, el("span", "", text));
-    };
-    const hidden = el("div", "loot-pile");
-    hidden.dataset.pile = HIDDEN;
-    pricePanel.replaceChildren(
-      el("h2", "panel-title", "Looks by price"),
-      el("p", "muted", "A stack counts for what it holds: twenty cheap orbs can get the look of a dear one. The names in the looks are only examples."),
-      el("div", "setting-row", kind("Currency, runes, gems and other exchange items", "exchange"), kind("Unique items, by the dearest one they can be", "uniques")),
-      ...plan.tiers.map(tierRow),
+    swap(
+      pricePanel,
       el(
         "div",
-        "loot-tier",
-        el(
-          "div",
-          "loot-row",
-          el("span", "muted", "Hide exchange items under"),
-          amount(plan.hide_below, "Hide exchange items under", (value) => {
-            if (value !== null) {
-              plan.hide_below = value;
-              changed({ prices: true });
-            }
-            return plan.hide_below;
-          }),
-          el("span", "muted", "exalted"),
-          el("span", "muted small", "0 hides nothing. Unique and quest items are never hidden."),
-        ),
-        hidden,
+        "row loot-kinds",
+        el("h2", "panel-title", el("span", "", "Looks by price"), help("A stack counts for what it holds: twenty cheap orbs can get the look of a dear one. The names in the looks are only examples.")),
+        kind("Currency, runes, gems", "Currency, runes, gems and other exchange items", "exchange"),
+        kind("Uniques", "Unique items, by the dearest one they can be", "uniques"),
       ),
-      el("div", "setting-row", button("action", "See which items", sort), priceStatus),
+      el("div", "loot-ground", ...plan.tiers.map(tierRow)),
+      ...footer(),
     );
     drawPiles();
   }
@@ -271,10 +298,10 @@ export function createLoot(invoke) {
     if (!items.length) return [el("span", "muted small", "No item")];
     const list = el("div", "loot-items");
     for (const item of items.slice(0, ITEMS_SHOWN)) {
-      const line = el("span", "loot-item", el("span", item.unique ? "loot-unique" : "", item.unique ?? item.name));
-      if (item.unique) line.append(el("span", "muted small", item.name));
-      line.append(el("span", "muted small", item.price));
-      list.append(line);
+      const one = el("span", "loot-item", el("span", item.unique ? "loot-unique" : "", item.unique ?? item.name));
+      if (item.unique) one.append(el("span", "muted small", item.name));
+      one.append(el("span", "muted small", item.price));
+      list.append(one);
     }
     if (items.length > ITEMS_SHOWN) list.append(el("span", "muted small", `And ${items.length - ITEMS_SHOWN} more`));
     return [el("details", "", el("summary", "muted small", `Items: ${items.length}`), list)];
@@ -284,16 +311,17 @@ export function createLoot(invoke) {
     if (!piles) return;
     for (const node of pricePanel.querySelectorAll("[data-pile]")) {
       const { pile: place } = node.dataset;
-      const open = node.querySelector("details")?.open;
-      node.replaceChildren(...pile(place === HIDDEN ? piles.sorted.hidden : (piles.sorted.tiers[Number(place)] ?? [])));
-      if (open && node.querySelector("details")) node.querySelector("details").open = true;
+      const opened = node.querySelector("details")?.open;
+      swap(node, ...pile(place === HIDDEN ? piles.sorted.hidden : (piles.sorted.tiers[Number(place)] ?? [])));
+      if (opened && node.querySelector("details")) node.querySelector("details").open = true;
     }
   }
 
   // --- Items chosen one by one ---
 
-  const ownList = el("div", "loot-own");
+  const ownList = el("div");
   const ownStatus = el("p", "status");
+  const addTargetButton = button("action", "Add the items of my target build", addTarget);
 
   function addOwn(name, unique, tier) {
     if (plan.personal.some((one) => one.name === name && one.unique === unique)) return false;
@@ -319,11 +347,12 @@ export function createLoot(invoke) {
     drawOwnList();
   }
 
-  function ownRow(one) {
+  function ownRow(one, place) {
     const look = one.tier === null ? {} : plan.tiers[one.tier]?.look ?? {};
     const picker = el("select", "action");
+    picker.dataset.key = `look ${place}`;
     picker.setAttribute("aria-label", "Look");
-    picker.append(...plan.tiers.map((tier, place) => option(String(place), `Look from ${tier.from} exalted`)), option(HIDDEN, "Hidden"));
+    picker.append(...plan.tiers.map((tier, at) => option(String(at), `Look from ${tier.from} exalted`)), option(HIDDEN, "Hidden"));
     picker.value = one.tier === null ? HIDDEN : String(one.tier);
     picker.addEventListener("change", () => {
       one.tier = picker.value === HIDDEN ? null : Number(picker.value);
@@ -337,18 +366,20 @@ export function createLoot(invoke) {
       one.unique = box.checked;
       changed();
     });
-    const remove = button("action", "Remove", () => {
+    const remove = iconButton("trash", "Remove", () => {
       plan.personal = plan.personal.filter((other) => other !== one);
       changed();
       drawOwnList();
     });
-    return el("div", "loot-row", el("div", "loot-sample", sample(one.name, look, one.tier === null)), el("label", "loot-tick", box, el("span", "", "Only when unique")), picker, remove);
+    remove.dataset.key = `remove ${place}`;
+    return el("div", "loot-row loot-line", el("div", "loot-sample", sample(one.name, look, one.tier === null)), el("label", "loot-tick", box, el("span", "", "Only when unique")), picker, remove);
   }
 
   function drawOwnList() {
-    ownList.replaceChildren(...plan.personal.map(ownRow));
-    const add = ownPanel.querySelector("[data-target]");
-    if (add) add.disabled = !target;
+    redraw(ownList, ...plan.personal.map(ownRow));
+    ownCount.textContent = String(plan.personal.length);
+    ownCount.hidden = !plan.personal.length;
+    addTargetButton.hidden = !target;
   }
 
   function drawOwn() {
@@ -356,7 +387,7 @@ export function createLoot(invoke) {
     words.type = "search";
     words.placeholder = "Name of a base item";
     words.setAttribute("aria-label", "Find an item");
-    const found = el("div", "search-found");
+    const found = el("div", "loot-found");
     const find = calm(async () => {
       const current = ++latestFind;
       let names = [];
@@ -366,62 +397,50 @@ export function createLoot(invoke) {
         say(ownStatus, failure(error), "error");
       }
       if (current !== latestFind) return;
-      found.replaceChildren(
-        ...names.map(({ shown, english }) => {
-          const node = button("choice", shown, () => {
-            words.value = "";
-            found.replaceChildren();
-            if (addOwn(english, false, 0)) changed();
-            drawOwnList();
-          });
-          node.translate = false;
-          return node;
-        }),
+      swap(
+        found,
+        ...names.map(({ shown, english }) =>
+          asWritten(
+            button("action", shown, () => {
+              words.value = "";
+              swap(found);
+              if (addOwn(english, false, 0)) changed();
+              drawOwnList();
+              words.focus();
+            }),
+          ),
+        ),
       );
-      if (!names.length && words.value.trim()) found.replaceChildren(el("span", "muted", "No item of the game has these words."));
+      if (!names.length && words.value.trim()) swap(found, el("span", "muted", "No item of the game has these words."));
     }, TYPING_MS);
     words.addEventListener("input", find);
-    const add = button("action", "Add the items of my target build", addTarget);
-    add.dataset.target = "";
-    ownPanel.replaceChildren(
-      el("h2", "panel-title", "Always show, always hide"),
-      el("p", "muted", "These items keep the look you choose, whatever their price."),
-      el("div", "setting-row", words, add),
-      found,
-      ownStatus,
-      ownList,
-    );
+    swap(ownFold, ownFold.firstChild, el("div", "setting-row", words, addTargetButton, help("These items keep the look you choose, whatever their price.")), found, ownStatus, ownList);
     drawOwnList();
   }
 
   // --- Rules of the player's filter ---
 
-  const ruleList = el("div", "loot-rules");
+  const ruleList = el("div");
   const ruleWords = el("input", "text-input");
   ruleWords.type = "search";
   ruleWords.placeholder = "An item, a class, a word of the filter";
   ruleWords.setAttribute("aria-label", "Find a rule");
   ruleWords.addEventListener("input", calm(drawRules, TYPING_MS));
+  rulesFold.append(el("div", "setting-row", ruleWords, help("Change how a rule looks, or show and hide its items. The rules above come first.")), ruleList);
 
   async function loadRules() {
     const current = ++latestRules;
     rules = [];
-    rulesPanel.hidden = !plan.source;
+    rulesFold.hidden = !plan.source;
     if (!plan.source) return;
-    rulesPanel.replaceChildren(
-      el("h2", "panel-title", "Rules of your filter"),
-      el("p", "muted", "Change how a rule looks, or show and hide its items. The rules above come first."),
-      el("div", "setting-row", ruleWords),
-      ruleList,
-    );
-    ruleList.replaceChildren(el("span", "muted", "Reading your filter…"));
+    swap(ruleList, loading("Reading your filter…"));
     try {
       const answer = await invoke("get_loot_rules", { source: plan.source });
       if (current !== latestRules) return;
       rules = answer.map((rule) => ({ ...rule, words: [rule.note, ...rule.conditions].join(" ").toLowerCase() }));
       drawRules();
     } catch (error) {
-      if (current === latestRules) ruleList.replaceChildren(el("p", "status error", failure(error)));
+      if (current === latestRules) swap(ruleList, failed(failure(error), button("action", "Try again", loadRules)));
     }
   }
 
@@ -434,50 +453,38 @@ export function createLoot(invoke) {
   }
 
   function ruleRow(rule) {
-    const row = el("div", "loot-tier");
-    const editor = el("div", "");
-    const line = el("div", "loot-row");
+    const editor = el("div");
+    const place = el("div", "loot-sample");
+    const shown = el("div");
+    const title = asWritten(el("span", "loot-title muted small", ruleTitle(rule)));
+    title.title = rule.conditions.join("\n");
+    const now = () => ({ look: rule.look, hidden: rule.hidden, ...plan.edits[rule.key] });
+    const reset = iconButton("undo", "Undo my changes", () => {
+      delete plan.edits[rule.key];
+      changed();
+      if (editor.firstChild) edit.click();
+      draw();
+      edit.focus();
+    });
+    const edit = lookButton(editor, () =>
+      lookEditor(now().look, view, (look) => {
+        setEdit(rule, { look });
+        draw();
+      }),
+    );
     const draw = () => {
-      const edit = plan.edits[rule.key];
-      const look = edit?.look ?? rule.look;
-      const hidden = edit?.hidden ?? rule.hidden;
-      const title = el("span", "loot-title muted small", ruleTitle(rule));
-      title.translate = false;
-      title.title = rule.conditions.join("\n");
-      const shown = (value, text) => button(hidden === value ? "choice active" : "choice", text, () => {
+      const { look, hidden } = now();
+      swap(place, sample(rule.sample || "Item", look, hidden), extras(look));
+      const options = [{ id: false, label: "Show" }, { id: true, label: "Hide" }];
+      swap(shown, segments("Show or hide", options, hidden, (value) => {
         setEdit(rule, { hidden: value });
         draw();
-      });
-      const open = button("action", editor.firstChild ? "Close" : "Change the look", () => {
-        if (editor.firstChild) editor.replaceChildren();
-        else {
-          editor.replaceChildren(
-            lookEditor(look, view, (next) => {
-              setEdit(rule, { look: next });
-              redrawSample();
-            }),
-          );
-        }
-        draw();
-      });
-      const place = el("div", "loot-sample", sample(rule.sample || "Item", look, hidden), extras(look));
-      const redrawSample = () => {
-        const now = plan.edits[rule.key];
-        place.replaceChildren(sample(rule.sample || "Item", now?.look ?? rule.look, now?.hidden ?? rule.hidden), extras(now?.look ?? rule.look));
-        reset.hidden = !now;
-      };
-      const reset = button("action", "Undo my changes", () => {
-        delete plan.edits[rule.key];
-        changed();
-        editor.replaceChildren();
-        draw();
-      });
-      reset.hidden = !edit;
-      line.replaceChildren(place, title, el("div", "switcher", shown(false, "Show"), shown(true, "Hide")), open, reset);
+        shown.querySelector(".active")?.focus();
+      }));
+      reset.classList.toggle("loot-same", !(rule.key in plan.edits));
     };
     draw();
-    row.append(line, editor);
-    return row;
+    return el("div", "loot-line", el("div", "loot-row", place, title, shown, reset, edit), editor);
   }
 
   function drawRules() {
@@ -485,7 +492,8 @@ export function createLoot(invoke) {
     const found = rules.filter((rule) => words.every((word) => rule.words.includes(word)));
     // What the player changed comes first: it is what they look for.
     found.sort((a, b) => Number(b.key in plan.edits) - Number(a.key in plan.edits));
-    ruleList.replaceChildren(
+    swap(
+      ruleList,
       el("p", "muted small", found.length > RULES_SHOWN ? `Rules shown: ${RULES_SHOWN} of ${found.length}. Type a word to find the others.` : `Rules: ${found.length}`),
       ...found.slice(0, RULES_SHOWN).map(ruleRow),
     );
@@ -493,42 +501,54 @@ export function createLoot(invoke) {
 
   // --- Writing ---
 
-  function sayMade(made) {
-    const name = el("strong", "", made.name);
-    name.translate = false;
-    const when = el("span", "", new Date(made.when * 1000).toLocaleString(language));
-    when.translate = false;
-    writeStatus.className = "status";
-    writeStatus.replaceChildren(
-      el("span", "", "Written:"),
-      " ",
-      name,
-      " · ",
-      when,
-      el("br"),
-      el("span", "", "In the game, open the options, then the interface page, and choose this filter in the list. If it was already chosen, choose another one, then this one again."),
-    );
+  /** What the copy is worth now: never written, out of date, or written at that time. */
+  function drawState(why = "") {
+    problem = why;
+    if (problem) return swap(writeStatus, el("span", "status error", problem));
+    if (!made) return swap(writeStatus, el("span", "muted", "Not written yet"));
+    if (unwritten) return swap(writeStatus, el("span", "gap", "Changes not written yet"));
+    const said = note(el("span", "", `Written ${ago(made.when * 1000)}`), `${made.name}\n${new Date(made.when * 1000).toLocaleString(language)}`);
+    // Said in full just after the writing.
+    swap(writeStatus, el("span", "positive row", icon("check"), said), ...(doneBox.firstChild ? [] : [help(IN_THE_GAME)]));
+  }
+
+  /** Shown once, when it serves: the game does not take a new filter by itself. */
+  function drawDone() {
+    const close = iconButton("close", "Close", () => {
+      swap(doneBox);
+      drawState();
+      write.focus();
+    });
+    swap(doneBox, el("div", "loot-done", icon("key"), el("div", "", asWritten(el("strong", "", made.name)), el("div", "", IN_THE_GAME)), close));
   }
 
   async function writeFilter() {
-    write.disabled = true;
-    say(writeStatus, "Reading the prices and writing your filter…");
+    const wasUnwritten = unwritten;
+    writing = write.disabled = true;
+    unwritten = false; // what changes from here on is not in this copy
+    swap(writeStatus, el("span", "muted", "Reading the prices and writing your filter…"));
+    let why = "";
     try {
-      sayMade(await invoke("write_loot_filter", { plan }));
+      made = await invoke("write_loot_filter", { plan });
+      drawDone();
     } catch (error) {
-      say(writeStatus, failure(error), "error");
+      unwritten ||= wasUnwritten;
+      why = failure(error);
     }
-    write.disabled = false;
+    writing = write.disabled = false;
+    drawState(why);
+    if (document.activeElement === document.body) write.focus(); // lost while it was disabled
   }
 
   return {
-    /** The tab; `build` is the target build the player follows, or null. */
+    /** The page; `build` is the target build the player follows, or null. */
     show(build) {
       target = build;
-      if (!started) {
-        started = true;
-        start();
-      } else if (plan) drawOwnList();
+      if (!started) open();
+      else if (plan) {
+        drawOwnList();
+        if (!writing) drawState(problem);
+      }
       return root;
     },
   };

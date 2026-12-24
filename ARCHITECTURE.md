@@ -360,6 +360,11 @@ texts are one item; stacks go by name. Each entry carries the number of the buil
 (`Request::BuildId`): when it differs from the live one, `stash.js` asks `recheck_stash_item` one item at a time, so the
 overlay never waits. *Update prices* uses poe.ninja only (`PriceRequest::Reference`); no trade search is ever sent from
 the list (ADR-0005), *Find similar items* only opens the player's browser.
+`stash.js` draws the tabs of the answer of `get_stash`: an item with a `place` goes in the grid of its tab (`stash-grid.js`),
+one without, or in a tab that is gone, under *Place unknown*. The `unknown` places of a tab are drawn as "not read yet".
+Many `stash-updated` in a row make one reading, and a node is made again only when its item changed. A list without any tab is
+drawn as one list. Nothing fills `place` and `tabs` yet: the reading of the stash in the game comes next, and the page says
+nothing about it before.
 
 **Upgrades (R2).** `upgrades.js` asks for one slot at a time (`get_slot_upgrades`, `Request::Upgrades`), so a copied
 item never waits for the whole gear (under a second per slot). `poe2_slot_upgrades` in `helpers.lua` drives PoB2's own
@@ -417,27 +422,31 @@ keystone or ascendancy node in the lists above centres the view on it, rings it 
 An unreadable `settings.json` is renamed
 `settings.json.bad` and the page shows a banner (`get_settings_warning`). A remembered target that fails at
 startup shows its error in its card.
-**UI module map** (`ui/main/`, plain ES modules, no bundler): `index.html` (sidebar, bar of sections, row of pages,
+**UI module map** (`ui/main/`, plain ES modules, no bundler; ADR-0021): `index.html` (rail, row of pages, notices,
 content), `main.js` (state, engine calls, request-order guards, routing; the only file that calls the `get_*` of the
-sheets), `tabs.js` (`SECTIONS`: the sections named after what the player wants, and the pages of each), `home.js` (what to do
-first, keys, missing steps), `sidebar.js` (whose numbers are shown, character, PoB2-grouped stats, notices), then one file per
-page: `items.js`, `skills.js`, `tree.js` + `tree-view.js`, `upgrades.js`, `craft.js` + `workbench.js`, `builds.js` (+ `build-slot.js`,
-`build-look.js`, `compare.js`, `compare-gear.js`, `tiles.js`, `builds.css`),
-`market.js` + `market-sort.js`, `stash.js` + `search-text.js`, `loot.js` + `loot-look.js`, `guide.js` + `guide-parts.js`, `army.js` +
+sheets), `tabs.js` (`SECTIONS`: the seven words of the rail, and the pages of each), `dom.js` (the pieces every page is made of:
+buttons, tooltips, gains, forms, the three states), `icons.js` (our own icons, as SVG paths), `notices.js` (what is wrong with the
+app itself), `home.js` + `versus.js` (the two characters face to face, the next thing to do), `more.js`, then one file per
+page: `builds.js` (+ `build-slot.js`, `build-look.js`, `compare.js`, `compare-gear.js`, `tiles.js`), `items.js`, `skills.js`,
+`tree.js` + `tree-view.js`, `upgrades.js`, `craft.js` + `workbench.js`,
+`market.js` + `market-sort.js`, `stash.js` + `stash-grid.js` + `search-text.js`, `loot.js` + `loot-look.js`, `guide.js` + `guide-parts.js`, `army.js` +
 `army-parts.js`, `ask.js`, `settings.js` (which places `prices.js`, `keys-setting.js`, `setup.js` and the
-other `*-setting.js`). `item-picker.js` is shared by *Improve an item* and *Price an item*. **A page is redrawn while the
+other `*-setting.js`). `item-picker.js` is shared by *Craft* and *Price check*. Styles: `main.css` is the common ground (colours,
+spaces, shared pieces), then one sheet per group of pages; all are loaded at once, so a class has one meaning in the whole
+window. **A page is redrawn while the
 player types** (each save in PoB2, each slot measured): `dom.js::swap` puts back only what changed and keeps the focus; use it,
-not `replaceChildren`, for anything drawn again by itself. Colours are PoB2's
+not `replaceChildren`, for anything drawn again by itself. `renew` goes further when the controls themselves are new ones:
+the keyboard goes back to the one at the same place. Colours are PoB2's
 `colorCodes` (`Data/Global.lua`) as CSS variables in `main.css`; no image. Without a target the Tree tab calls
 the new command `get_live_tree` (`Request::LiveTree`): the live tree compared with itself, so every allocated
 node is `shared` and the drawing code is unchanged. Capability `allow-get-live-tree` on `main`. The commands
 `get_live_source` and `get_settings_warning` can run before `setup` has managed their state: every sheet refresh (success or failure)
 retries them until they answer; a late answer never overwrites what the user typed.
-The tree drawing is kept (zoom, pan, pin) when a re-save leaves the allocated nodes unchanged (`sameTree` in `main.js`). `single_tree` (`poe2-assistant::tree_diff`) is the pure mapping behind `get_live_tree`. Rejected: a separate "plain tree" payload (a second drawing path for no gain),
+The tree drawing is kept (zoom, pan, pin) when a re-save leaves the allocated nodes unchanged (`sameTree` in `tree.js`). `single_tree` (`poe2-assistant::tree_diff`) is the pure mapping behind `get_live_tree`. Rejected: a separate "plain tree" payload (a second drawing path for no gain),
 keeping Overview/Gear tabs next to the new ones (two UIs to maintain).
-P10d: a **live character read from the game's `.build` file** also shows its conversion report as a notice
+P10d: a **live character read from the game's `.build` file** also shows its conversion report under the character on *Home*
 (`sheet.conversion_warnings`), and its attribute rule is
-a setting (`attribute_choice`: `auto`, `str`, `dex`, `int`, a select in Settings, command
+a setting (`attribute_choice`: `auto`, `str`, `dex`, `int`, under *Advanced* in Settings, command
 `set_attribute_choice`). With `auto` the live character depends on the target: the engine keeps the target's
 attribute choices (`target_attributes`) and converts the `.build` file again whenever a target is set, cleared or
 read at startup and they changed (a second conversion at startup when a target is remembered). The page never
@@ -539,7 +548,7 @@ What comes from outside is never trusted:
 | Craft | Rules of orbs, essences and omens are written in `poe2_advisor::craft`: a patch can change them. Recombination, flasks and relics are not covered. The anvil is measured as if it kept the affixes, a catalyst at 20% quality: neither was checked in game. Average tries rest on the community estimates. Which side a Forgemark gives is not told by the game. The ordinary Ctrl+C text can fit two readings of prefixes and suffixes (the page says so; Ctrl+Alt+C settles it). The detailed text was tested on reconstructed samples, not on a real copy | Wrong advice, wasted currency | Check on real items in game after each league start |
 | Pictures (ADR-0007) | Item pictures come from RePoE, a volunteer site without guarantee; PoB2 can change its texture files at any version | Names or dots instead of pictures | None needed: the app works without |
 | Estimated chances (ADR-0010) | Community weights, partly from before 1.0; the page is not an API. Not covered: essences, Erasure omens, desecration. That a dearer orb keeps the top tier of a low kind of affix comes from the wiki, not from a test in game | A chance off by a few points, or no estimate | Compare with PoE2DB after each patch; count real orbs in game |
-| Ask AI (R6) | No answer from a real account was received during development: only refusals of a false key. The ChatGPT sign-in is a preview. Claude, OpenAI and Gemini model names are written in `providers.rs` and will age. Measuring every slot takes about 20 s for the first question on a character | An error instead of an answer; a wrong advice followed blindly | Try each provider with a real account; the page says to check with *Get stronger* |
+| Ask AI (R6) | No answer from a real account was received during development: only refusals of a false key. The ChatGPT sign-in is a preview. Claude, OpenAI and Gemini model names are written in `providers.rs` and will age. Measuring every slot takes about 20 s for the first question on a character | An error instead of an answer; a wrong advice followed blindly | Try each provider with a real account; the page says that an AI can be wrong |
 | Stash list (R3) | Filled by key presses only, so it does not know when an item is sold, moved or modified (a modified item becomes a second entry). Prices of magic and rare items age until the player checks the item again; their date is shown. The whole file is rewritten at each change (limit 2,000 items). Items already worn are recognised by name and base | A stale list misleads | Watch the first players' use; add a last-seen date if the list goes stale |
 | Overlay | The text copied by Ctrl+C depends on the game's format, which can change with a patch | Parsing failure: the overlay no longer shows anything useful | Text fixtures per patch, explicit "format not recognised" error |
 | Automatic reload | PoB2's builds folder is assumed to be `Documents/Path of Building (PoE2)/Builds`: a redirected Documents folder (OneDrive) is not detected | The character never appears | `--builds-dir`, or read the redirected folder from Windows |

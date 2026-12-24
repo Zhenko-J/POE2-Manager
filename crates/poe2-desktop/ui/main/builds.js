@@ -5,7 +5,7 @@ import { createLook } from "./build-look.js";
 import { createSlot } from "./build-slot.js";
 import { createComparison } from "./compare.js";
 import { canReplace } from "./upgrades.js";
-import { el, swap } from "./dom.js";
+import { el, failed, swap } from "./dom.js";
 import { arrow, working } from "./tiles.js";
 
 const LEVELS_BEHIND = 5; // a target this far below the player is a step already passed
@@ -86,7 +86,7 @@ export function createBuilds(invoke, { go, setup, onReplaced }) {
       if (now.sheet) return [next("Add a target build to see what to change first."), look.show("live", now.sheet)];
       return now.target ? [next("Add your character to see what to change first."), look.show("target", now.target)] : [];
     }
-    if (now.comparisonError) return [el("div", "card error-card", now.comparisonError)];
+    if (now.comparisonError) return [el("section", "panel", failed(now.comparisonError))];
     if (!now.comparison) {
       comparison.forget();
       return [working("Comparing…")];

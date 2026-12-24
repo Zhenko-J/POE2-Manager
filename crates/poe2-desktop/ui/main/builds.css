@@ -28,7 +28,7 @@
 .slot-message.error { color: var(--negative); }
 .slot-message.warn { color: var(--warning); }
 .slot-build { display: flex; align-items: center; gap: 12px; }
-.slot-build .tile { width: 56px; height: 56px; }
+.slot-build .gear-tile { width: 56px; height: 56px; }
 .slot-text { min-width: 0; overflow-wrap: anywhere; }
 .slot-build .character-class { font-size: 24px; }
 .slot-facts { font-size: 14px; }
@@ -37,7 +37,7 @@
 /* The build kept while another one is chosen: a reminder, in one line. */
 .slot-still { margin: 0; padding-top: 8px; border-top: 1px solid var(--border); }
 .slot.asking .slot-build { opacity: 0.6; }
-.slot.asking .tile, .slot.asking .slot-origin { display: none; }
+.slot.asking .gear-tile, .slot.asking .slot-origin { display: none; }
 .slot.asking .slot-text { display: flex; align-items: baseline; gap: 10px; }
 .slot.asking .character-class, .slot.asking .slot-facts { font-size: 13px; }
 .slot.busy .slot-build { opacity: 0.6; }
@@ -66,13 +66,13 @@
 .look-tree .tree-tab { height: calc(100vh - 150px); min-height: 380px; }
 
 /* Pictures: a tile of the Gear page, without its button */
-.tile { display: inline-block; flex: none; width: 44px; height: 44px; padding: 3px; cursor: inherit; }
-.tile:hover { border-color: #4b3d2a; }
-.tile.magic:hover { border-color: #4a4a94; } .tile.rare:hover { border-color: #857a35; } .tile.unique:hover { border-color: #9a5a2a; }
-.tile.empty { border: 1px dashed var(--border-strong); box-shadow: none; }
-.tile.gem { border-color: #2c4a46; border-radius: 6px; background: linear-gradient(#0b1312, #14211f); }
-.tile .gear-name { font-size: 9px; }
-.tile .gear-picture { inset: 2px; width: calc(100% - 4px); height: calc(100% - 4px); }
+.gear-tile { display: inline-block; flex: none; width: 44px; height: 44px; padding: 3px; cursor: inherit; }
+.gear-tile:hover { border-color: #4b3d2a; }
+.gear-tile.magic:hover { border-color: #4a4a94; } .gear-tile.rare:hover { border-color: #857a35; } .gear-tile.unique:hover { border-color: #9a5a2a; }
+.gear-tile.empty { border: 1px dashed var(--border-strong); box-shadow: none; }
+.gear-tile.gem { border-color: #2c4a46; border-radius: 6px; background: linear-gradient(#0b1312, #14211f); }
+.gear-tile .gear-name { font-size: 9px; }
+.gear-tile .gear-picture { inset: 2px; width: calc(100% - 4px); height: calc(100% - 4px); }
 .in-normal { color: var(--normal); } .in-magic { color: var(--magic); } .in-rare { color: var(--rare); } .in-unique { color: var(--unique); }
 
 /* The comparison */
@@ -144,22 +144,22 @@ button.meter:hover { border-color: var(--accent); }
 .strip .strip-title { flex: none; width: 88px; }
 .builds .group-title { margin: 14px 0 6px; font-size: 13px; color: var(--text); }
 .strip-tiles { display: flex; flex-wrap: wrap; gap: 6px; }
-.strip .tile { width: 36px; height: 36px; }
-.strip.right .tile::after { content: "✓"; position: absolute; inset-block-end: 0; inset-inline-end: 0; padding: 0 3px; font-size: 11px; line-height: 14px; font-weight: 700; color: #0c1a11; background: var(--positive); border-start-start-radius: 4px; }
-.strip.only-mine .tile { opacity: 0.5; }
+.strip .gear-tile { width: 36px; height: 36px; }
+.strip.right .gear-tile::after { content: "✓"; position: absolute; inset-block-end: 0; inset-inline-end: 0; padding: 0 3px; font-size: 11px; line-height: 14px; font-weight: 700; color: #0c1a11; background: var(--positive); border-start-start-radius: 4px; }
+.strip.only-mine .gear-tile { opacity: 0.5; }
 
 /* Gems */
 .skill-rows, .gem-chips { list-style: none; margin: 0; padding: 0; }
 .skill-rows { display: grid; gap: 10px; }
-.skill-row + .skill-row { padding-top: 10px; border-top: 1px solid var(--border); }
+.skill-change + .skill-change { padding-top: 10px; border-top: 1px solid var(--border); }
 .skill-name { display: flex; align-items: center; gap: 10px; }
-.skill-name .tile { width: 36px; height: 36px; }
+.skill-name .gear-tile { width: 36px; height: 36px; }
 .gem-group { display: flex; align-items: flex-start; gap: 8px; margin-top: 6px; padding-inline-start: 46px; }
 .gem-kind { flex: none; width: 70px; margin-top: 6px; color: var(--muted); }
 .gem-chips { display: flex; flex-wrap: wrap; gap: 5px; }
 .gem-chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 2px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel-2); font-size: 12px; }
-.gem-chip .tile { width: 24px; height: 24px; padding: 0; border: 0; background: none; box-shadow: none; }
-.gem-chip .tile .gear-name { display: none; }
+.gem-chip .gear-tile { width: 24px; height: 24px; padding: 0; border: 0; background: none; box-shadow: none; }
+.gem-chip .gear-tile .gear-name { display: none; }
 .gem-chip.add { border-color: #2c5c3c; }
 .gem-apart { color: var(--warning); }
 .gem-chip.drop { border-color: #6b2b27; }
@@ -193,7 +193,7 @@ details.only-mine .skill-rows { grid-template-columns: repeat(auto-fill, minmax(
   .slot:not(.vacant):not(.asking) .slot-head { display: contents; }
   .slot:not(.vacant):not(.asking) .slot-build { grid-area: 1 / 2; }
   .slot:not(.vacant):not(.asking) :is(.slot-steps, .slot-message) { grid-column: 2 / -1; }
-  .slot .slot-build .tile { width: 48px; height: 48px; }
+  .slot .slot-build .gear-tile { width: 48px; height: 48px; }
   .slot-build .character-class { font-size: 18px; }
   .meter { padding-inline: 10px; }
   .meter-value { font-size: 15px; }

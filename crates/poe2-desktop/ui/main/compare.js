@@ -53,7 +53,7 @@ function skillRow(skill, again) {
   const head = el("div", "skill-name", gemTile(skill.skill), el("span", "gem-name active", skill.skill), ...(isNew ? [el("span", "chip good", again ? "One more" : "New")] : []), ...(own ? gapOf(own) : []));
   return el(
     "li",
-    "skill-row",
+    "skill-change",
     head,
     ...gemGroup("add", "Add", (isNew ? supports : skill.to_add).map((name) => ({ name }))),
     ...gemGroup("raise", "Level up", gaps.filter((gap) => gap !== own).map((gap) => ({ name: gap.name, gap }))),

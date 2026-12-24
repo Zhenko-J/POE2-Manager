@@ -3,7 +3,7 @@
 // The panel is built once and re-attached on each visit, so what was typed is kept.
 
 import { aiSection } from "./ai-setting.js";
-import { el } from "./dom.js";
+import { el, fold, option } from "./dom.js";
 import { keysSection } from "./keys-setting.js";
 import { languageSection } from "./language-setting.js";
 import { pictureSection } from "./picture-setting.js";
@@ -14,10 +14,7 @@ const ATTRIBUTES = [["auto", "Auto"], ["str", "Strength"], ["dex", "Dexterity"],
 /** Which attribute the attribute passives of the game's `.build` file give: the file does not say. */
 function attributeSection(invoke) {
   const select = el("select", "action", null, ...ATTRIBUTES.map(([value, label]) => Object.assign(el("option", "", label), { value })));
-  select.id = "live-attribute";
   select.title = "Auto: the target build's choice where it has the node, else the class's main attribute";
-  const label = el("label", "setting-label", "Attribute passives");
-  label.htmlFor = select.id;
   const status = el("span", "status");
   let saved = null; // the choice the app holds; null: not known yet
   let touched = false; // a late answer must not undo what the player just chose
@@ -49,14 +46,23 @@ function attributeSection(invoke) {
     select.disabled = false;
   });
 
-  const node = el(
-    "section",
-    "panel",
-    el("h2", "panel-title", "Attribute passives"),
-    el("div", "setting-row", label, select, status),
-    el("p", "muted small", "The game's file does not say which attribute each attribute passive gives."),
+  const row = option("Attribute passives", select, "The game's file does not say which attribute each attribute passive gives.");
+  return { node: el("section", "", row, status), show };
+}
+
+/** The end of the page: the version, and whose game and pictures these are (ADR-0007). */
+function about(invoke) {
+  const version = el("p");
+  invoke("get_setup")
+    .then((setup) => { version.textContent = `Version ${setup.version}${setup.updates ? "" : " · built from the sources, it does not update itself"}`; })
+    .catch((error) => console.error("cannot read the version", error));
+  return el(
+    "footer",
+    "settings-about muted small",
+    version,
+    el("p", "", "All pictures belong to Grinding Gear Games."),
+    el("p", "", "Not affiliated with or endorsed by Grinding Gear Games."),
   );
-  return { node, show };
 }
 
 /**
@@ -67,16 +73,23 @@ export function createSettings(invoke, { installation, onAiChange, onKeys }) {
   const keys = keysSection(invoke, onKeys);
   const prices = pricesSection(invoke);
   const attribute = attributeSection(invoke);
-  const parts = { language: languageSection(invoke), keys: keys.node, live: attribute.node, prices: prices.node, pictures: pictureSection(invoke), ai: aiSection(invoke, onAiChange), installation };
+  const parts = { language: languageSection(invoke), keys: keys.node, prices: prices.node, pictures: pictureSection(invoke), ai: aiSection(invoke, onAiChange), attribute: attribute.node, installation };
+  const advanced = fold("Advanced", prices.league, parts.pictures, parts.ai, parts.attribute, parts.installation);
+  advanced.classList.add("panel", "settings-advanced");
   return {
-    node: el("div", "settings-tab", null, ...Object.values(parts)),
+    node: el("div", "settings-tab", null, parts.language, parts.keys, parts.prices, advanced, about(invoke)),
     /** Shows the choice held in the answer of `get_live_source`. */
     showLive: attribute.show,
     readKeys: keys.read,
     readPrices: prices.read,
-    /** Brings a section into view: a name of `parts`. */
+    /** Brings a section into view, ready for the keyboard: a name of `parts`. */
     reveal(section) {
-      parts[section]?.scrollIntoView({ block: "start" });
+      const part = parts[section];
+      if (!part) return;
+      const closed = part.closest("details");
+      if (closed) closed.open = true;
+      part.scrollIntoView({ block: "start" });
+      part.querySelector("select, input, .action")?.focus({ preventScroll: true });
     },
   };
 }

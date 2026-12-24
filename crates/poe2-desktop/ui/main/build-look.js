@@ -2,7 +2,7 @@
 // its passive tree.
 
 import { short } from "./compare.js";
-import { button, el, swap } from "./dom.js";
+import { button, el, failed, swap } from "./dom.js";
 import { renderItems } from "./items.js";
 import { renderSkills } from "./skills.js";
 import { working } from "./tiles.js";
@@ -40,7 +40,7 @@ export function createLook(invoke) {
       })
       .catch((error) => {
         drawnTrees.delete(page);
-        swap(page, el("div", "card error-card", String(error)));
+        swap(page, failed(String(error)));
       });
   }
 

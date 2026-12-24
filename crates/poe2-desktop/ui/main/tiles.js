@@ -5,12 +5,12 @@ import { el } from "./dom.js";
 import { itemNames, picture } from "./pictures.js";
 
 function tile(className, names, name) {
-  return el("span", `gear-slot tile ${className}`, picture(names, "gear-picture"), el("span", "gear-name", name));
+  return el("span", `gear-slot gear-tile ${className}`, picture(names, "gear-picture"), el("span", "gear-name", name));
 }
 
 /** The picture of a worn item, or an empty place. `slot`: what to write when there is none. */
 export function itemTile(item, slot) {
-  if (!item) return el("span", "gear-slot tile empty");
+  if (!item) return el("span", "gear-slot gear-tile empty");
   const node = tile(item.rarity, itemNames(item), slot.replace(/ \d+$/, ""));
   node.title = [item.name, ...item.mods.map(({ text }) => text)].join("\n"); // the whole item on hover
   return node;

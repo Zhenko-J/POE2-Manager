@@ -2,7 +2,7 @@
 // choose here: the army mode fills it in, the player only corrects a number, a rank, or removes.
 
 import { battlefield, chance, face, groupIds, isNoneFirst, numberBox, reserve, tooWeak, troopName } from "./army-parts.js";
-import { button, el, swap } from "./dom.js";
+import { button, el, failed, loading, swap } from "./dom.js";
 
 const WHAT_FOR = "Your chance to win the battles of the Conquerors, whom to kill first, and where to place your troops.";
 const RANKS = ["regular", "veteran", "elite"];
@@ -248,7 +248,7 @@ export function createArmy(invoke, openKeys) {
   }
 
   function content() {
-    if (!ranked || !army) return [el("div", problem ? "empty error-card" : "empty", problem || "Loading…")];
+    if (!ranked || !army) return [problem ? failed(problem) : loading("Loading…")];
     const parts = [army.own.length || army.enemies.length ? keyLine() : steps()];
     if (problem) {
       const node = el("p", "notice warn", problem);

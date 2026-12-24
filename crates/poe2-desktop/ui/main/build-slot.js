@@ -3,13 +3,13 @@
 // take away what the player is typing.
 
 import { button, el, swap } from "./dom.js";
-import { ageOf } from "./market-sort.js";
+import { ago } from "./format.js";
 import { gemTile, working } from "./tiles.js";
 
 const INVITE = "Paste a code or a link";
 const FILE_LIMIT = 20_000_000; // characters: a build is a hundred times smaller
 
-const age = (seconds) => ageOf(new Date(seconds * 1000).toISOString(), Date.now());
+const age = (seconds) => ago(seconds * 1000);
 
 /** A name written by a player: never translated. */
 function ownWords(tag, className, text) {

@@ -1,15 +1,11 @@
-// Ask AI page: a question about the character, answered from the numbers PoB2 computed.
-// Optional: with no provider chosen, the message can still be copied to the player's own app.
+// Ask AI page: a question about the character, answered from the numbers PoB2 computed. Optional:
+// without an AI connected, the question and the character are copied for the player's own AI app.
 
-import { button, el } from "./dom.js";
-import { PROVIDERS } from "./ai-setting.js";
+import { PROVIDERS, WHAT_IS_SENT } from "./ai-setting.js";
+import { button, el, empty, failed, fold, iconButton, loading, swap, tip } from "./dom.js";
+import { icon } from "./icons.js";
 
-const IDEAS = [
-  "What should I upgrade first?",
-  "Which item of my stash list should I wear?",
-  "What is the weakest point of my defences?",
-  "How do I get closer to my target build?",
-];
+const IDEAS = ["What should I upgrade first?", "What is my weakest point?", "Which checked item should I wear?", "How do I reach my target?"];
 
 /** A text of the player or of the AI: the language of the interface does not change it. */
 function asWritten(className, text, tag = "div") {
@@ -21,136 +17,174 @@ function asWritten(className, text, tag = "div") {
 
 /** Whether the chosen provider has what it needs to answer. */
 function ready(settings) {
-  if (!settings?.provider) return false;
+  if (!settings.provider) return false;
   return settings.provider === "chatgpt" ? settings.chatgpt !== null : settings[settings.provider];
 }
 
 /**
- * Builds the tab. `openSettings()` shows the Settings tab.
+ * Builds the page. `openSettings()` shows where an AI is connected.
  * Returns `{ node, setSettings(settings) }`.
  */
 export function createAsk(invoke, openSettings) {
-  let settings = null;
+  let settings = null; // null until read
+  let state = null; // what is under the last answer: loading, or what went wrong
   let busy = false;
   const exchanges = []; // { question, answer }
 
-  const who = el("div", "setting-row");
-  const thread = el("div", "ask-thread");
-  thread.setAttribute("aria-live", "polite");
   const input = el("textarea", "text-input");
-  Object.assign(input, { id: "ask-question", rows: 3, maxLength: 2000, placeholder: "Ask about your character, in your language" });
+  Object.assign(input, { id: "ask-question", rows: 1, maxLength: 2000 });
   input.setAttribute("aria-label", "Question");
-  const send = button("action primary", "Ask", ask);
-  const copy = button("action", "Copy for my AI app", copyMessage);
-  copy.title = "Copies the question with your character's numbers, to paste into Claude, ChatGPT or Gemini";
-  const clear = button("action", "New conversation", () => {
-    exchanges.length = 0;
-    thread.replaceChildren();
-    say("");
-    show();
-  });
-  const status = el("p", "status small");
   const ideas = el(
     "div",
     "ask-ideas",
-    null,
-    ...IDEAS.map((idea) =>
-      button("action", idea, () => {
-        input.value = idea;
+    ...IDEAS.map((idea) => {
+      const chip = button("ask-idea", idea, () => {
+        input.value = chip.textContent; // in the language of the player
+        showQuestion();
         input.focus();
-      }),
-    ),
+      });
+      return chip;
+    }),
+  );
+  const copied = el("p", "ask-copied status positive");
+  copied.setAttribute("role", "status");
+
+  // With an AI connected: a conversation.
+  const thread = el("div", "ask-thread");
+  thread.setAttribute("aria-live", "polite");
+  const talk = el("div", "ask-talk");
+  const send = button("action primary", "Ask", ask);
+  const who = el("span");
+  const clear = iconButton("add", "New conversation", () => {
+    exchanges.length = 0;
+    state = null;
+    thread.replaceChildren();
+    copied.textContent = "";
+    show();
+    input.focus();
+  });
+  const copyToo = button("action quiet", "Copy for my AI app", copyMessage);
+  const box = el("div", "ask-field", send);
+  const composer = el(
+    "div",
+    "ask-composer",
+    box,
+    el("div", "ask-foot", el("span", "ask-note"), who, copyToo, clear),
+    el("p", "muted small", el("span", "", "An AI can be wrong."), " ", el("span", "", WHAT_IS_SENT)),
   );
 
-  function say(text, kind = "") {
-    status.textContent = text;
-    status.className = `status small ${kind}`;
+  // Without one: two ways out.
+  const copy = tip(button("action primary", "Copy for my AI app", copyMessage), "Copies the question with your character's numbers, to paste into Claude, ChatGPT or Gemini");
+  const connect = button("action", "Connect an AI", openSettings);
+  const start = el("section", "panel ask-start");
+  const own = el("div", "stack");
+  const question = el("span");
+  const another = fold("Question:", own);
+  another.firstChild.append(" ", question);
+
+  /** The question that would be copied. */
+  function showQuestion() {
+    const typed = input.value.trim();
+    question.translate = !typed;
+    question.textContent = typed || IDEAS[0];
   }
 
   function show() {
-    const provider = PROVIDERS.find(({ id }) => id === settings?.provider);
-    const usesPlan = provider?.id === "chatgpt";
-    who.replaceChildren();
-    if (ready(settings)) {
-      who.append(el("span", "muted", usesPlan ? "Using ChatGPT plan" : `Answered by ${provider.label}`));
-      if (usesPlan) who.append(button("action", "Manage usage", () => invoke("open_chatgpt_usage").catch((error) => say(String(error), "error"))));
-    } else {
-      who.append(el("span", "muted", provider ? "Add your key or sign in to get answers here." : "Optional: no AI is connected to the app. Connect yours to get the answers here, or copy the message to your own AI app."));
-      who.append(button("action", "Connect an AI", openSettings));
+    if (!settings) return;
+    send.disabled = copy.disabled = copyToo.disabled = clear.disabled = busy;
+    if (!ready(settings)) {
+      if (!own.contains(input)) own.append(input, ideas); // moved only then: it can be typed in
+      input.placeholder = IDEAS[0];
+      showQuestion();
+      swap(start, empty("ask", settings.provider ? "Add your key or sign in to get answers here." : "Optional: ask an AI about your character", copy, connect), ...(state ? [state] : []), copied, another);
+      node.className = "ask-tab";
+      swap(node, start);
+      return;
     }
-    send.disabled = busy || !ready(settings);
-    copy.disabled = busy;
-    clear.hidden = exchanges.length === 0;
-    clear.disabled = busy;
-    ideas.hidden = exchanges.length > 0;
+    if (!box.contains(input)) {
+      box.prepend(input);
+      composer.append(copied);
+    }
+    const usesPlan = settings.provider === "chatgpt";
+    const change = button("action quiet", usesPlan ? "Using ChatGPT plan" : PROVIDERS.find(({ id }) => id === settings.provider).label, openSettings);
+    change.prepend(icon("settings"));
+    swap(who, change);
+    input.placeholder = "Ask about your character, in your language";
+    const fresh = !exchanges.length && !state;
+    clear.hidden = fresh;
+    node.className = `ask-tab${fresh ? " new" : ""}`;
+    swap(talk, thread, ...(state ? [state] : []));
+    swap(node, fresh ? ideas : talk, composer);
   }
 
   /** Runs one request at a time, with a counter: the first one measures every slot. */
-  async function working(text, work) {
+  async function working(text, work, retry) {
+    const used = document.activeElement;
     busy = true;
+    copied.textContent = "";
+    state = loading(text);
+    const seconds = el("span", "small", "0 s");
+    seconds.setAttribute("aria-hidden", "true");
+    state.append(seconds);
+    const begun = Date.now();
+    const timer = setInterval(() => { seconds.textContent = `${Math.round((Date.now() - begun) / 1000)} s`; }, 1000);
     show();
-    const start = Date.now();
-    const tick = () => say(`${text} ${Math.round((Date.now() - start) / 1000)} s`);
-    tick();
-    const timer = setInterval(tick, 1000);
     try {
       await work();
+      state = null;
     } catch (error) {
-      say(String(error).slice(0, 400), "error");
+      state = failed(String(error).slice(0, 400), button("action", "Try again", retry));
     } finally {
       clearInterval(timer);
       busy = false;
       show();
+      // A button loses the keyboard while it is disabled.
+      if (document.activeElement === document.body && used.isConnected) used.focus({ preventScroll: true });
     }
   }
 
   function ask() {
     const question = input.value.trim();
-    if (!question || send.disabled) return;
+    if (!question || busy) return;
+    const said = asWritten("ask-question", question);
+    thread.append(said);
     working("Reading your character, then thinking…", async () => {
-      const { text, model } = await invoke("ask_ai", { question, earlier: exchanges });
-      exchanges.push({ question, answer: text });
-      const answer = asWritten("ask-answer", text);
-      thread.append(asWritten("ask-question", question), answer, el("div", "muted small", asWritten("", model, "span"), " · ", el("span", "", "An AI can be wrong: check with the pages of Get stronger before you spend")));
-      if (input.value.trim() === question) input.value = ""; // the next one may be on its way
-      say("");
-      answer.scrollIntoView({ block: "nearest" });
-    });
+      try {
+        const { text, model } = await invoke("ask_ai", { question, earlier: exchanges });
+        exchanges.push({ question, answer: text });
+        thread.append(el("div", "panel", asWritten("ask-answer", text), asWritten("muted small", model)));
+        if (input.value.trim() === question) input.value = ""; // the next one may be on its way
+      } catch (error) {
+        said.remove(); // it stays in the field, to be sent again
+        throw error;
+      }
+    }, ask).then(() => said.scrollIntoView({ block: "start" }));
+    state.scrollIntoView({ block: "nearest" });
   }
 
   function copyMessage() {
-    const question = input.value.trim() || IDEAS[0];
+    const question = input.value.trim() || ideas.firstChild.textContent;
     working("Reading your character…", async () => {
       const message = await invoke("get_ai_message", { question });
       await navigator.clipboard.writeText(message);
-      say("Copied. Paste it into Claude, ChatGPT or Gemini.");
-    });
+      copied.replaceChildren(icon("check"), el("span", "", "Copied. Paste it into Claude, ChatGPT or Gemini."));
+    }, copyMessage);
   }
 
+  input.addEventListener("input", showQuestion);
   input.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing && ready(settings)) {
       event.preventDefault();
       ask();
     }
   });
 
-  show();
-  const node = el(
-    "div",
-    "ask-tab",
-    null,
-    el("p", "muted", "Answers use the numbers Path of Building 2 computed for your character. When you press Ask, and only then, your question is sent with your character's numbers, gear, skills and checked items; no account name or file name is."),
-    who,
-    thread,
-    ideas,
-    input,
-    el("div", "setting-row", null, send, copy, clear),
-    status,
-  );
+  const node = el("div", "ask-tab");
   return {
     node,
-    setSettings(fresh) {
-      settings = fresh;
+    setSettings(now) {
+      settings = now;
+      if (!busy) state = null; // an error about the old settings
       show();
     },
   };

@@ -13,8 +13,6 @@ Character
 Loading…
 Comparing…
 Reading the passive tree…
-Starting the PoB2 engine… this takes a few seconds.
-No passive tree to compare: the live build is not loaded in the engine.
 The engine has no target to compare with. Load the target again.
 Live
 Target
@@ -27,23 +25,18 @@ Settings problem
 Showing the previous build: the newest save could not be loaded
 Game .build file: {0#} note
 Game .build file: {0#} notes
-Warnings
 Not affiliated with or endorsed by Grinding Gear Games.
-Offence
 Combined DPS
 Attributes
 Strength
 Dexterity
 Intelligence
-Total Life
-Total Mana
 Life
 Mana
 Energy Shield
 Total Spirit
 Spirit
 Unreserved Spirit
-Effective Hit Pool
 Defences
 Resistances
 Armour
@@ -102,7 +95,6 @@ Gem
 Quality
 Level
 disabled
-No skill groups in this build.
 Socket groups
 in both
 target only
@@ -130,19 +122,11 @@ Keystone
 Jewel socket
 Class start
 Ascendancy start
-To allocate
-To refund
-Allocated in both
 Allocated
-Unallocated
-unallocated
 to allocate
 to refund
 shared
 Ascendancy {0}
-Passive tree: nodes to allocate, to refund and shared
-No stat lines
-Pinned: click empty space to release
 Keystones
 Notables
 Ascendancy
@@ -152,59 +136,38 @@ Ascendancy
 + {0#} small passives
 {0#} passive point
 {0#} passive points
-{0#} ascendancy point
-{0#} ascendancy points
-Passive points: live {0}, target {1} ({2})
-Ascendancy points: live {0}, target {1} ({2})
 Passive points: {0}
 Ascendancy points: {0}
 Passive points
-Ascendancy: live {0}, target {1}
 none
-The trees are not the same version (live {0}, target {1}): node ids may not match, so this comparison is unreliable.
 Reset view
-Wheel to zoom, drag to pan, hover for a node's stats, click to pin
 What matters most
 Balanced
 Defence
-How much a new rare would change your character, slot by slot: a decent one you can buy today, and the best one you can wear, to know what to aim for.
 empty slot
 no mod helps here
 Mod
-Mods to look for, one by one
 Measured on a blank item: the item you wear may already have the mod.
-The two items above are compared with what you wear.
 already strong
 with a catch
 Watch out: {0}
 no limit
 Budget, in exalted
 Opening your browser…
-Opened in your browser: items with most of the best item's mods, cheapest first.
 No result means nobody sells one now.
-Opened in your browser: the best items for your build come first.
-If the site says the query is too complex, sign in there and reload the page.
 PoB2 is testing mods on this slot…
-You wear a unique here.
-Its special effect may matter more than these numbers: check before you replace it.
 A decent rare
 The best you can wear
 PoB2 found no mod that helps here.
-Checking {0#} of {1#}…
 needed to use your gear or gems
 useful, but not in these numbers
-Hover the item in game, press Ctrl+Alt+C, then paste here with Ctrl+V
 Text of an item copied from the game
-Pick an item: you see what each affix brings you, what can still come on it, and what to do next.
-You craft in the game yourself; nothing is done for you.
-Which item?
 The last item I checked in game
 no material prices
 no price
 Dearer versions that never give the lowest tiers
 T{0#} of {1#}
 special
-fractured: cannot be removed
 Affix
 Tier
 Prefix
@@ -214,7 +177,6 @@ suffix
 prefixes
 suffixes
 Item level {0#}
-Item level unknown: some tiers below may be out of reach
 measured in {0}
 free: {0} prefix, {1} suffix
 Two readings are possible for the prefixes and suffixes of this item.
@@ -222,8 +184,6 @@ Paste its detailed text (Ctrl+Alt+C in game) to be sure of the free places.
 Not recognised as affixes: {0}
 What to do next
 Best tier this item level allows, middle value.
-The game does not publish how likely each affix is: this is what is possible, not what is probable.
-PoB2 is testing what can come on this item…
 Advice
 This item is {0}: it can no longer be crafted.
 corrupted
@@ -277,14 +237,6 @@ This orb draws every value again within its tier.
 Values can also go down.
 Do it only once the affixes are final.
 Better than what you wear
-Compared with your live character by PoB2.
-To sell
-No gain for this character, best price first.
-No price yet
-No price yet.
-Search them on the trade site, or turn on the price of rare items in Settings and check them again in game.
-Currency and materials
-You wear these
 Same name and base as an item you wear.
 A second copy of a unique lands here too.
 just now
@@ -294,8 +246,6 @@ just now
 checked {0}
 Update prices
 Filter by name, base or mod
-Filter the list
-In place of {0}: damage
 replaces {0}
 Find similar items
 Remove from the list
@@ -303,9 +253,6 @@ Empty the list…
 Remove all {0} items from the list?
 Remove all
 Cancel
-Your list is empty.
-The list stays on this computer; nothing in the game is touched.
-To sell: about {0} in asking prices
 No item matches this filter.
 Comparing with your current character… {0} left
 Updating prices… {0} of {1}
@@ -314,27 +261,18 @@ Prices updated from poe.ninja: {0}; not listed there: {1} (magic and rare items:
 Ask
 Question
 What should I upgrade first?
-Which item of my stash list should I wear?
-What is the weakest point of my defences?
-How do I get closer to my target build?
 Ask about your character, in your language
 Copy for my AI app
 Copies the question with your character's numbers, to paste into Claude, ChatGPT or Gemini
 New conversation
 Using ChatGPT plan
-Answered by {0}
 Add your key or sign in to get answers here.
 Connect an AI
 Reading your character, then thinking… {0} s
 Reading your character…
 Copied.
 Paste it into Claude, ChatGPT or Gemini.
-Answers use the numbers Path of Building 2 computed for your character.
-Ask AI (optional)
-Everything else in this app works without it.
-When you ask a question, your character's numbers, gear, skills and checked items go to the provider you choose; no account name or file name does.
 Claude and Gemini subscriptions cannot be used by another app.
-With one of them, use “Copy for my AI app” in the Ask AI tab.
 Who answers
 Nobody (off)
 ChatGPT plan (sign in)
@@ -364,29 +302,18 @@ The key is encrypted for your Windows account and only sent to this provider.
 Anthropic keeps requests for 30 days.
 Language
 Automatic (language of Windows)
-The game itself can be in any of its languages: copied items are recognised by themselves.
-Texts of the game shown here are the official ones, when the game has your language.
 Item pictures
 Downloaded once from the public RePoE site and kept on this computer.
 The site sees which pictures are asked, nothing about you.
-The passive tree uses the pictures of your own PoB2.
 All pictures belong to Grinding Gear Games.
-This app is not affiliated with or endorsed by them.
-Show item pictures
 On
 Off
 Turn on
-Turn on…
-Turn off
 Prices
 League
 Current league (automatic)
-Uniques, currency, runes and other exchange items are priced from poe.ninja.
 Off: it offers the search to open in your browser.
 Magic and rare items
-The trade site has no official price service.
-This option uses the same undocumented access as other community tools, and Grinding Gear Games has not approved it: you use it at your own risk.
-The app sends one search per key press or click, never by itself, and never asks for your account or session.
 The list of leagues could not be read: {0}
 Live character
 Attribute passives
@@ -398,12 +325,10 @@ Load
 Clear
 Paste another to replace it.
 No target
-no change
 Looking for the price…
 Price unavailable
 No known price
 No price
-No reference price for this item
 No similar item for sale
 not listed on poe.ninja, {0}
 the trade price search is off (Settings)
@@ -415,7 +340,6 @@ about {0}
 less than 0.01
 stack of {0}, {1} each, {2}
 cheapest {0}, {1} similar for sale ({2}).
-few listings, uncertain: cheapest {0}, {1} similar for sale ({2}).
 {0#} similar for sale
 Asking prices, {0}
 same type
@@ -444,13 +368,9 @@ The app is still starting: try again in a few seconds
 LevelReq
 Main skill, computed by PoB2 (minions included)
 What an orb brings on average
-How often does each orb help?
-The game does not say, but players have estimated it.
 Show the estimated chances
 Hide the estimated chances
-The app then reads one page of poe2db.tw for this kind of item, at most once a week.
 Nothing about you is sent.
-PoB2 is measuring every affix that can come…
 Orb
 Gets better
 Gets worse
@@ -465,9 +385,7 @@ The affixes of this item are not all certain: paste its detailed text (Ctrl+Alt+
 There is no estimate for this kind of item.
 Nobody has measured enough affixes of this kind of item yet.
 The estimates cannot be read for now: {0}
-Other ways to improve it
 From the surest to the riskiest.
-The gains are measured on your character; the game does not publish the chances.
 Results that help you
 No orb is worth paying for: keep it as it is, or see the other ways below.
 Add a socket for a rune
@@ -511,7 +429,6 @@ Avoid
 at least
 any
 Up to {0}
-Not compared with your build
 Find items in your game's stash
 Choose mods, copy the text, and paste it in the search box of your stash or of a merchant: the game lights up the items that match.
 Language of your game
@@ -614,57 +531,34 @@ The new affixes are random.
 PoB2 does not measure this kind of item: you see what can be changed on it, not what it brings you.
 neither the game nor PoB2 says how a relic can be crafted
 take a jewel socket in your passive tree first: a jewel is measured there
-Craft it yourself
-Choose a change: you see whether it can be done, how, with what chance and at what cost. Then go on from the changed item, on a copy.
-Open the workbench
-Add an affix
 Replace
 Raise the value
-Only from
 Choose
 Find an affix
 Lowest tier that will do
-Now {0}, between {1} and {2} in this tier.
 Lowest value that will do
-How?
-Chance unknown
 about {0#} tries
-average cost
 cheapest
 Working it out…
-Cannot be done
-It can be done
 Show all the ways
 Average over many players, each try on an item like this one: you can be luckier, or need many more.
-Show the estimated chances below to get a chance and a cost here.
-Continue with the changed item
 The changed item cannot be written: paste its detailed text (Ctrl+Alt+C in game).
 How it was most likely made
-What the item itself tells. Ordinary orbs leave no trace.
 How to make one like it
-Aims only at the affixes that help this build. Each chance is for one try, once the steps before have worked.
 PoB2 does not know the affixes of this kind of item: only removing one or raising its value can be worked out.
 Changes tried on a copy: {0#}
 Undo the last change
 Back to my item
 Abyss
-Pick an item: you see it beside the cheapest ones for sale.
-Tick what matters and move the values: the listings are sorted again without a new search.
-You buy on the site or in the game yourself.
 Every copy of this unique is searched.
 Tick a line to ask for a better roll.
 Only the ticked lines count.
 They are remembered for this kind of item, and the overlay follows them.
 Mods the trade site cannot search: {0#}
 Asking the trade site…
-Press Search to see the cheapest ones for sale.
 Nobody sells such an item.
 Untick a line or lower a value, then search again.
-Meet your choices: {0#} of the {1#} read, {2#} for sale.
 Asking prices, not sales.
-You now accept more than what was searched: search again to see the cheaper ones.
-Do not meet your choices: {0#}
-PoB2 is measuring it…
 Not measured on your character
 same as yours
 Pick an item first
@@ -672,7 +566,6 @@ Cheapest
 Best for my build
 Search
 Search again
-Possible again in {0#} s
 Open on the trade site
 At least
 Nothing to search on this item
@@ -689,16 +582,13 @@ the trade site refused the search: paused for {0}
 the trade site did not accept the search: {0}
 Read ten more
 Missing or too low
-PoB2 is reading this item…
 Loot filter
 Your loot filter
 Looking for your filters…
 None: only the rules made here
-Start from this filter
 Folder of your filters
 Use this folder
 The game's folder
-The app adds its rules in front of a copy of your filter.
 Your own file is never changed.
 Look again
 This folder does not exist on this computer: start the game once, or choose another folder.
@@ -744,8 +634,6 @@ Rules shown: {0#} of {1#}.
 Type a word to find the others.
 Rules: {0#}
 Written:
-In the game, open the options, then the interface page, and choose this filter in the list.
-If it was already chosen, choose another one, then this one again.
 Reading the prices and writing your filter…
 Write my filter
 Close
@@ -798,11 +686,6 @@ this filter is not plain text (UTF-8): {0}
 a filter of yours already has this name, it was left as it is: {0}
 The game has no item of this name: {0}
 Guide
-Campaign guide
-Where you are, where to go next, and the permanent bonuses you have not taken yet. It ticks them by itself while you play.
-To follow you, the app reads the log the game writes on this computer, logs\Client.txt.
-It keeps three things: the areas you enter, the logins, and the permanent bonuses you receive.
-The chat and the names of characters are in the same file: they are ignored and never kept. Nothing is sent, and nothing is sent to the game either.
 I agree, turn the guide on
 Turn the guide off
 Log of the game
@@ -824,27 +707,19 @@ Show a small panel over the game
 Only in the areas of the campaign, with the game in a window or in windowed fullscreen.
 Outside of the campaign
 Waiting for the game
-You are in a map or a hideout: the guide goes on when you enter an area of the campaign.
-Enter an area in the game: it appears here within a second or two.
 Act {0#}
 Area level {0#}
 Next
-You received weapon set points the guide could not place: tick the bonus they come from.
-Left behind
-Areas you have been to, with a permanent bonus not ticked yet.
-Nothing: every bonus of the areas you have been to is taken.
 town
 optional
 you are here
 visited
 before the log
-The whole campaign
 Permanent bonuses taken: {0#} of {1#}
 permanent bonuses: {0#}
 {0#} weapon set passive points
 or
 reward in town
-Settings of the guide
 Reading the guide…
 cannot read the log of the game: {0}
 there is no log of the game here: {0}
@@ -854,8 +729,6 @@ Sisters of Garukhan
 Power {0#}
 about {0#} lost
 no loss
-Choose a build
-For magic and rare items.
 On: the app shows the asking price of similar items.
 quality {0#}%
 Manage usage
@@ -894,51 +767,87 @@ No enemy to kill first.
 In the game, press this key, then move the mouse over the enemy's troops.
 In the game, press this key, then move the mouse over your troops.
 Remove all your troops?
-Optional: no AI is connected to the app. Connect yours to get the answers here, or copy the message to your own AI app.
 Reading your character, then thinking…
-An AI can be wrong: check with the pages of Get stronger before you spend
 Nothing there
 Price it
 Only you
 The item is full: these can only take the place of an affix it already has.
 No free prefix: the ones below can only take the place of another prefix.
-What helps you among what can come
-First, the log of the game
-It was not found: start the game once and press “Look for it”, or give the folder of the game.
-Then, turn the guide on
-The log of the game was not found: start the game once, or give its folder below, under Log of the game.
-Hover an item: is it better than mine, and what is it worth?
-Prices written on your stash, your inventory or a shop
-Your chance to win a battle of the Conquerors, and the best placement
 Go to your hideout
-No character to show yet
-Open your character in Path of Building 2 and save it, or give the app the .build file the game writes. It appears here by itself.
-Choose where my character comes from
-What went wrong
 Fix this first
 See my gear
-You already own something better
-See them
-The build you follow
-See what is missing
 Follow another build
-Paste the link of a build you like: the app shows what separates you from it.
-Turn the campaign guide on
-Where to go next, and the permanent bonuses you would miss.
-See the guide
-For magic and rare items. Off for now: the other items are already priced.
-Read what it does
-To go further
-While you play
-Press one of these keys in the game: the app answers over it.
-Change the keys
-An item not worn
-Change item
 One you wear
-Another one
 Find better
-Improve it
 Better
+Worn
+1 item
+{0#} items
+{0#} of {1#} priced
+Reading your list…
+Where to go next
+Bonuses you missed
+Ticked while you play
+Reads the game's log on this computer: logs\Client.txt
+Keeps areas entered, connections to the game and bonuses received, with dates
+Ignores chat and character names, in the same file
+Sends nothing, online or to the game
+Game log not found: start the game once, or give its folder
+Still not found
+Character {0#}
+The one read in the game's log, not the one of Home. Click to choose another.
+Quest:
+Enter an area: it shows here
+not visited
+Missed bonuses
+No bonus missed
+{0#} more to check
+1 of these {0#} is taken: tick which
+{0#} of these {1#} are taken: tick which
+taken?
+Tick those you already took
+The game's log says that you received these points, not where.
+Permanent bonuses of the areas you have been to. They are ticked by themselves when the game says that you received them.
+All bonuses
+In the game: Options, Game, then choose this filter. Already chosen? Choose another one, then this one again.
+Currency, runes, gems
+Uniques
+Item
+Show or hide
+Not written yet
+Changes not written yet
+Written {0}
+exalted
+Advanced
+Sent when you press Ask, never before: your question, your character, your target and the items you checked. No account name, no file name.
+Optional: ask an AI about your character
+With a {0} subscription, use “Copy for my AI app” instead.
+An AI can be wrong.
+Question:
+What is my weakest point?
+Which checked item should I wear?
+How do I reach my target?
+Download and install it
+Already installed elsewhere
+Close the game first
+Come back here
+No passive tree to compare
+failed
+The price shows over the game
+Total
+All
+Show more
+Tab {0#}
+Seen {0}
+Place unknown
+{0} × {1#}
+In the game, press this key and move the mouse over your stash
+Not read yet: {0#}
+Not read yet: in the game, move the mouse over it
+Remove this tab…
+Remove this tab and its items from the list?
+Keep the items you check in game
+In game: hover an item, press
 Equal
 Worse
 Fixed
@@ -972,7 +881,6 @@ Army mode
 Over the game: move the mouse over the troops. Press again to stop.
 Writes /hideout in the chat.
 Press a key…
-Click a key to change it.
 You type with this key: hold Ctrl with it, or use F1 to F11
 Windows uses this key: choose another one
 Here, hold only Ctrl or only Shift
@@ -981,92 +889,48 @@ No key
 Usual key
 This key cannot be used: choose another one.
 Keys in the game
-Choose the folder of your filters first, at the top of this page.
-This page needs your character.
 Path of Building 2 is missing
-No character yet: see Home
-Your character is out of date
-Read from your last save. If you changed your gear since, save the build again.
-Off for now. Once it is on, the cheapest similar items show here, with their prices. “Open on the trade site” works without it.
-Also accept the items without one of the ticked mods
 Price search on the trade site
 Folder of Path of Building 2
 Looking for Path of Building 2…
 Found: the app starts again.
-One thing is missing: Path of Building 2
 This free program does all the calculations. The app uses the one installed on this computer and never changes it.
-Download it and install it, with the choices it proposes.
 Open the download page
 Come back here.
-It is installed: look for it
-It is already installed somewhere else
 Install it now
 Downloading… the app closes, then comes back by itself.
-It takes about a minute. Close the game first.
 Look for a new version at each start
 Path of Building 2
 Where it comes from
-You are looking at the build you follow, not at your character
-None yet: choose one
-Whose numbers to show
 My character
-Keep here every item I check in the game
-In the game, hover an item and press
-: nothing is kept while the box is empty.
-To see the prices of a whole stash tab at once, open it in the game and press
 Passive tree
-Get stronger
 What to replace
 Improve an item
-Prices and loot
 Price an item
-Compared with the build you follow
 Every slot, the most useful first
-Decent rares, the cheapest first
-Opened in your browser: items with most of the mods of the decent rare below, the cheapest first.
-Close to the best, the cheapest first
-The best for my build (sign in there first)
-Look for one on the trade site, in your browser
 What to replace first
-PoB2 is testing better items on each slot…
-PoB2 could not test your gear.
-Looking for what to replace first…
-Best so far:
 Your gear is already strong
-No single decent rare changes much. Aim for the best items below, or improve one you wear.
-What a decent rare you can buy would bring:
 Replace this first
 Fill this empty slot first
-Movement speed is not counted in these numbers: look for it as well.
 This tab
 Home
-Follow a build
-Items I checked
 Army
 Campaign
 yours
 Then
-Click or Escape to close.
 Inventory
 no key yet
 none yet
-Build I follow
 {0} (left of 1)
 Version {0}
 Requires level {0#}
 {0} to {1}, depending on the version
-Items of your list better than what you wear: {0#}
-Getting ready: {0#} of {1#} pictures
-Not ready: {0}
 Key for: {0}
 Unknown page {0}
 Version {0} of the app is ready
 built from the sources, it does not update itself
 not listed there: {0#} (magic and rare items: check them again in game)
-That build has only {0#} passive points and you have {1#}: it looks unfinished. Keep yours: nothing here says that you should refund them.
-Slots checked: {0#} of {1#}
 No free suffix: the ones below can only take the place of another suffix.
-: it is added to this list.
 The names in the looks are only examples.
 Compared with the same runes and anoint
 Requires level {0#}, you are level {1#}: you cannot wear it yet
@@ -1159,8 +1023,6 @@ The keys cannot be saved: {0}
 Network folders are refused: copy it to this PC, or give the folder a drive letter in Windows
 The PoB2 engine no longer answers: restart the app
 this build cannot be read: its text is not one PoB2 writes
-When you press Ask, and only then, your question is sent with your character's numbers, gear, skills and checked items; no account name or file name is.
-Tick the box above, then check items of your stash in the game, one press per item.
 {0#} attribute passive(s): the file does not say which attribute was chosen; your setting ({1}) used: {2#} str / {3#} dex / {4#} int.
 {0#} attribute passive(s): the file does not say which attribute was chosen; the target build's choice where it allocates the node, else the class's primary attribute ({1}) used: {2#} str / {3#} dex / {4#} int.
 The class has equal base attributes, so the first of strength, dexterity, intelligence was taken: set the attribute in the settings if that is wrong.
@@ -1168,6 +1030,10 @@ The class has equal base attributes, so the first of strength, dexterity, intell
 {0#} passive(s) are not connected to the class start in PoB2's tree and were not allocated
 the code is not a valid compressed build: {0}
 build code too long ({0#} characters): this is not a PoB2 code
+Upgrade
+More
+Differences
+Price check
 Paste a code or a link
 Path of Building code, pobb.in, poe.ninja, .build file
 Open a file…
@@ -1189,6 +1055,131 @@ You have it
 Yours is lower
 You do not have it
 You
+VS
+Your character, from Path of Building 2 or the game
+Load my character
+Load your character first
+A build from pobb.in, poe.ninja or Path of Building 2
+Choose a target
+See the differences
+More numbers
+How much damage you can take before you die
+lower than the target
+Changed your gear since? Save the build again in Path of Building 2.
+1 warning
+{0#} warnings
+See what to do
+Whose
+Same as the target
+A decent rare with these mods
+What a rare you can buy today would bring, not the item of the target
+All slots
+Nothing urgent
+Your gear could not be tested
+See why
+Testing your gear: {0#} of {1#}
+Testing your gear
+Better than your {0}
+Against your {0}
+See it
+1 bonus missed
+{0#} bonuses missed
+Where to go next, bonuses you missed
+Loot labels that follow the prices
+Your chance to win a Conquerors battle
+Optional: with your own AI account
+Price
+Not like the target: {0#}
+Help
+No skills in this build
+not taken
+The closest to your tree first
+Different tree versions (you {0}, target {1}): this comparison can be wrong.
+The target looks unfinished: {0#} points, you have {1#}. Keep yours.
+Scroll to zoom, drag to move. Click a passive to keep its card, click beside it to close.
+What to look for
+To buy now
+Best possible
+Mod by mod
+The cheapest rares with most of these mods.
+What to aim for: few are for sale.
+Everything for sale, the best for your build first.
+Each mod alone
+Its unique effect is not counted
+Movement speed is not counted
+Find on the trade site
+Opened in your browser.
+Sign in there first
+Testing this slot…
+No mod helps here
+Try again
+Pick an item above
+Uniques cannot be crafted
+Testing this item…
+Testing every affix…
+What to see
+Next step
+Try a change
+Other ways
+What can come
+Keep it as it is
+Nothing useful can come
+No affix yet
+Item level unknown
+Some tiers may be out of reach.
+The free places are a guess
+fractured
+free
+Change this affix
+Cost
+Estimate it
+PoE2DB estimate
+On average
+Or better
+up to
+Reads a page of poe2db.tw
+At most once a week for each kind of item.
+What to change
+Nothing can be changed on it
+Nothing can go there
+Go on from this item
+On a copy: your own item stays as it is.
+Chance of one try, once the steps before have worked.
+Something you wear
+Pick it above
+Something in your stash
+In the game, hover it and press
+Paste a copied item
+In the game: hover the item and press Ctrl+Alt+C. Here: Ctrl+V.
+Reading this item…
+What matters
+Tick what matters, then search
+Also those missing one mod
+The {0#} cheapest of {1#} like yours
+1 offer like yours
+{0#} offers like yours
+asking prices
+From the cheapest to the middle price of those like yours.
+Read: {0#} of the {1#} for sale, {2}
+Search again to see more
+Again in {0#} s
+Sort
+Against yours
+better
+lower
+missing
+your item
+Corrupted
+More expensive, not counted
+None like yours. Untick a line or lower a value.
+Less like yours, or no price: {0#}
+Turn on and search
+Reads prices from the trade site through undocumented access, not approved by Grinding Gear Games: at your own risk.
+One search per key press or click, never by itself, never with your account.
+Prices of a whole stash tab
+Keep what I check
+Price rare items
+Filter
 Stop
 Move the mouse over your troops, then over the enemy's.
 Now move the mouse over your troops.
@@ -1256,3 +1247,8 @@ taking points back costs gold
 The target is level {0#}, you are level {1#}: look for an earlier step in the list “Step”.
 The target has no gear.
 One more
+Change
+only the target
+only you
+You and the target
+Nothing to change

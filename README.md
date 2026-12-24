@@ -8,7 +8,7 @@ A Windows companion for players of every level. It reads your character through
 [Path of Building 2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2) and answers in plain words. It never
 buys, sells, whispers or moves anything for you.
 
-![The page "What to replace": the slots of a level 80 Witch, ranked by what a new rare would bring](docs/images/what-to-replace.png)
+![Home: a level 80 Witch facing the build it follows, and the first item to replace](docs/images/home.png)
 
 ## What it does
 
@@ -19,7 +19,7 @@ buys, sells, whispers or moves anything for you.
 - **How to improve an item.** Every way to craft it, with its chance and its average cost, on paper before you spend.
 - **What separates me from this build?** Paste your character on one side and the build on the other: a Path of Building
   code, a pobb.in or poe.ninja link, or a file. You see what to change first.
-- **What is it worth?** Prices on your stash tabs, a list of the items you checked, a loot filter with looks by price.
+- **What is it worth?** Prices on your stash tabs, a list of the items you check, a loot filter with looks by price.
 - **Where do I go next?** A campaign guide that follows you, and your chance to win a battle of the Conquerors.
 - **Ask AI**, only if you want it, with your own ChatGPT plan or API key.
 
@@ -33,8 +33,8 @@ Windows 10 or 11.
    all the calculations. The app finds it by itself and never changes it.
 2. Run the setup of the [latest release](https://github.com/Zhenko-J/POE2-Manager/releases/latest). It needs no administrator
    rights. Windows shows a warning, because the setup is not signed with a paid certificate: *More info*, then *Run anyway*.
-3. Open your character once in Path of Building 2 and save it, or give the app the `.build` file the game writes
-   (*Settings*). It appears by itself, and follows each new save.
+3. Open your character once in Path of Building 2 and save it: it appears by itself, and follows each new save. Or paste its
+   code in the app, in *Compare*.
 
 This first version does not update itself: come back to that page for the next one. You can also
 [run it from the sources](docs/development.md#run-from-the-sources).
@@ -59,7 +59,7 @@ could be, with its effect and its price. [What each page does](docs/pages.md).
 
 - The card of an item was tried once in the real game. Prices on the screen, the other keys, the campaign guide and the
   Army page were tested on samples only: [what is left to check](docs/in-game-checks.md).
-- *What to replace* does not cover jewels, flasks and charms.
+- *Find better* does not cover jewels, flasks and charms.
 - Crafting chances are community estimates. The chance to win a battle is an estimate of ours, not Path of Building's.
 - Translations had no native reader yet: corrections are welcome in `crates/poe2-desktop/ui/languages/`.
 
