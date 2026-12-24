@@ -5,7 +5,7 @@ import { troopPicture } from "./pictures.js";
 
 const OUTLOOKS = {
   very_likely: ["Victory very likely", "positive"],
-  likely: ["Victory likely", "positive"],
+  likely: ["Victory likely", "army-likely"],
   close: ["Too close to call", "warn-text"],
   unlikely: ["Defeat likely", "negative"],
   very_unlikely: ["Defeat very likely", "negative"],
@@ -43,12 +43,12 @@ export function face(troop, number, order = 0) {
   return node;
 }
 
-/** The chance to win, in percent and in words. */
-export function chance({ chance: percent, outlook }) {
+/** The chance to win, in percent and in words; without colour while enemies may be missing. */
+export function chance({ advice: { chance: percent, outlook }, partial }) {
   const [words, tone] = OUTLOOKS[outlook];
   const bar = el("span", "army-bar", el("i"));
   bar.firstChild.style.width = `${percent}%`;
-  return el("div", `army-chance ${tone}`, el("b", "army-percent", `${percent}%`), el("span", "army-words", words), bar);
+  return el("div", `army-chance ${partial ? "muted" : tone}`, el("b", "army-percent", `${percent}%`), el("span", "army-words", words), bar);
 }
 
 /** What keeps the battle from starting, or null. */
@@ -61,6 +61,11 @@ export function tooWeak({ needed, power }) {
 }
 
 const orderOf = ({ advice }, row) => (advice?.first ?? []).findIndex(([enemy]) => enemy === row) + 1;
+
+/** Whether there are several enemies and none matters more than the others. */
+export function isNoneFirst({ advice, enemies, partial }) {
+  return !partial && enemies.length > 1 && !advice.first.length;
+}
 
 /** The first of the enemies to kill, or null. */
 export function firstToKill({ advice, enemies }) {
@@ -96,7 +101,7 @@ export function battlefield(army, cell) {
   };
   for (const [back, mark] of ENEMY_ROWS) place("enemy", back, mark, enemyAt);
   if (army.advice) {
-    grid.append(el("div", "army-line", el("span", "army-side enemy", "Enemy"), el("span", "army-side own", "You")));
+    grid.append(el("div", "army-line", el("span", "army-side enemy", "Enemy"), el("span", "army-side own", "Best placement")));
     for (const [back, mark] of OWN_ROWS) place("own", back, mark, ownAt);
   }
   return grid;

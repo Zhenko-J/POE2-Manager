@@ -47,6 +47,8 @@ pub struct ArmyAnswer {
     /// Power of the player's troops.
     power: f64,
     siege: bool,
+    /// Other enemies may be missing from the estimate.
+    partial: bool,
     advice: Option<Advice>,
 }
 
@@ -73,6 +75,7 @@ fn answer(army: &Army) -> ArmyAnswer {
         needed: army.needed(),
         power: own.iter().map(Group::power).sum(),
         siege,
+        partial: army.is_partial(),
         // An enemy without a number: any estimate would be too good.
         advice: army
             .enemies
@@ -292,6 +295,12 @@ pub async fn remove_troop(
     troop: String,
 ) -> Result<ArmyAnswer, String> {
     change(app, store, move |army| army.remove(side, row, &troop)).await
+}
+
+/// Takes all the troops of the player out.
+#[tauri::command]
+pub async fn remove_troops(app: AppHandle, store: Store<'_>) -> Result<ArmyAnswer, String> {
+    change(app, store, Army::remove_own).await
 }
 
 /// Portrait of a troop. Empty: none, or pictures are turned off.

@@ -911,8 +911,8 @@ You
 Stop
 Move the mouse over your troops, then over the enemy's.
 Now move the mouse over your troops.
-Now move the mouse over the enemy's troops.
-Number not read: move the mouse over it again.
+Move the mouse over your other troops, then over the enemy's.
+Number not read: move the mouse over it again, or write it in the app.
 Kill first:
 Your chance to win the battles of the Conquerors, whom to kill first, and where to place your troops.
 Press this key in the game
@@ -927,7 +927,7 @@ Veteran
 Elite
 Change the rank
 Correct the number
-Not seen in the last battle
+Not seen in the last battle: not counted
 Last battle
 A siege weapon takes one of your eight places: protect it.
 The number of an enemy is missing: click on its “?” to write it, or move the mouse over it again in the game.
@@ -935,6 +935,12 @@ Your chance to win if it dies early
 In reserve:
 An estimate, without your own fighting: you can turn a close battle.
 Choose the key
+Best placement
+Move the mouse over the other enemies too.
+No enemy to kill first.
+In the game, press this key, then move the mouse over the enemy's troops.
+In the game, press this key, then move the mouse over your troops.
+Remove all your troops?
 Optional: no AI is connected to the app. Connect yours to get the answers here, or copy the message to your own AI app.
 Reading your character, then thinking…
 An AI can be wrong: check with the pages of Get stronger before you spend

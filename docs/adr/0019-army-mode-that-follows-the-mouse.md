@@ -35,6 +35,9 @@ a mode, move the mouse over the troops as over an inventory, see them recorded, 
 
 - Portraits and digits, so nothing depends on the language of the game. A troop is its portrait; its rank, the chevrons
   over the corner; its number, the digits of the card, then those of the sheet, larger and surer.
+- One card of the enemy under the mouse is enough: the others of its page are read with it, so that no advice is given
+  about half of an army. The map of the battlefield names them one by one: until a page or the tables show them all, the
+  chance has no colour and the app asks for the others.
 - The enemy's cards have a red line around them, the player's a bronze one. Between the two the app does not choose, and
   leaves the card out. The bar at the bottom of the window is always the player's.
 - On the battlefield the troops stand on the map: the sheet says which they are, the place of the mouse says whose.
@@ -47,15 +50,20 @@ a mode, move the mouse over the troops as over an inventory, see them recorded, 
   number changes nothing. A sheet counts once it said the same in three pictures: it may be the one of the card before.
 - The player's troops stay from one battle to the next. When most of them were seen again, the others are marked as
   missing and no longer count; they come back when they are seen.
-- The enemy is forgotten when the mode starts, or when cards that do not go with the others are seen twice in a row:
-  it is another battle. A battle of the campaign is recognised once half of it was read, and the game's tables complete it.
-- The page of the app corrects a number or a rank, which then holds against the same misreading, and takes a troop out. It has no list to choose from.
+- The enemy is forgotten when the mode starts, or when a card under the mouse that does not go with the others is seen
+  twice in a row, or when the page of a mission comes after a battlefield: it is another battle. A number that changes
+  is not another battle: the other enemies stay. A battle of the campaign is recognised once half of it was read, and the game's tables complete it.
+- The page of the app corrects a number or a rank, which then holds against the same misreading, and takes a troop out.
+  It has no list to choose from. One button takes all the player's troops out: another character, another league.
 
 ## Consequences
 
 - Measured on 23 public screenshots, 720p to 1080p, seven languages: of the 198 cards that can be seen whole, 194 are
   found, all with the right troop, side and rank; 156 numbers are right, one is wrong, 38 are not read. The numbers
   that fail are those of small cards in blurred videos; the sheet corrects them where it opens.
+- Measured with a window that shows these screenshots while the mouse moves over them, at 1920x1080, 1600x900 (with its
+  title bar) and 1280x720: a troop is recorded and framed a quarter of a second after the mouse is on it, half a core is
+  used while the mouse moves, 2 to 5 % of one when it rests, and the window receives neither a key nor a click.
 - The portraits (78 cards, 78 sheets, two marks, about 3 MB) are downloaded at the first press, under ADR-0007.
 - Not confirmed: which rank one and two chevrons are called, whether an enemy's card can have a rank, how long a sheet
   takes to open, how the page looks above 1080p, with a gamepad or on an HDR screen. See `docs/in-game-checks.md`.

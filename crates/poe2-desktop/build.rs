@@ -28,6 +28,7 @@ const APP_COMMANDS: &[&str] = &[
     "get_army",
     "set_troop",
     "remove_troop",
+    "remove_troops",
     "get_troop_picture",
     "get_army_overlay",
     "get_keys",

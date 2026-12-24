@@ -49,6 +49,9 @@ const MISSING: Duration = Duration::from_millis(800);
 const BLACK: Duration = Duration::from_secs(3);
 /// Share of the window's height the panel takes, and what has to stay free around the mouse.
 const PANEL: (f32, f32) = (0.55, 0.60);
+/// From the middle of a card, how far the others of the same army go, in cards: three columns and
+/// one row further.
+const PAGE: (f32, f32) = (3.8, 1.75);
 
 /// The mode: on or off, and what its window shows.
 #[derive(Default)]
@@ -313,6 +316,9 @@ struct Eyes {
     /// Last time a troop was seen.
     seen: Instant,
     cards: Last<Vec<Card>>,
+    /// The enemy's card under the mouse, and all the cards of its page.
+    page_from: Option<Card>,
+    page: Last<Vec<Card>>,
     sheet: Last<Option<Card>>,
     hovered: Option<Hovered>,
     /// The troop under the mouse, and where its mark is drawn.
@@ -342,6 +348,8 @@ impl Eyes {
             start: now,
             seen: now,
             cards: Last(None),
+            page_from: None,
+            page: Last(None),
             sheet: Last(None),
             hovered: None,
             marked: None,
@@ -438,10 +446,7 @@ impl Eyes {
             return Err(self.why_black(frame));
         };
         self.black = None;
-        let near = part.around(cursor, cards.reach(size.1));
-        let found = near.map_or_else(Vec::new, |near| {
-            self.cards.read(near, |near| cards.find(near))
-        });
+        let found = self.cards_at(cards, &part, size.1, cursor);
         if let Some(card) = found.iter().find(|card| card.holds(cursor)) {
             let sheet = self.sheet_of(cards, card, part);
             return Ok(read_cards(&found, cursor, sheet));
@@ -467,6 +472,39 @@ impl Eyes {
         }
         self.hovered = None;
         Ok(read_cards(&found, cursor, None))
+    }
+
+    /// The cards around the mouse; all those of the enemy once the mouse is on one of them, for
+    /// the advice not to be about half of an army.
+    fn cards_at(
+        &mut self,
+        cards: &Cards,
+        part: &Part,
+        window: usize,
+        cursor: (f32, f32),
+    ) -> Vec<Card> {
+        if let Some(all) = self.page_at(cards, part, cursor) {
+            return all;
+        }
+        let found = part
+            .around(cursor, cards.reach(window))
+            .map_or_else(Vec::new, |near| {
+                self.cards.read(near, |near| cards.find(near))
+            });
+        let is_enemy =
+            |card: &&Card| card.side == Some(poe2_screen::Side::Enemy) && card.holds(cursor);
+        self.page_from = found.iter().find(is_enemy).copied();
+        self.page_at(cards, part, cursor).unwrap_or(found)
+    }
+
+    /// Every card of the enemy's page, while the mouse stays on the same one. `None`: it left.
+    fn page_at(&mut self, cards: &Cards, part: &Part, cursor: (f32, f32)) -> Option<Vec<Card>> {
+        let from = self.page_from.filter(|card| card.holds(cursor))?;
+        let middle = (from.left + from.width / 2.0, from.top + from.height / 2.0);
+        let reach = (PAGE.0 * from.width, PAGE.1 * from.height);
+        let page = part.around(middle, reach)?;
+        let all = self.page.read(page, |page| cards.find(page));
+        all.iter().any(|card| card.holds(cursor)).then_some(all)
     }
 
     /// The number on the sheet of `card`, once the game opened it.

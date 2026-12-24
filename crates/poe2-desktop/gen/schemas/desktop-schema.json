@@ -501,6 +501,12 @@
           "markdownDescription": "Enables the remove_troop command without any pre-configured scope."
         },
         {
+          "description": "Enables the remove_troops command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-remove-troops",
+          "markdownDescription": "Enables the remove_troops command without any pre-configured scope."
+        },
+        {
           "description": "Enables the reprice_stash_item command without any pre-configured scope.",
           "type": "string",
           "const": "allow-reprice-stash-item",
@@ -991,6 +997,12 @@
           "type": "string",
           "const": "deny-remove-troop",
           "markdownDescription": "Denies the remove_troop command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the remove_troops command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-remove-troops",
+          "markdownDescription": "Denies the remove_troops command without any pre-configured scope."
         },
         {
           "description": "Denies the reprice_stash_item command without any pre-configured scope.",

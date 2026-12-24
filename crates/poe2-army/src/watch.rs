@@ -288,6 +288,10 @@ impl EnemyCard {
     fn spot(&self) -> Option<Spot> {
         self.place.and_then(SeenAt::card)
     }
+
+    fn is_on_map_only(&self) -> bool {
+        self.on_field.is_some() && self.spot().is_none()
+    }
 }
 
 /// Both armies: what is kept from one time to the next, and how sure it is.
@@ -350,6 +354,14 @@ impl Army {
         self.siege || self.known_battle().is_some_and(|battle| battle.siege)
     }
 
+    /// Whether there may be other enemies: the map of the battlefield names them one by one, the
+    /// page of a mission shows them all.
+    #[must_use]
+    pub fn is_partial(&self) -> bool {
+        let seen = self.cards.iter().any(EnemyCard::is_on_map_only);
+        seen && self.battle.is_none() && !self.is_full()
+    }
+
     fn known_battle(&self) -> Option<&'static Battle> {
         self.battle
             .as_deref()
@@ -363,6 +375,13 @@ impl Army {
         self.forget_places();
         self.before.clear();
         self.last = (None, None);
+    }
+
+    /// The player's troops are forgotten: another character, another league.
+    pub fn remove_own(&mut self) -> bool {
+        let changed = !self.own.is_empty();
+        self.own.clear();
+        changed
     }
 
     fn forget_battle(&mut self) {
@@ -580,9 +599,10 @@ impl Army {
         let mut spots = self.cards.iter().filter_map(EnemyCard::spot);
         let fits = spots.all(|other| other.is_beside(spot)) && self.is_on_the_field(spot);
         // The page of a mission comes before its battlefield, not after.
-        let on_map = |card: &EnemyCard| card.on_field.is_some() && card.spot().is_none();
-        let goes_on =
-            !late && self.newcomer.is_none() && !self.is_full() && !self.cards.iter().any(on_map);
+        let goes_on = !late
+            && self.newcomer.is_none()
+            && !self.is_full()
+            && !self.cards.iter().any(EnemyCard::is_on_map_only);
         if !fits || known.is_none() && !goes_on {
             return self.see_newcomer(seen);
         }
@@ -1334,11 +1354,15 @@ mod tests {
             game.enemies(),
             [(SOLDIER, 40, false, 0), (MAGE, 7, false, 1)]
         );
+        // The page of the mission showed them all.
+        assert!(!game.army.is_partial());
         // The battlefield of the campaign is deeper, and the tables know it.
         let mut game = Game::new();
         game.sheet(CLEAVER, 15, 1.0, 1.4);
+        assert!(game.army.is_partial());
         game.sheet(ARCHER, 18, 2.0, 2.0);
         assert_eq!(game.army.battle.as_deref(), Some("Threatened Village"));
+        assert!(!game.army.is_partial());
         // Another battle, long after: nothing of the first one is left.
         game.now += Duration::from_secs(300);
         game.sheet(MAGE, 71, 0.0, 1.0);

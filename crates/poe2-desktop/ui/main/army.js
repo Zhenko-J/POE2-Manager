@@ -1,13 +1,14 @@
 // Army page: what was read in the game, the battle and the player's troops (ADR-0016). Nothing to
 // choose here: the army mode fills it in, the player only corrects a number, a rank, or removes.
 
-import { battlefield, chance, face, groupIds, numberBox, reserve, tooWeak, troopName } from "./army-parts.js";
+import { battlefield, chance, face, groupIds, isNoneFirst, numberBox, reserve, tooWeak, troopName } from "./army-parts.js";
 import { button, el, swap } from "./dom.js";
 
 const WHAT_FOR = "Your chance to win the battles of the Conquerors, whom to kill first, and where to place your troops.";
 const RANKS = ["regular", "veteran", "elite"];
 const RANK_NAMES = { regular: "Regular", veteran: "Veteran", elite: "Elite" };
 const MOST_DIGITS = 5;
+const SURE_MS = 5000;
 
 /** Creates the page. `invoke` calls a Tauri command; `openKeys()` shows where keys are chosen. */
 export function createArmy(invoke, openKeys) {
@@ -16,6 +17,7 @@ export function createArmy(invoke, openKeys) {
   let army = null;
   let key = null;
   let problem = "";
+  let sure = 0; // the time left to confirm that all the troops go
   let editing = null; // the number being typed: `{ side, id, input }`
 
   // -------------------------------------------------------------------------- commands
@@ -75,6 +77,21 @@ export function createArmy(invoke, openKeys) {
     run(() => invoke("remove_troop", { side, row, troop }));
   }
 
+  /** The first click asks, the second one does it: the troops would have to be read again. */
+  function removeAll() {
+    clearTimeout(sure);
+    if (sure) {
+      sure = 0;
+      army.own = [];
+      army.advice = null;
+      problem = "";
+      run(() => invoke("remove_troops"));
+    } else {
+      sure = setTimeout(() => { sure = 0; draw(); }, SURE_MS);
+    }
+    draw();
+  }
+
   // -------------------------------------------------------------------------- numbers
 
   /** Ends the typing; `keep`: the number is saved. The same number, confirmed, brings back a troop that was away. */
@@ -129,23 +146,22 @@ export function createArmy(invoke, openKeys) {
 
   const keyButton = () => button("action primary", "Choose the key", openKeys);
 
-  /** What was read: nothing of the key itself, then the two sides. */
-  const readSoFar = () => [false, army.own.some((one) => !one.away), army.enemies.length > 0];
-
-  /** How to have the troops read, and what is done already. */
+  /** How to have the troops read. */
   function steps() {
-    const done = readSoFar();
     const start = key ? el("span", "", el("kbd", "", key), " ", el("span", "", "Press this key in the game")) : keyButton();
     const texts = [start, el("span", "", "Move the mouse over your troops"), el("span", "", "Then over the enemy's troops")];
     const list = el("ol", "army-steps", ...texts.map((text, place) =>
-      el("li", done[place] ? "done" : "", el("span", "army-step", done[place] ? "✓" : String(place + 1)), text)));
-    const nothing = !army.own.length && !army.enemies.length;
-    return el("section", "panel army-how", ...(nothing ? [el("p", "army-what", WHAT_FOR)] : []), list);
+      el("li", "", el("span", "army-step", String(place + 1)), text)));
+    return el("section", "panel army-how", el("p", "army-what", WHAT_FOR), list);
   }
 
+  /** The key, and which side is still to be read. */
   function keyLine() {
     if (!key) return el("div", "tip", el("span", "", "Choose the key that starts the reading in the game."), " ", keyButton());
-    return el("div", "tip", el("kbd", "", key), " ", el("span", "", "In the game, this key starts and stops the reading of the troops."));
+    let what = "In the game, this key starts and stops the reading of the troops.";
+    if (!army.enemies.length) what = "In the game, press this key, then move the mouse over the enemy's troops.";
+    else if (army.own.every((one) => one.away)) what = "In the game, press this key, then move the mouse over your troops.";
+    return el("div", "tip", el("kbd", "", key), " ", el("span", "", what));
   }
 
   function losses({ dead }) {
@@ -167,7 +183,9 @@ export function createArmy(invoke, openKeys) {
     if (army.enemies.some((one) => !one.count)) return [el("p", "warn-text", "The number of an enemy is missing: click on its “?” to write it, or move the mouse over it again in the game.")];
     if (!army.advice) return [];
     const { first, chance: now } = army.advice;
-    const parts = [tooWeak(army), chance(army.advice)];
+    const parts = [tooWeak(army), chance(army)];
+    if (army.partial) parts.unshift(el("p", "warn-text", "Move the mouse over the other enemies too."));
+    if (isNoneFirst(army)) parts.push(el("p", "muted", "No enemy to kill first."));
     if (first.length) {
       const list = el("ol", "army-kills", ...first.map(([row, better], place) => {
         const gain = el("span", "army-gain", `${now}% → ${better}%`);
@@ -206,10 +224,12 @@ export function createArmy(invoke, openKeys) {
       return el("div", "army-card", face(troop), el("div", "army-about", troopName(troop), line), removeButton("own", row, ids[row]));
     });
     const of = (away) => cards.filter((_, row) => Boolean(army.own[row].away) === away);
-    const title = el("h2", "panel-title army-title", el("span", "", "Your troops"), el("span", "muted small", `Power ${Math.floor(army.power)}`));
+    const all = button(sure ? "army-all sure" : "army-all", sure ? "Remove all your troops?" : "Remove all", removeAll);
+    all.dataset.focus = "remove all";
+    const title = el("h2", "panel-title army-title", el("span", "", "Your troops"), el("span", "muted small", `Power ${Math.floor(army.power)}`), all);
     const panel = el("section", "panel", title, el("div", "army-cards", ...of(false)));
     const away = of(true);
-    if (away.length) panel.append(el("h3", "stat-group-title army-away-title", "Not seen in the last battle"), el("div", "army-cards away", ...away));
+    if (away.length) panel.append(el("h3", "stat-group-title army-away-title", "Not seen in the last battle: not counted"), el("div", "army-cards away", ...away));
     return panel;
   }
 
@@ -229,8 +249,7 @@ export function createArmy(invoke, openKeys) {
 
   function content() {
     if (!ranked || !army) return [el("div", problem ? "empty error-card" : "empty", problem || "Loading…")];
-    const [, own, enemies] = readSoFar();
-    const parts = [own && enemies ? keyLine() : steps()];
+    const parts = [army.own.length || army.enemies.length ? keyLine() : steps()];
     if (problem) {
       const node = el("p", "notice warn", problem);
       node.setAttribute("role", "alert");

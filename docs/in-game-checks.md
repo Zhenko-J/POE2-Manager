@@ -51,8 +51,9 @@ read" note.
 24. In exclusive full screen the app must say to choose *Windowed Fullscreen*, not show nothing.
 25. Choose a key for the army mode. On the page of your army, press it and move the mouse over ten troops, without stopping:
     is each one framed at once, with the right number and the right rank (one and two chevrons)?
-26. On the page of a mission, then on the battlefield, move the mouse over the enemy's troops: are they under *Enemy*,
-    never under *You*? Does the advice come without another gesture? Press the key again: does everything leave?
+26. On the page of a mission, move the mouse over one enemy card: is the whole page read, under *Enemy* and never among your
+    troops? Does the advice come without another gesture? Then on the battlefield, over a few enemies: do their numbers
+    and places stay right? Press the key again: does everything leave?
     Does the panel hide something you need, does the game slow down?
     Then write down the chance the app gives and what happens, for a few battles, fighting as little as you can.
 

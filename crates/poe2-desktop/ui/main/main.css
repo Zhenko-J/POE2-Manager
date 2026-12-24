@@ -407,8 +407,6 @@ kbd { padding: 1px 8px; border: 1px solid var(--border-strong); border-bottom-wi
 .army-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .army-steps li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 6px; background: var(--panel-2); }
 .army-step { flex: none; width: 26px; height: 26px; border: 1px solid var(--accent); border-radius: 50%; color: var(--accent); font-weight: 600; line-height: 24px; text-align: center; }
-.army-steps .done { color: var(--muted); }
-.army-steps .done .army-step { border-color: var(--positive); color: var(--positive); }
 /* The battle: the field, and what to know of it. */
 .army-battle { display: grid; grid-template-columns: minmax(0, 5fr) minmax(220px, 3fr); gap: 20px; align-items: start; }
 .army-advice { display: grid; gap: 10px; }
@@ -437,14 +435,17 @@ kbd { padding: 1px 8px; border: 1px solid var(--border-strong); border-bottom-wi
 .army-number.unread { background: var(--warning); color: #14100b; }
 button.army-number { cursor: text; border-color: var(--border-strong); }
 button.army-number:hover { border-color: var(--accent); }
+.army-edit button::after { content: "✎"; margin-inline-start: 5px; color: var(--muted); font-size: 12px; font-weight: 400; }
+.army-edit button:hover::after { color: var(--accent); }
 .army-number.army-typing { width: 64px; border-color: var(--accent); background: var(--bg); outline: none; box-shadow: 0 0 0 1px var(--accent); }
-.army-remove { position: absolute; top: 2px; right: 2px; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: rgba(8, 7, 6, 0.6); color: var(--muted); font: 15px/18px "Segoe UI", sans-serif; cursor: pointer; }
+.army-remove { position: absolute; top: 2px; right: 2px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 4px; background: rgba(8, 7, 6, 0.6); color: var(--text); font: 18px/22px "Segoe UI", sans-serif; cursor: pointer; }
 .army-remove:hover { background: var(--negative); color: #14100b; }
 .army-order { display: inline-block; flex: none; width: 20px; height: 20px; border-radius: 50%; background: #c0322a; box-shadow: 0 0 0 1px #14100b; color: #fff; font-size: 13px; font-weight: 700; line-height: 20px; text-align: center; }
 .army-face .army-order { position: absolute; top: -4px; left: -4px; width: 24px; height: 24px; font-size: 15px; line-height: 24px; }
 .army-chance { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
 .army-percent { font-size: 40px; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .army-words { font-size: 17px; font-weight: 600; }
+.army-likely { color: #b9cf6b; }
 .army-bar { flex-basis: 100%; height: 5px; border-radius: 3px; background: var(--border); overflow: hidden; }
 .army-bar i { display: block; height: 100%; background: currentColor; }
 .army-weak { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 10px; padding: 8px 12px; border: 1px solid var(--negative); border-radius: 6px; font-size: 15px; font-weight: 600; }
@@ -455,7 +456,10 @@ button.army-number:hover { border-color: var(--accent); }
 .army-reserve { direction: ltr; display: flex; flex-wrap: wrap; gap: 6px; }
 .army-reserve .army-face { width: 62px; }
 /* The player's troops. */
-.army-title { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.army-title { display: flex; align-items: baseline; gap: 14px; }
+.army-title .army-all { margin-inline-start: auto; padding: 2px 8px; border: 1px solid var(--border-strong); border-radius: 4px; background: none; color: var(--muted); font: 12px/1.5 "Segoe UI", sans-serif; cursor: pointer; }
+.army-all:hover { border-color: var(--accent); color: var(--text); }
+.army-title .army-all.sure { border-color: var(--negative); color: var(--negative); }
 .army-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(212px, 1fr)); gap: 8px; }
 .army-card .army-face { aspect-ratio: 139 / 104; }
 .army-card { position: relative; display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 10px; align-items: center; padding: 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel-2); }

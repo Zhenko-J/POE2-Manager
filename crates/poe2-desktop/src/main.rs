@@ -748,6 +748,7 @@ fn run() -> Result<()> {
             army::get_army,
             army::set_troop,
             army::remove_troop,
+            army::remove_troops,
             army::get_troop_picture,
             army_overlay::get_army_overlay,
             setup::get_setup,

@@ -1,6 +1,6 @@
 // The army mode over the game: a mark around the card under the mouse, and a panel that says what
 // was read and what to do. Clicks go through this window: nothing here can be pressed.
-import { battlefield, chance, face, firstToKill, groupIds, numberBox, tooWeak, troopName } from "./main/army-parts.js";
+import { battlefield, chance, face, firstToKill, groupIds, isNoneFirst, numberBox, tooWeak, troopName } from "./main/army-parts.js";
 import { el, swap } from "./main/dom.js";
 import { startLanguage } from "./main/language.js";
 import { connectPictures } from "./main/pictures.js";
@@ -9,7 +9,7 @@ const invoke = (command, args) => window.__TAURI__.core.invoke(command, args);
 const markNode = document.getElementById("mark");
 const panel = document.getElementById("panel");
 
-const READ_AGAIN = "Number not read: move the mouse over it again.";
+const READ_AGAIN = "Number not read: move the mouse over it again, or write it in the app.";
 const FLASH_MS = 1200;
 /** More would not fit above the battle: the last ones read are shown. */
 const MOST_SHOWN = 23;
@@ -108,12 +108,13 @@ function seen(own) {
 }
 
 /** What to do next, in one sentence; null when nothing is missing. */
-function hint({ own, enemies }) {
+function hint({ own, enemies, partial }) {
   const here = own.filter((one) => !one.away);
   if ([...here, ...enemies].some((one) => !one.count)) return READ_AGAIN;
   if (!here.length && !enemies.length) return "Move the mouse over your troops, then over the enemy's.";
   if (!here.length) return "Now move the mouse over your troops.";
-  return enemies.length ? null : "Now move the mouse over the enemy's troops.";
+  if (!enemies.length) return "Move the mouse over your other troops, then over the enemy's.";
+  return partial ? "Move the mouse over the other enemies too." : null;
 }
 
 function head(key) {
@@ -137,15 +138,16 @@ function parts(shown) {
   const { advice, enemies, own } = army;
   const first = firstToKill(army);
   if (quiet && advice) {
-    const line = el("div", "army-short", el("div", "", tooWeak(army) ?? chance(advice)));
+    const line = el("div", "army-short", el("div", "", tooWeak(army) ?? chance(army)));
     if (first) line.append(face(first.troop, numberBox(first), 1));
     return [...nodes, line];
   }
   if (note || next) nodes.push(say(shown, next));
   if (quiet) return nodes;
   if (advice) {
-    nodes.push(tooWeak(army), chance(advice), field(army));
+    nodes.push(tooWeak(army), chance(army), field(army));
     if (first) nodes.push(el("div", "army-first", el("span", "army-order", "1"), el("span", "muted", "Kill first:"), " ", troopName(first.troop)));
+    else if (isNoneFirst(army)) nodes.push(el("div", "army-first muted", "No enemy to kill first."));
     return nodes;
   }
   if (enemies.length) nodes.push(el("div", "army-side enemy", "Enemy"), field(army));
