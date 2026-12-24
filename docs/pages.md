@@ -22,7 +22,7 @@ now: something better in your stash, or your place in the campaign.
 **Prices.** *Price check*: tick the mods that matter and see the ten cheapest similar items, each measured on your character.
 
 **Stash.** What you have in the game, tab by tab, each item at its place with its picture, its stack and its price. It is filled
-in the game: press the key of the stash, move the mouse over your items.
+in the game: press the key of the prices, move the mouse over your items.
 - It opens on the tab you were in last. Above the grid: when it was seen, what it holds, what it is worth. A tab that is not a
   grid, for currency, shows its items from the dearest to the cheapest.
 - A dashed place with a "?" holds something the app has not read yet: move the mouse over it in the game.

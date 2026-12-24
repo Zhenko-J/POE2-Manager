@@ -352,7 +352,7 @@ export function createStash(invoke, go, openKeys) {
     toggle.checked = saving;
     if (!items.length && !tabs.length) {
       asking = null;
-      const key = hasKey("stash") ? keyCap("stash") : button("action primary", "Choose the key", openKeys);
+      const key = hasKey("prices") ? keyCap("prices") : button("action primary", "Choose the key", openKeys);
       drawFoot();
       swap(root, el("section", "panel", empty("stash", "In the game, press this key and move the mouse over your stash", key)), status, ...below());
       return;
