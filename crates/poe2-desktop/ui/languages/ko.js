@@ -1040,7 +1040,6 @@ export default {
   "More": "더보기",
   "Differences": "차이",
   "Price check": "가격 확인",
-  "Checked in game": "게임에서 확인",
   "You": "나",
   "VS": "VS",
   "Your character, from Path of Building 2 or the game": "Path of Building 2 또는 게임에서 가져온 내 캐릭터",
@@ -1137,7 +1136,6 @@ export default {
   "Pick it above": "위에서 선택하세요",
   "Something in your stash": "보관함의 아이템",
   "In the game, hover it and press": "게임에서 마우스를 올리고 누르세요:",
-  "In game: hover an item, press": "게임에서 아이템에 마우스를 올리고 누르세요:",
   "Paste a copied item": "복사한 아이템 붙여넣기",
   "In the game: hover the item and press Ctrl+Alt+C. Here: Ctrl+V.": "게임: 아이템에 마우스를 올리고 Ctrl+Alt+C를 누르세요. 여기: Ctrl+V.",
   "Reading this item…": "이 아이템을 읽는 중…",
@@ -1167,7 +1165,6 @@ export default {
   "One search per key press or click, never by itself, never with your account.": "키를 누르거나 클릭할 때마다 한 번만 검색하고, 절대 스스로 검색하지 않으며, 절대 내 계정을 사용하지 않습니다.",
   "Prices of a whole stash tab": "보관함 탭 전체의 가격",
   "Keep what I check": "확인한 것 보관",
-  "Keep the items you check in game": "게임에서 확인한 아이템 보관",
   "Price rare items": "희귀 아이템 가격 확인",
   "Filter": "필터링",
   "Better": "더 좋음",
@@ -1225,5 +1222,12 @@ export default {
   "No passive tree to compare": "비교할 패시브 트리가 없습니다",
   "failed": "실패",
   "The price shows over the game": "가격은 게임 위에 표시됩니다",
-  "Total": "합계"
+  "Total": "합계",
+  "All": "전체",
+  "Show more": "더 보기",
+  "Tab {0#}": "탭 {0}",
+  "Seen {0}": "{0} 확인함",
+  "Place unknown": "위치 모름",
+  "{0} × {1#}": "{0} × {1}",
+  "In the game, press this key and move the mouse over your stash": "게임에서 이 키를 누르고 보관함 위로 마우스를 움직이세요"
 };

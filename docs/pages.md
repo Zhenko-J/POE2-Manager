@@ -1,9 +1,9 @@
 # The pages of the app
 
-Six words in the rail on the left. Everything turns around one question: my character, the build I follow, what separates them.
+Seven words in the rail on the left. Everything turns around one question: my character, the build I follow, what separates them.
 
 **Home.** Your character facing the build you follow, then the one thing to do next. A line comes under it when it serves
-now: something better you already checked in the game, or your place in the campaign.
+now: something better in your stash, or your place in the campaign.
 
 **Compare**
 - *Differences*: choose the build to follow (a PoB2 code, a pobb.in or poe.ninja link, a `.build` file), then see what differs,
@@ -19,10 +19,19 @@ now: something better you already checked in the game, or your place in the camp
   *workbench* changes the item on paper first and gives each way with its chance and average cost. Chances are community
   estimates read from PoE2DB, only if you ask.
 
-**Prices**
-- *Price check*: tick the mods that matter and see the ten cheapest similar items, each measured on your character.
-- *Checked in game*: every item you check in the game can be kept in a list, with its price and a mark on what beats what you
-  wear. It also writes the text for the search box of the game's stash.
+**Prices.** *Price check*: tick the mods that matter and see the ten cheapest similar items, each measured on your character.
+
+**Stash.** What you have in the game, tab by tab, each item at its place with its picture, its stack and its price. It is filled
+in the game: press the key of the stash, move the mouse over your items.
+- It opens on the tab you were in last. Above the grid: when it was seen, what it holds, what it is worth. A tab that is not a
+  grid, for currency, shows its items from the dearest to the cheapest.
+- Click an item: its mods, its price, what it changes for you, then *Find similar items* or *Craft*. A green arrow marks what
+  beats what you wear.
+- *All* is one list of everything: what beats what you wear first, then by price.
+- The filter looks into every tab at once: each tab says how many items match, the others fade in the grid.
+- *Place unknown* holds the items checked with the key, and those of a list made before the tabs were known.
+- The sums only count the items with a price, and these are asking prices, not sales.
+- Under the grid: the text for the search box of the game's stash.
 
 **More**
 - *Campaign*: where to go next, and the permanent bonuses you missed. It reads the log the game writes, once you agree.

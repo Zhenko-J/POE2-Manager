@@ -18,7 +18,7 @@ buys, sells, whispers or moves anything for you.
   breaks, and its price.
 - **How to improve an item.** Every way to craft it, with its chance and its average cost, on paper before you spend.
 - **What separates me from this build?** Paste a PoB2 code, a pobb.in or poe.ninja link, or a `.build` file.
-- **What is it worth?** Prices on your stash tabs, a list of the items you checked, a loot filter with looks by price.
+- **What is it worth?** Prices on your stash tabs, your stash inside the app, a loot filter with looks by price.
 - **Where do I go next?** A campaign guide that follows you, and your chance to win a battle of the Conquerors.
 - **Ask AI**, only if you want it, with your own ChatGPT plan or API key.
 

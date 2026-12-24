@@ -1039,7 +1039,6 @@ Upgrade
 More
 Differences
 Price check
-Checked in game
 You
 VS
 Your character, from Path of Building 2 or the game
@@ -1136,7 +1135,6 @@ Something you wear
 Pick it above
 Something in your stash
 In the game, hover it and press
-In game: hover an item, press
 Paste a copied item
 In the game: hover the item and press Ctrl+Alt+C. Here: Ctrl+V.
 Reading this item…
@@ -1166,7 +1164,6 @@ Reads prices from the trade site through undocumented access, not approved by Gr
 One search per key press or click, never by itself, never with your account.
 Prices of a whole stash tab
 Keep what I check
-Keep the items you check in game
 Price rare items
 Filter
 Better
@@ -1225,3 +1222,10 @@ No passive tree to compare
 failed
 The price shows over the game
 Total
+All
+Show more
+Tab {0#}
+Seen {0}
+Place unknown
+{0} × {1#}
+In the game, press this key and move the mouse over your stash

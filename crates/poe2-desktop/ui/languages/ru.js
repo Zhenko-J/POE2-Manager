@@ -1040,7 +1040,6 @@ export default {
   "More": "Ещё",
   "Differences": "Отличия",
   "Price check": "Проверка цены",
-  "Checked in game": "Проверено в игре",
   "You": "Вы",
   "VS": "VS",
   "Your character, from Path of Building 2 or the game": "Ваш герой, из Path of Building 2 или игры",
@@ -1137,7 +1136,6 @@ export default {
   "Pick it above": "Выберите его выше",
   "Something in your stash": "Предмет из тайника",
   "In the game, hover it and press": "В игре наведите на него курсор и нажмите",
-  "In game: hover an item, press": "В игре: наведите курсор на предмет, нажмите",
   "Paste a copied item": "Вставьте скопированный предмет",
   "In the game: hover the item and press Ctrl+Alt+C. Here: Ctrl+V.": "В игре: наведите курсор на предмет и нажмите Ctrl+Alt+C. Здесь: Ctrl+V.",
   "Reading this item…": "Чтение предмета…",
@@ -1167,7 +1165,6 @@ export default {
   "One search per key press or click, never by itself, never with your account.": "Один поиск на одно нажатие клавиши или щелчок, никогда сам по себе, никогда с вашим аккаунтом.",
   "Prices of a whole stash tab": "Цены всей вкладки тайника",
   "Keep what I check": "Хранить то, что я проверяю",
-  "Keep the items you check in game": "Хранить предметы, проверенные в игре",
   "Price rare items": "Узнать цены редких предметов",
   "Filter": "Фильтр",
   "Better": "Лучше",
@@ -1225,5 +1222,12 @@ export default {
   "No passive tree to compare": "Нет дерева пассивных умений для сравнения",
   "failed": "не удалось",
   "The price shows over the game": "Цена появится поверх игры",
-  "Total": "Всего"
+  "Total": "Всего",
+  "All": "Все",
+  "Show more": "Показать ещё",
+  "Tab {0#}": "Вкладка {0}",
+  "Seen {0}": "Просмотрено: {0}",
+  "Place unknown": "Место неизвестно",
+  "{0} × {1#}": "{0} × {1}",
+  "In the game, press this key and move the mouse over your stash": "В игре нажмите эту клавишу и проведите мышью по тайнику"
 };

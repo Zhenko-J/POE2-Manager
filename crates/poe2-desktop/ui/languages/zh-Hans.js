@@ -1040,7 +1040,6 @@ export default {
   "More": "更多",
   "Differences": "差异",
   "Price check": "查价",
-  "Checked in game": "游戏中查过",
   "You": "你",
   "VS": "VS",
   "Your character, from Path of Building 2 or the game": "你的角色，来自 Path of Building 2 或游戏",
@@ -1137,7 +1136,6 @@ export default {
   "Pick it above": "在上方选择",
   "Something in your stash": "你仓库里的物品",
   "In the game, hover it and press": "在游戏中，把鼠标悬停在它上面，然后按下",
-  "In game: hover an item, press": "游戏中：鼠标悬停在物品上，按下",
   "Paste a copied item": "粘贴复制的物品",
   "In the game: hover the item and press Ctrl+Alt+C. Here: Ctrl+V.": "在游戏中：把鼠标悬停在物品上，按 Ctrl+Alt+C。在这里：按 Ctrl+V。",
   "Reading this item…": "正在读取这件物品…",
@@ -1167,7 +1165,6 @@ export default {
   "One search per key press or click, never by itself, never with your account.": "每按一次按键或点击一次只搜索一次，绝不自动搜索，绝不使用你的账号。",
   "Prices of a whole stash tab": "整个仓库页的价格",
   "Keep what I check": "保存我查询的物品",
-  "Keep the items you check in game": "保存你在游戏中查询的物品",
   "Price rare items": "稀有物品查价",
   "Filter": "筛选",
   "Better": "更好",
@@ -1225,5 +1222,12 @@ export default {
   "No passive tree to compare": "没有可对比的天赋树",
   "failed": "失败",
   "The price shows over the game": "价格会显示在游戏上方",
-  "Total": "总计"
+  "Total": "总计",
+  "All": "全部",
+  "Show more": "显示更多",
+  "Tab {0#}": "第 {0} 页",
+  "Seen {0}": "{0}查看",
+  "Place unknown": "位置未知",
+  "{0} × {1#}": "{0} × {1}",
+  "In the game, press this key and move the mouse over your stash": "在游戏中按此键，然后将鼠标移过你的仓库"
 };

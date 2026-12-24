@@ -27,11 +27,9 @@ const SECTIONS = [
   {
     id: "prices",
     label: "Prices",
-    pages: [
-      { id: "market", label: "Price check" },
-      { id: "stash", label: "Checked in game" },
-    ],
+    pages: [{ id: "market", label: "Price check" }],
   },
+  { id: "stash", label: "Stash", pages: [{ id: "stash", label: "Stash" }] },
   {
     id: "more",
     label: "More",

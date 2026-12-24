@@ -55,7 +55,7 @@ export function createHome(invoke, { go, openSource, openTarget, targetItem, upg
   function ownedLine([best]) {
     const { slot, damage_percent: damage, survival_percent: survival } = best.verdict;
     const name = el("span", best.rarity, el("span", "slot-item", best.title));
-    return line("bag", [el("b", "", "Checked in game"), name, el("span", "muted", `Better than your ${slot}`), gain(damage, survival)], "See it", () => go("stash"));
+    return line("stash", [el("b", "", "Stash"), name, el("span", "muted", `Better than your ${slot}`), gain(damage, survival)], "See it", () => go("stash", { id: best.id }));
   }
 
   function campaignLine({ here, act, next: after, left }) {

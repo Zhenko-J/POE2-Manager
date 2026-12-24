@@ -40,7 +40,7 @@ const noticesNode = document.getElementById("notices");
 const content = document.getElementById("content");
 
 // They have nothing to say before the player's character is loaded.
-const NEEDS_CHARACTER = ["tree", "items", "skills", "upgrades", "craft", "market", "stash"];
+const NEEDS_CHARACTER = ["tree", "items", "skills", "upgrades", "craft", "market"];
 
 const state = {
   sheet: null, // live character
@@ -63,11 +63,11 @@ const pending = { comparison: false, liveTree: false };
 // The drawing is heavy: keep the last one while its data is the same object.
 let treeTab = { data: null, node: null };
 
-/** Opens a page, on an item when `source` names one (see item-picker.js). */
+/** Opens a page, on an item when `source` names one (see item-picker.js; in the stash, by its `id`). */
 function go(page, source) {
   state.active = page;
   if (source && state.sheet) {
-    const works = { upgrades, craft, market }[page];
+    const works = { upgrades, craft, market, stash }[page];
     works.show(state.sheet);
     works.work(source);
   }
@@ -109,7 +109,7 @@ const settings = createSettings(invoke, {
 const targetItem = (slot) => state.target?.items.find((item) => item.slot === slot);
 const upgrades = createUpgrades(invoke, { go, targetItem, onNews: () => home.changed() });
 const craft = createCraft(invoke, { go });
-const stash = createStash(invoke, go);
+const stash = createStash(invoke, go, () => openSettings("keys"));
 const market = createMarket(invoke, () => settings.readPrices());
 const guide = createGuide(invoke);
 const loot = createLoot(invoke);

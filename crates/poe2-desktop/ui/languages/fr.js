@@ -1040,7 +1040,6 @@ export default {
   "More": "Plus",
   "Differences": "Différences",
   "Price check": "Prix d'un objet",
-  "Checked in game": "Vérifiés en jeu",
   "You": "Vous",
   "VS": "VS",
   "Your character, from Path of Building 2 or the game": "Votre personnage, depuis Path of Building 2 ou le jeu",
@@ -1137,7 +1136,6 @@ export default {
   "Pick it above": "Choisissez-le ci-dessus",
   "Something in your stash": "Un objet de votre réserve",
   "In the game, hover it and press": "Dans le jeu, survolez-le et appuyez sur",
-  "In game: hover an item, press": "En jeu : survolez un objet, appuyez sur",
   "Paste a copied item": "Collez un objet copié",
   "In the game: hover the item and press Ctrl+Alt+C. Here: Ctrl+V.": "Dans le jeu : survolez l'objet et appuyez sur Ctrl+Alt+C. Ici : Ctrl+V.",
   "Reading this item…": "Lecture de cet objet…",
@@ -1167,7 +1165,6 @@ export default {
   "One search per key press or click, never by itself, never with your account.": "Une recherche par appui sur la touche ou par clic, jamais toute seule, jamais avec votre compte.",
   "Prices of a whole stash tab": "Prix de tout un onglet de la réserve",
   "Keep what I check": "Garder ce que je vérifie",
-  "Keep the items you check in game": "Garder les objets vérifiés en jeu",
   "Price rare items": "Prix des objets rares",
   "Filter": "Filtrer",
   "Better": "Mieux",
@@ -1225,5 +1222,12 @@ export default {
   "No passive tree to compare": "Aucun arbre passif à comparer",
   "failed": "échec",
   "The price shows over the game": "Le prix s'affiche par-dessus le jeu",
-  "Total": "Total"
+  "Total": "Total",
+  "All": "Tout",
+  "Show more": "Afficher la suite",
+  "Tab {0#}": "Onglet {0}",
+  "Seen {0}": "Vu {0}",
+  "Place unknown": "Place inconnue",
+  "{0} × {1#}": "{0} × {1}",
+  "In the game, press this key and move the mouse over your stash": "En jeu, appuyez sur cette touche et passez la souris sur votre réserve"
 };

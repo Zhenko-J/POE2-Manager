@@ -353,6 +353,9 @@ texts are one item; stacks go by name. Each entry carries the number of the buil
 (`Request::BuildId`): when it differs from the live one, `stash.js` asks `recheck_stash_item` one item at a time, so the
 overlay never waits. *Update prices* uses poe.ninja only (`PriceRequest::Reference`); no trade search is ever sent from
 the list (ADR-0005), *Find similar items* only opens the player's browser.
+`stash.js` draws the tabs of the answer of `get_stash`: an item with a `place` goes in the grid of its tab (`stash-grid.js`),
+one without, or in a tab that is gone, under *Place unknown*. Many `stash-updated` in a row make one reading, and a node is
+made again only when its item changed. A list without any tab, as saved before them, is drawn as one list.
 
 **Upgrades (R2).** `upgrades.js` asks for one slot at a time (`get_slot_upgrades`, `Request::Upgrades`), so a copied
 item never waits for the whole gear (under a second per slot). `poe2_slot_upgrades` in `helpers.lua` drives PoB2's own
@@ -408,11 +411,11 @@ fails, the target stays for this run and the page shows a warning. An unreadable
 startup shows its error and is retried only at the next Load.
 **UI module map** (`ui/main/`, plain ES modules, no bundler; ADR-0021): `index.html` (rail, row of pages, notices,
 content), `main.js` (state, engine calls, request-order guards, routing; the only file that calls the `get_*` of the
-sheets), `tabs.js` (`SECTIONS`: the six words of the rail, and the pages of each), `dom.js` (the pieces every page is made of:
+sheets), `tabs.js` (`SECTIONS`: the seven words of the rail, and the pages of each), `dom.js` (the pieces every page is made of:
 buttons, tooltips, gains, forms, the three states), `icons.js` (our own icons, as SVG paths), `notices.js` (what is wrong with the
 app itself), `home.js` + `versus.js` (the two characters face to face, the next thing to do), `more.js`, then one file per
 page: `items.js`, `skills.js`, `tree.js` + `tree-view.js`, `upgrades.js`, `craft.js` + `workbench.js`, `compare.js`,
-`market.js` + `market-sort.js`, `stash.js` + `search-text.js`, `loot.js` + `loot-look.js`, `guide.js` + `guide-parts.js`, `army.js` +
+`market.js` + `market-sort.js`, `stash.js` + `stash-grid.js` + `search-text.js`, `loot.js` + `loot-look.js`, `guide.js` + `guide-parts.js`, `army.js` +
 `army-parts.js`, `ask.js`, `settings.js` (which places `live.js`, `target.js`, `prices.js`, `keys-setting.js`, `setup.js` and the
 other `*-setting.js`). `item-picker.js` is shared by *Craft* and *Price check*. Styles: `main.css` is the common ground (colours,
 spaces, shared pieces), then one sheet per group of pages. **A page is redrawn while the
