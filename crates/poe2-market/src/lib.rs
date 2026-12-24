@@ -67,6 +67,12 @@ pub enum MarketError {
         /// Requested URL.
         url: String,
     },
+    /// The site has no build at this address.
+    #[error("no build at {url}")]
+    NoSuchBuild {
+        /// Requested URL.
+        url: String,
+    },
     /// A pobb.in build id with characters outside `[A-Za-z0-9_-]` or longer than 32.
     #[error("invalid pobb.in build id {0:?}: expected 1 to 32 letters, digits, `-` or `_`")]
     InvalidPobbId(String),

@@ -91,7 +91,14 @@ function comparedWith(tree, build) {
 }
 
 /** Fewer than half of the player's points: what it lacks says nothing of what to refund. */
-const isUnfinished = (tree) => tree.points_target < tree.points_live / 2;
+export const isUnfinished = (tree) => tree.points_target < tree.points_live / 2;
+
+/** Whether two tree payloads have the same allocated and changed nodes (so the same drawing). */
+export function sameTree(a, b) {
+  if (!a || !b) return false;
+  const key = (t) => [t.shared, t.to_allocate, t.to_refund].map((ids) => ids.join(",")).join("|");
+  return key(a) === key(b) && a.nodes.length === b.nodes.length;
+}
 
 /**
  * Builds the Tree tab from a `TreeComparison`. `build`: the name of the build it compares the live

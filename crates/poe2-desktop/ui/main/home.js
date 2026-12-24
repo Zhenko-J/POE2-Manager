@@ -34,7 +34,7 @@ export function createHome(invoke, { go, openSettings, openTarget, upgrades, set
       todo(
         "No character to show yet",
         el("p", "", "Open your character in Path of Building 2 and save it, or give the app the .build file the game writes. It appears here by itself."),
-        el("div", "setting-row", button("action primary", "Choose where my character comes from", () => openSettings("live"))),
+        el("div", "setting-row", button("action primary", "Choose where my character comes from", () => go("compare"))),
         el("details", "", el("summary", "muted", "What went wrong"), el("p", "negative setup-error", state.fatal)),
       ),
     ];

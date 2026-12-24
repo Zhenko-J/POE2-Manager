@@ -7,7 +7,7 @@
 
 import { createArmy } from "./army.js";
 import { createAsk } from "./ask.js";
-import { renderCompare } from "./compare.js";
+import { createBuilds } from "./builds.js";
 import { createCraft } from "./craft.js";
 import { button, el, swap } from "./dom.js";
 import { createGuide } from "./guide.js";
@@ -24,7 +24,7 @@ import { buildName, renderSidebar } from "./sidebar.js";
 import { renderSkills } from "./skills.js";
 import { createStash } from "./stash.js";
 import { renderTabs } from "./tabs.js";
-import { renderTree } from "./tree.js";
+import { renderTree, sameTree } from "./tree.js";
 import { canReplace, createUpgrades } from "./upgrades.js";
 
 const invoke = (command, args) => window.__TAURI__.core.invoke(command, args);
@@ -37,7 +37,7 @@ const tabsNode = document.getElementById("tabs");
 const pagesNode = document.getElementById("pages");
 const content = document.getElementById("content");
 
-const WITHOUT_CHARACTER = ["home", "settings", "guide", "army"];
+const WITHOUT_CHARACTER = ["home", "settings", "guide", "army", "compare"];
 
 const state = {
   sheet: null, // live character
@@ -45,6 +45,9 @@ const state = {
   targetError: null,
   comparison: null,
   comparisonError: null,
+  read: 0, // number of the last reading of both builds on screen
+  change: 0, // number of the last change of build the app told, and of the last one on screen
+  changeRead: 0,
   liveTree: null, // the live tree alone (Tree tab without a target)
   liveTreeError: null,
   liveTreeStale: false, // the build was saved again: reread, keep drawing the old one meanwhile
@@ -78,11 +81,12 @@ function openSettings(section) {
   settings.reveal(section);
 }
 
-/** Opens the page of the build to follow, on the field for another one. */
-function openTarget() {
+/** Opens the page of both builds, on the field of one: "live" or "target". */
+function openBuild(which) {
   go("compare");
-  settings.openTarget();
+  builds.open(which);
 }
+const openTarget = () => openBuild("target");
 const ask = createAsk(invoke, () => openSettings("ai"));
 const setup = createSetup(invoke, () => {
   installation.show();
@@ -92,21 +96,26 @@ const setup = createSetup(invoke, () => {
 const installation = setup.section();
 const settings = createSettings(invoke, {
   installation: installation.node,
-  async onTargetChange() {
-    await refreshTarget({ reset: true });
-    renderAll();
-  },
   onAiChange: (saved) => ask.setSettings(saved),
   onKeys: setKeys,
 });
 
-const upgrades = createUpgrades(invoke, { go, onNews: () => home.changed() });
+const upgrades = createUpgrades(afterBuilds, { go, onNews: () => home.changed() });
 const craft = createCraft(invoke);
 const stash = createStash(invoke, go);
 const market = createMarket(invoke, () => settings.readPrices());
 const guide = createGuide(invoke);
 const loot = createLoot(invoke);
 const army = createArmy(invoke, () => openSettings("keys"));
+/**
+ * `invoke` for the long measures of the other pages: the engine does one thing at a time, and nobody sees
+ * them on the page of both builds, which must answer at once.
+ */
+async function afterBuilds(command, args) {
+  while (state.active === "compare") await new Promise((done) => setTimeout(done, 200));
+  return invoke(command, args);
+}
+const builds = createBuilds(invoke, { go, setup, onReplaced: () => { state.comparison = null; } });
 const home = createHome(invoke, { go, openSettings, openTarget, upgrades, setup });
 
 let liveSourceKnown = false;
@@ -116,8 +125,7 @@ async function loadLiveSource() {
     settings.showLive(await invoke("get_live_source"), { initial: true });
     liveSourceKnown = true;
   } catch (error) {
-    // At startup the command can run before the app state exists: the Settings tab says
-    // "unknown" (never "PoB2 folder") and every sheet refresh retries.
+    // At startup the command can run before the app state exists: every sheet refresh retries.
     settings.showLive(null);
     console.error("cannot read the live source", error);
   }
@@ -130,21 +138,6 @@ function setStatus(text, kind = "") {
 
 function errorCard(message) {
   return el("div", "empty error-card", message);
-}
-
-const comparePage = el("div", "compare-page");
-
-function compareContent() {
-  const parts = [settings.targetNode];
-  if (!state.target) parts.push(el("div", "empty", state.targetError ?? "Choose a build above: you will see what separates you from it, item by item."));
-  else if (state.comparisonError) parts.push(errorCard(state.comparisonError));
-  else {
-    const [own, wanted] = [state.sheet.character.level, state.target.character.level];
-    if (wanted < own - 5) parts.push(el("p", "notice warn", `This build is level ${wanted} and you are level ${own}: it shows what to have at that level, not what to give up.`));
-    parts.push(state.comparison ? renderCompare(state.comparison, go) : el("div", "empty", "Comparing…"));
-  }
-  swap(comparePage, ...parts);
-  return comparePage;
 }
 
 function treeContent() {
@@ -173,7 +166,7 @@ function activeContent() {
     case "items":
       return renderItems(shown, shown === state.sheet ? { go, canReplace: (slot) => canReplace(state.sheet, slot) } : null);
     case "compare":
-      return compareContent();
+      return builds.show(state);
     case "stash":
       return stash.show(state.sheet);
     case "upgrades":
@@ -220,7 +213,7 @@ function renderSide() {
       if (view === "target" && !["items", "skills"].includes(state.active)) state.active = "items";
       renderAll();
     },
-    openSource: () => openSettings("live"),
+    openSource: () => openBuild("live"),
     openTarget,
   });
 }
@@ -243,13 +236,6 @@ function loadWhatTheTabNeeds() {
     const missing = !state.liveTree && !state.liveTreeError;
     if ((missing || state.liveTreeStale) && !loading.liveTree) loadLiveTree();
   }
-}
-
-/** Whether two tree payloads have the same allocated and changed nodes (so the same drawing). */
-function sameTree(a, b) {
-  if (!a || !b) return false;
-  const key = (t) => [t.shared, t.to_allocate, t.to_refund].map((ids) => ids.join(",")).join("|");
-  return key(a) === key(b) && a.nodes.length === b.nodes.length;
 }
 
 async function loadLiveTree() {
@@ -294,11 +280,9 @@ async function loadComparison() {
 /** `reset`: the target itself changed, so the old comparison must not stay on screen. */
 async function refreshTarget({ reset = false } = {}) {
   const request = ++latest.target;
-  let source = null;
   let fresh = null;
   let failure = null;
   try {
-    source = await invoke("get_target_source");
     fresh = await invoke("get_target_sheet");
   } catch (error) {
     failure = String(error);
@@ -314,7 +298,6 @@ async function refreshTarget({ reset = false } = {}) {
   state.target = fresh;
   state.targetError = failure;
   if (!fresh) state.view = "live";
-  settings.showTarget(source, failure, fresh && buildName(fresh));
 }
 
 let settingsStatusKnown = false;
@@ -351,7 +334,7 @@ async function refresh() {
     if (request !== latest.sheet) return;
     state.sheet = fresh;
     state.fatal = null;
-    state.status = { text: fresh.stale_warning ? "Your character is out of date" : "Read from your last save. If you changed your gear since, save the build again.", kind: fresh.stale_warning ? "warn" : "" };
+    state.status = { text: fresh.stale_warning ? "Your character is out of date" : !fresh.build_file ? "" : "Read from your last save. If you changed your gear since, save the build again.", kind: fresh.stale_warning ? "warn" : "" };
   } catch (error) {
     if (request !== latest.sheet) return;
     state.sheet = null;
@@ -359,6 +342,9 @@ async function refresh() {
     renderSide();
     renderContent();
     retryStartupReads();
+    // The target does not need a character: it is shown alone.
+    await refreshTarget({ reset: true });
+    showRead(request);
     return;
   }
   retryStartupReads();
@@ -369,7 +355,15 @@ async function refresh() {
   state.liveTreeStale = true;
   state.liveTreeError = null;
   await refreshTarget();
-  if (request === latest.sheet) renderAll();
+  showRead(request);
+}
+
+/** Both builds were read: shows them, unless a newer reading has started. */
+function showRead(request) {
+  if (request !== latest.sheet) return;
+  state.read = request;
+  state.changeRead = state.change; // a newer change would have started a newer reading
+  renderAll();
 }
 
 renderAll();
@@ -377,7 +371,10 @@ setup.load();
 readKeys();
 showSettingsWarning();
 loadLiveSource();
-window.__TAURI__.event.listen("sheet-updated", refresh);
+window.__TAURI__.event.listen("sheet-updated", ({ payload }) => {
+  state.change = Math.max(state.change, payload);
+  refresh();
+});
 window.__TAURI__.event.listen("stash-updated", () => stash.changed());
 window.__TAURI__.event.listen("army-updated", () => army.changed());
 window.__TAURI__.event.listen("keys-updated", () => {

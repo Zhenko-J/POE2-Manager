@@ -4,7 +4,7 @@ The app was tested on samples and public screenshots; almost nothing below was t
 Open an issue with its number and what you saw, right or wrong.
 
 Start with the setup of the latest release, or from the sources ([`development.md`](development.md)). The app needs a
-character: save your build once in Path of Building 2, or give the game's `.build` file in **Settings**.
+character: paste it in *Follow a build*, or save your build once in Path of Building 2.
 
 The game must be windowed or in *Windowed Fullscreen*. Any of its languages works: check that the card has no "lines not
 read" note.
@@ -22,7 +22,8 @@ read" note.
 
 **Get stronger**
 9. *What to replace*: is the advice sensible for your character?
-10. *Follow a build*: a `poe.ninja/poe2/pob/...` link, a Mobalytics `.build` export, a PoB2 code from Maxroll.
+10. *Follow a build*: paste a `poe.ninja/poe2/pob/...` link and a Mobalytics code; choose a file downloaded from Maxroll; copy a
+    file in the Explorer and paste it in the field.
 11. *Improve an item*, other ways: at the Reforging Bench, does a Forgemark keep the side (prefix or suffix) it replaced?
 12. The workbench: does the *Verisium Anvil* keep the affixes? How much quality does one catalyst add? Is the story of an item
     you made yourself right?

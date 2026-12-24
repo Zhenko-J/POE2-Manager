@@ -238,6 +238,26 @@ function poe2_character()
   }
 end
 
+-- The lines of an item as a player reads them: rolls applied, one entry per line, with what the
+-- line is. Lines worth nothing are left out, as PoB2 does.
+local function poe2_item_mods(item)
+  local mods = {}
+  for _, group in ipairs({
+    { "enchant", item.enchantModLines },
+    { "rune", item.runeModLines },
+    { "implicit", item.implicitModLines },
+    { "explicit", item.explicitModLines },
+  }) do
+    for _, line in ipairs(group[2] or {}) do
+      local shown = item:CheckModLineVariant(line) and itemLib.formatModLine(line, false, true)
+      if shown then
+        mods[#mods + 1] = { kind = group[1], text = (shown:gsub("%^x%x%x%x%x%x%x", ""):gsub("%^%d", "")) }
+      end
+    end
+  end
+  return mods
+end
+
 -- Items worn in the active item set, in slot order. Tree jewel sockets, empty,
 -- inactive or hidden slots and slots of the inactive weapon set are left out.
 -- Weapon slot names are normalised to the base name ("Weapon 1 Swap" and
@@ -258,6 +278,8 @@ function poe2_equipped_items()
         base_name = item.baseName or "",
         rarity = item.rarity or "",
         raw = item.raw or "",
+        level = item.requirements and item.requirements.level or 0,
+        mods = poe2_item_mods(item),
       }
     end
   end
@@ -715,6 +737,60 @@ function poe2_import_game_build(game)
   end
   report.level = build.characterLevel
   return report
+end
+
+-- The steps the author of the build prepared ("Levelling", "Endgame"): PoB2's loadouts, each a
+-- passive tree with the items, the gems and the settings that carry the same name. Returns the
+-- names shown to the player and, in the same order, PoB2's own.
+local function poe2_loadouts()
+  build:SyncLoadouts(true)
+  local own, bare, seen, known = {}, {}, {}, {}
+  for _, name in ipairs(build.controls.buildLoadouts.list) do
+    -- PoB2 finds a loadout by its name: a second one of the same name cannot be shown.
+    local loadout = not known[name] and not name:find("^%^7%^7") and build:GetLoadoutByName(name)
+    if loadout and loadout.specId then
+      known[name] = true
+      own[#own + 1] = name
+      -- Without PoB2's colour codes and the mark that ties the sets together ("Endgame {1}").
+      local short = name:gsub("%^x%x%x%x%x%x%x", ""):gsub("%^%d", "")
+      local plain = short:gsub("%s*{[%w,]+}%s*$", "")
+      bare[#own] = { short = short, plain = plain ~= "" and plain or short }
+      seen[bare[#own].plain] = (seen[bare[#own].plain] or 0) + 1
+    end
+  end
+  local names = {}
+  for index, name in ipairs(bare) do
+    names[index] = seen[name.plain] == 1 and name.plain or name.short
+  end
+  return names, own
+end
+
+function poe2_steps()
+  poe2_main_output()
+  local names, own = poe2_loadouts()
+  local current
+  for index, name in ipairs(own) do
+    local loadout = build:GetLoadoutByName(name)
+    if loadout.specId == build.treeTab.activeSpec
+      and loadout.itemSetId == build.itemsTab.activeItemSetId
+      and loadout.skillSetId == build.skillsTab.activeSkillSetId then
+      current = current or names[index]
+    end
+  end
+  return { names = names, current = current }
+end
+
+-- Shows the step called `name` (a name of `poe2_steps`).
+function poe2_show_step(name)
+  local names, own = poe2_loadouts()
+  for index, shown in ipairs(names) do
+    if shown == name then
+      build:SetActiveLoadout(build:GetLoadoutByName(own[index]))
+      runCallback("OnFrame")
+      return
+    end
+  end
+  error("POE2_REJECTED:this build has no step called " .. name, 0)
 end
 
 -- Attribute chosen on each allocated attribute passive of the loaded build: node id ->

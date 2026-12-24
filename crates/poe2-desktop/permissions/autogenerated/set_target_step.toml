@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-set-target-step"
+description = "Enables the set_target_step command without any pre-configured scope."
+commands.allow = ["set_target_step"]
+
+[[permission]]
+identifier = "deny-set-target-step"
+description = "Denies the set_target_step command without any pre-configured scope."
+commands.deny = ["set_target_step"]

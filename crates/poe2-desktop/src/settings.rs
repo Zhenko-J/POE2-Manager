@@ -3,8 +3,8 @@
 //! It remembers the target build the user follows and where the live character comes
 //! from, so the app comes back as it was. The
 //! file is JSON, written atomically (temporary file, then rename). It holds what the
-//! user pasted — a PoB2 code, or a pobb.in link with the code downloaded when they
-//! clicked Load — and nothing else: no secret, no account.
+//! user pasted — a build code, or a link with the code downloaded at that moment —
+//! and nothing else: no secret, no account.
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -13,39 +13,60 @@ use std::{
 };
 
 use anyhow::Result;
-use poe2_assistant::target::ResolvedTarget;
+use poe2_assistant::pasted::PastedBuild;
 use poe2_model::{Attribute, AttributeChoice};
 use serde::{Deserialize, Serialize};
 
-use crate::{kept::KeptFile, keys::KeySettings, prices::PriceOptions};
+use crate::{engine::TargetBuild, kept::KeptFile, keys::KeySettings, prices::PriceOptions};
 
 /// Name of the settings file inside the app's data folder.
 pub const SETTINGS_FILE: &str = "settings.json";
 
-/// The remembered target build.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TargetSetting {
-    /// What the user pasted: a build code or a pobb.in link.
+/// A build the player pasted.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct BuildSetting {
+    /// What it was: a build code, a link, or the path of a file.
     pub source: String,
-    /// The downloaded build code, only when `source` is a link: loading it again at
-    /// startup must not touch the network (the user fetches only by clicking Load).
+    /// The build itself when `source` only leads to it: loading it again at startup must not
+    /// touch the network, nor need the file.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub downloaded_code: Option<String>,
+    /// Name of the file the player chose it from: the page only gives its content.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// The step of it the player looks at; `None`: the one its author left it on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub step: Option<String>,
+    /// When it was pasted, in seconds since 1970.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<u64>,
 }
 
-impl TargetSetting {
+impl BuildSetting {
+    /// What was just pasted, or chosen in a file called `name`.
+    #[must_use]
+    pub fn new(build: PastedBuild, name: Option<String>, at: Option<u64>) -> Self {
+        Self {
+            downloaded_code: (build.text != build.source).then_some(build.text),
+            source: build.source,
+            name,
+            step: None,
+            at,
+        }
+    }
+
     /// The build text PoB2 loads.
     #[must_use]
     pub fn build_text(&self) -> &str {
         self.downloaded_code.as_deref().unwrap_or(&self.source)
     }
-}
 
-impl From<&ResolvedTarget> for TargetSetting {
-    fn from(target: &ResolvedTarget) -> Self {
-        Self {
-            source: target.source.clone(),
-            downloaded_code: (target.code != target.source).then(|| target.code.clone()),
+    /// The target the engine follows.
+    #[must_use]
+    pub fn target(&self) -> TargetBuild {
+        TargetBuild {
+            text: self.build_text().to_owned(),
+            step: self.step.clone(),
         }
     }
 }
@@ -114,9 +135,12 @@ pub enum AiProvider {
 pub struct Settings {
     /// The followed build, if any.
     #[serde(default)]
-    pub target: Option<TargetSetting>,
-    /// Path of the game's `.build` file used as the live character; `None` means the
-    /// PoB2 builds folder (the default).
+    pub target: Option<BuildSetting>,
+    /// The live character, when the player pasted it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub live: Option<BuildSetting>,
+    /// Path of the file the live character is read from, again each time it changes. Neither
+    /// this nor `live`: the last save of PoB2 (the default).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub game_build: Option<String>,
     /// Attribute given by attribute passives the `.build` file does not decide.
@@ -183,7 +207,7 @@ impl SettingsStore {
 
     /// The remembered target, if any.
     #[must_use]
-    pub fn target(&self) -> Option<TargetSetting> {
+    pub fn target(&self) -> Option<BuildSetting> {
         self.lock().target.clone()
     }
 
@@ -202,37 +226,14 @@ impl SettingsStore {
         self.update(|settings| settings.language = language)
     }
 
-    /// Remembers `target` (`None` forgets it) and writes the file.
-    ///
-    /// # Errors
-    ///
-    /// The file cannot be written; the in-memory value is then left unchanged.
-    pub fn set_target(&self, target: Option<TargetSetting>) -> Result<()> {
-        self.update(|settings| settings.target = target)
-    }
-
-    /// Remembers the `.build` file of the live character (`None`: back to the PoB2
-    /// builds folder) and writes the file.
-    ///
-    /// # Errors
-    ///
-    /// The file cannot be written; the in-memory value is then left unchanged.
-    pub fn set_game_build(&self, game_build: Option<String>) -> Result<()> {
-        self.update(|settings| settings.game_build = game_build)
-    }
-
-    /// Remembers the attribute rule for attribute passives and writes the file.
-    ///
-    /// # Errors
-    ///
-    /// The file cannot be written; the in-memory value is then left unchanged.
-    pub fn set_attribute_choice(&self, choice: AttributeSetting) -> Result<()> {
-        self.update(|settings| settings.attribute_choice = choice)
-    }
-
-    /// Remembers the attribute rule for this run only.
-    pub fn keep_attribute_choice_in_memory(&self, choice: AttributeSetting) {
-        self.lock().attribute_choice = choice;
+    /// Remembers a change the engine already made, and writes the file. When only the writing
+    /// fails the change is kept for this run, so that the page and the engine agree, and the
+    /// answer is what to tell the player.
+    pub fn adopt(&self, change: impl Fn(&mut Settings)) -> Option<String> {
+        let error = self.update(&change).err()?;
+        eprintln!("settings not written: {error:#}");
+        change(&mut self.lock());
+        Some("This will be forgotten when the app closes: its settings cannot be saved".to_owned())
     }
 
     /// The remembered price options.
@@ -412,18 +413,6 @@ impl SettingsStore {
         Ok(())
     }
 
-    /// Remembers the live source for this run only (see [`SettingsStore::keep_in_memory`]).
-    pub fn keep_game_build_in_memory(&self, game_build: Option<String>) {
-        self.lock().game_build = game_build;
-    }
-
-    /// Remembers `target` for this run only, without touching the file. Used when the
-    /// engine accepted a target but the file could not be written: what the page shows
-    /// must stay what the engine holds.
-    pub fn keep_in_memory(&self, target: Option<TargetSetting>) {
-        self.lock().target = target;
-    }
-
     fn lock(&self) -> std::sync::MutexGuard<'_, Settings> {
         // A poisoned lock only means another command panicked mid-update of a plain value.
         self.current
@@ -460,10 +449,11 @@ mod tests {
         SettingsStore::open(path.to_owned()).0.all()
     }
 
-    fn link_target() -> TargetSetting {
-        TargetSetting {
+    fn link() -> BuildSetting {
+        BuildSetting {
             source: "https://pobb.in/abc".to_owned(),
             downloaded_code: Some("<PathOfBuilding2/>".to_owned()),
+            ..BuildSetting::default()
         }
     }
 
@@ -492,73 +482,68 @@ mod tests {
     }
 
     #[test]
-    fn the_build_text_is_the_downloaded_code_for_a_link_and_the_source_otherwise() {
-        let code = TargetSetting {
-            source: "eNrt".to_owned(),
-            downloaded_code: None,
-        };
-
-        assert_eq!(link_target().build_text(), "<PathOfBuilding2/>");
-        assert_eq!(code.build_text(), "eNrt");
-    }
-
-    #[test]
     fn a_pasted_code_is_stored_once_and_a_link_keeps_its_download() {
-        let pasted = ResolvedTarget {
-            source: "eNrt".to_owned(),
-            code: "eNrt".to_owned(),
-        };
-        let link = ResolvedTarget {
-            source: "https://pobb.in/abc".to_owned(),
-            code: "eNrt".to_owned(),
+        let pasted = |source: &str| PastedBuild {
+            kind: poe2_assistant::pasted::kind_of(source),
+            source: source.to_owned(),
+            text: "eNrt".to_owned(),
         };
 
-        assert_eq!(TargetSetting::from(&pasted).downloaded_code, None);
+        let code = BuildSetting::new(pasted("eNrt"), None, None);
+        let link = BuildSetting::new(pasted("https://pobb.in/abc"), None, Some(12));
+
         assert_eq!(
-            TargetSetting::from(&link).downloaded_code.as_deref(),
-            Some("eNrt")
+            (code.build_text(), code.downloaded_code.as_deref()),
+            ("eNrt", None)
         );
-        let json = serde_json::to_string(&TargetSetting::from(&pasted)).expect("json");
-        assert!(!json.contains("downloaded_code"), "{json}");
+        assert_eq!(link.build_text(), "eNrt");
+        assert_eq!(link.source, "https://pobb.in/abc");
+        assert_eq!(link.target().text, "eNrt");
+        let json = serde_json::to_string(&code).expect("json");
+        assert_eq!(json, r#"{"source":"eNrt"}"#);
     }
 
     #[test]
-    fn the_store_writes_the_file_and_keeps_the_old_value_when_writing_fails() {
+    fn a_change_is_written_and_kept_for_this_run_when_it_cannot_be() {
         let dir = TempDir::new("store");
         let path = dir.0.join(SETTINGS_FILE);
         let store = SettingsStore::open(path.clone()).0;
+        let follow = |settings: &mut Settings| settings.target = Some(link());
 
-        store.set_target(Some(link_target())).expect("set");
-        assert_eq!(store.target(), Some(link_target()));
-        assert_eq!(load(&path).target, Some(link_target()));
+        assert_eq!(store.adopt(follow), None);
+        assert_eq!(store.target(), Some(link()));
+        assert_eq!(load(&path).target, Some(link()));
 
         // A file where the folder should be: writing fails.
         let blocked = TempDir::new("blocked");
         fs::write(&blocked.0, "file").expect("blocker");
         let failing = SettingsStore::open(blocked.0.join(SETTINGS_FILE)).0;
-        assert!(failing.set_target(Some(link_target())).is_err());
-        assert_eq!(failing.target(), None);
-
-        // The caller then keeps the accepted target for this run.
-        failing.keep_in_memory(Some(link_target()));
-        assert_eq!(failing.target(), Some(link_target()));
+        assert!(
+            failing
+                .adopt(follow)
+                .expect("warning")
+                .contains("forgotten")
+        );
+        assert_eq!(failing.target(), Some(link()));
     }
 
     #[test]
-    fn changing_the_live_source_keeps_the_target_and_the_other_way_round() {
-        let dir = TempDir::new("both");
+    fn the_settings_of_the_first_version_are_still_read() {
+        let dir = TempDir::new("first-version");
+        fs::create_dir_all(&dir.0).expect("dir");
         let path = dir.0.join(SETTINGS_FILE);
-        let store = SettingsStore::open(path.clone()).0;
+        fs::write(
+            &path,
+            r#"{ "target": { "source": "https://pobb.in/abc", "downloaded_code": "<PathOfBuilding2/>" },
+                 "game_build": "C:/live.build" }"#,
+        )
+        .expect("write");
 
-        store.set_target(Some(link_target())).expect("target");
-        store
-            .set_game_build(Some("C:/live.build".to_owned()))
-            .expect("game build");
-        store.set_target(None).expect("clear target");
+        let read = load(&path);
 
-        let saved = load(&path);
-        assert_eq!(saved.game_build.as_deref(), Some("C:/live.build"));
-        assert_eq!(saved.target, None);
+        assert_eq!(read.target, Some(link()));
+        assert_eq!(read.game_build.as_deref(), Some("C:/live.build"));
+        assert_eq!(read.live, None);
     }
 
     #[test]
@@ -568,9 +553,10 @@ mod tests {
         let store = SettingsStore::open(path.clone()).0;
         assert_eq!(Settings::default().attribute_choice, AttributeSetting::Auto);
 
-        store
-            .set_attribute_choice(AttributeSetting::Int)
-            .expect("save");
+        assert_eq!(
+            store.adopt(|settings| settings.attribute_choice = AttributeSetting::Int),
+            None
+        );
 
         assert!(fs::read_to_string(&path).expect("read").contains("\"int\""));
         assert_eq!(load(&path).attribute_choice, AttributeSetting::Int);

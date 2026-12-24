@@ -9,8 +9,7 @@
 //! - [`sheet`]: serialisable snapshot of the character for the main window.
 //! - [`compare`] : live character against the followed build (gear, skills, stats).
 //! - [`tree_diff`] : passive tree of the live character against the target's.
-//! - [`build_from_game_file`]: the game's `.build` file as a live build source.
-//! - [`target`] : the followed build (pasted code or pobb.in link).
+//! - [`pasted`] : what the player pasted as their character or as the build they follow.
 //! - [`market`] : poe.ninja price of an item and league choice.
 //! - [`loot`] : a loot filter from the prices, in front of the player's own.
 //! - [`price_check`] : criteria to tick on an item, and the listings measured against them.
@@ -23,24 +22,20 @@ pub mod chances;
 pub mod compare;
 pub mod craft;
 mod endgame_item;
-mod game_build;
 mod item;
 mod local_path;
 pub mod loot;
 pub mod market;
+pub mod pasted;
 mod placement;
 pub mod price_check;
 pub mod screen_prices;
 pub mod sheet;
-pub mod target;
 pub mod trade;
 pub mod tree_diff;
 pub mod upgrade;
 pub mod workbench;
 
-pub use game_build::{
-    GameImport, build_from_game_file, build_from_game_file_with, read_game_build,
-};
 pub use item::{ItemEvaluator, ItemReport, MAX_ITEM_BYTES, possible_uniques, price_summary};
 pub use local_path::reject_network_path;
 pub use placement::{Placement, best_placement};

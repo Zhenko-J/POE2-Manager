@@ -17,8 +17,9 @@ const MAX_ID_LEN: usize = 32;
 /// Largest build code accepted, in bytes. A real code is tens of kilobytes.
 pub const MAX_POBB_BYTES: usize = 2 * 1024 * 1024;
 
-/// The build id of a pobb.in link (`https://pobb.in/<id>`, `pobb.in/<id>` or the same
-/// with a trailing `/` or `/raw`), or `None` when `text` is not such a link.
+/// The build id of a pobb.in link (`https://pobb.in/<id>`, `pobb.in/<id>`, the same with a
+/// trailing `/` or `/raw`, or the `pob2://pobbin/<id>` of its Open button), or `None` when `text`
+/// is not such a link. An `http://` link is fine: the request itself is always over https.
 ///
 /// ```
 /// # use poe2_market::pobb_id_from_link;
@@ -27,16 +28,42 @@ pub const MAX_POBB_BYTES: usize = 2 * 1024 * 1024;
 /// ```
 #[must_use]
 pub fn pobb_id_from_link(text: &str) -> Option<String> {
-    let text = text.trim();
-    let without_scheme = text.strip_prefix("https://").unwrap_or(text);
-    let (host, path) = without_scheme.split_once('/')?;
-    if !host.eq_ignore_ascii_case(POBB_HOST) && !host.eq_ignore_ascii_case(POBB_WWW_HOST) {
+    let (scheme, host, path) = split_link(text)?;
+    let hosts: &[&str] = match scheme {
+        Scheme::Web => &[POBB_HOST, POBB_WWW_HOST],
+        Scheme::Pob => &["pobbin"],
+    };
+    if !hosts.iter().any(|known| host.eq_ignore_ascii_case(known)) {
         return None;
     }
-    let path = path.split(['?', '#']).next().unwrap_or_default();
     let path = path.trim_end_matches('/');
     let id = path.strip_suffix("/raw").unwrap_or(path);
     is_valid_id(id).then(|| id.to_owned())
+}
+
+/// How a link to a build starts.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Scheme {
+    /// `https://`, `http://` or nothing.
+    Web,
+    /// `pob2://`, which opens Path of Building 2.
+    Pob,
+}
+
+/// The start, the host and the path of a link, without its `?…` and `#…`.
+pub(crate) fn split_link(text: &str) -> Option<(Scheme, &str, &str)> {
+    let text = text.trim();
+    let (scheme, address) = match text.split_once("://") {
+        None => (Scheme::Web, text),
+        Some((name, address)) => match name.to_ascii_lowercase().as_str() {
+            "https" | "http" => (Scheme::Web, address),
+            "pob2" => (Scheme::Pob, address),
+            _ => return None,
+        },
+    };
+    let (host, path) = address.split_once('/')?;
+    let path = path.split(['?', '#']).next().unwrap_or_default();
+    Some((scheme, host, path))
 }
 
 pub(crate) fn is_valid_id(id: &str) -> bool {
@@ -51,10 +78,10 @@ pub(crate) fn is_valid_id(id: &str) -> bool {
 /// # Errors
 ///
 /// [`MarketError::InvalidPobbId`] when `id` is not `[A-Za-z0-9_-]{1,32}`;
+/// [`MarketError::NoSuchBuild`] when the build does not exist;
 /// [`MarketError::Http`] on a network failure, a body over [`MAX_POBB_BYTES`], an empty
 /// body, a redirect (the transport must not follow redirects, see
-/// `UreqTransport::without_redirects`), or a status other than 200 (404: the build does
-/// not exist).
+/// `UreqTransport::without_redirects`), or any other status than 200.
 pub fn fetch_pobb_build<T: Transport>(transport: &T, id: &str) -> Result<String, MarketError> {
     if !is_valid_id(id) {
         return Err(MarketError::InvalidPobbId(id.to_owned()));
@@ -80,9 +107,9 @@ pub(crate) fn fetch_code<T: Transport>(
     match response.status {
         200 => {}
         404 => {
-            return Err(http_error(format!(
-                "build not found on {host}: check the link"
-            )));
+            return Err(MarketError::NoSuchBuild {
+                url: url.to_owned(),
+            });
         }
         300..=399 => {
             return Err(http_error(format!(
@@ -217,7 +244,10 @@ mod tests {
     #[test]
     fn says_the_build_does_not_exist_on_a_404_and_refuses_other_statuses() {
         let missing = fetch_pobb_build(&Fake::answering(404, ""), "gone").expect_err("404");
-        assert!(missing.to_string().contains("not found"), "{missing}");
+        assert!(
+            matches!(missing, MarketError::NoSuchBuild { .. }),
+            "{missing}"
+        );
 
         let broken = fetch_pobb_build(&Fake::answering(503, ""), "id").expect_err("503");
         assert!(broken.to_string().contains("503"), "{broken}");
@@ -241,6 +271,8 @@ mod tests {
             "https://pobb.in/abc_DEF-12/raw",
             "pobb.in/abc_DEF-12",
             "https://POBB.IN/abc_DEF-12?x=1#top",
+            "HTTP://pobb.in/abc_DEF-12",
+            "pob2://pobbin/abc_DEF-12",
         ] {
             assert_eq!(
                 pobb_id_from_link(link).as_deref(),
@@ -255,7 +287,9 @@ mod tests {
         for link in [
             "https://pobb.in.evil.com/abc",
             "https://evil.com/pobb.in/abc",
-            "http://pobb.in/abc",
+            "ftp://pobb.in/abc",
+            "pob2://pobb.in/abc",
+            "https://pobbin/abc",
             "https://pobb.in/",
             "https://pobb.in/a/b",
             "https://pobb.in/a b",
