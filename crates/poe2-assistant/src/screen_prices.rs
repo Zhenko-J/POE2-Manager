@@ -6,7 +6,9 @@ use std::collections::BTreeMap;
 use anyhow::{Context, Result};
 use poe2_market::{NinjaClient, Transport};
 
-use crate::market::{EXCHANGE_CATEGORIES, SMALL_CURRENCY, UNIQUE_CATEGORIES, present};
+use crate::market::{
+    EXCHANGE_CATEGORIES, PriceLine, SMALL_CURRENCY, UNIQUE_CATEGORIES, amount, present,
+};
 
 /// Beyond this ratio, two prices of the same picture are worth telling apart.
 const SAME: f64 = 1.15;
@@ -55,7 +57,7 @@ pub struct ScreenPrices {
     pub items: Vec<NamedPrice>,
     /// Exalted orbs for one unit of the dear currency.
     pub large: f64,
-    /// Short name of that currency.
+    /// Name of that currency.
     large_name: String,
 }
 
@@ -100,7 +102,7 @@ pub fn screen_prices<T: Transport>(
     Ok(ScreenPrices {
         items: items.into_values().collect(),
         large,
-        large_name: rates.primary.chars().take(3).collect(),
+        large_name: rates.primary.clone(),
     })
 }
 
@@ -135,6 +137,28 @@ pub fn span_of(group: &[&NamedPrice]) -> Option<Span> {
 }
 
 impl ScreenPrices {
+    /// The price of the item called `name`.
+    #[must_use]
+    pub fn named(&self, name: &str) -> Option<&NamedPrice> {
+        self.items.iter().find(|item| item.name == name)
+    }
+
+    /// A price in the words of an item checked with the key.
+    #[must_use]
+    pub fn line(&self, exalted: f64, detail: &str) -> PriceLine {
+        let large = exalted / self.large;
+        let headline = if self.large > 1.0 && large >= 1.0 {
+            format!("{} {}", amount(large), self.large_name)
+        } else {
+            format!("{} {SMALL_CURRENCY}", amount(exalted))
+        };
+        PriceLine {
+            exalted: Some(exalted),
+            divine: Some(large),
+            ..PriceLine::known(&headline, detail)
+        }
+    }
+
     /// `3.2 div`, `14 ex`: short enough to be written on an item.
     #[must_use]
     pub fn short(&self, exalted: f64) -> String {
@@ -150,7 +174,8 @@ impl ScreenPrices {
         if exalted < 0.005 {
             "< 0.01 ex".to_owned()
         } else if self.large > 1.0 && exalted >= self.large {
-            format!("{} {}", number(exalted / self.large), self.large_name)
+            let unit: String = self.large_name.chars().take(3).collect();
+            format!("{} {unit}", number(exalted / self.large))
         } else {
             format!("{} ex", number(exalted))
         }
@@ -191,7 +216,7 @@ mod tests {
         ScreenPrices {
             items: Vec::new(),
             large: 200.0,
-            large_name: "div".to_owned(),
+            large_name: "divine".to_owned(),
         }
     }
 
@@ -209,6 +234,15 @@ mod tests {
         ] {
             assert_eq!(prices.short(value), text);
         }
+    }
+
+    #[test]
+    fn a_price_is_also_said_in_words() {
+        let prices = prices();
+        let line = prices.line(640.0, "poe.ninja");
+        assert_eq!(line.headline, "3.2 divine");
+        assert_eq!((line.exalted, line.divine), (Some(640.0), Some(3.2)));
+        assert_eq!(prices.line(14.4, "").headline, "14 exalted");
     }
 
     #[test]

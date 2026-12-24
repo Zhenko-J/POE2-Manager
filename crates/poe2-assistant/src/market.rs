@@ -217,7 +217,7 @@ pub fn format_value(value: f64, rates: &CurrencyOverview) -> String {
     format!("{} {}", amount(value), rates.primary)
 }
 
-fn amount(value: f64) -> String {
+pub(crate) fn amount(value: f64) -> String {
     // 9.95 already rounds to "10.0".
     if value >= 9.95 {
         format!("{value:.0}")

@@ -13,8 +13,10 @@ mod cards;
 mod find;
 mod number;
 mod picture;
+mod stash_grid;
 
 pub use cards::{Card, Cards, View};
 pub use find::{Finder, Found, Known};
 pub use number::{Written, read_count, read_version};
 pub use picture::{Picture, ScreenError};
+pub use stash_grid::{Area, Cell, LOOK, Place, StashGrid, same_look};

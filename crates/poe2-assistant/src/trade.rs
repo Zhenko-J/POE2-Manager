@@ -186,8 +186,43 @@ fn filters_from(wanted: &Wanted<'_>) -> Vec<Value> {
         .collect()
 }
 
-/// Words the result of a check: the median of the cheapest listings, because the very
-/// cheapest is often a mistake or a flawed item.
+/// Prices this many times below or above the middle one are left out: a mistake, a trap, or a
+/// seller who does not sell.
+const ABSURD: f64 = 3.0;
+
+/// What is usually asked for similar items.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Usual {
+    /// The middle price, in the reference currency of the rates.
+    pub value: f64,
+    /// Lowest and highest prices, the absurd ones left out.
+    pub range: (f64, f64),
+}
+
+/// The usual price of `prices`, the absurd ones left out. `None`: none can be converted.
+#[must_use]
+pub fn usual_price(prices: &[AskingPrice], rates: &CurrencyOverview) -> Option<Usual> {
+    let mut values: Vec<f64> = prices.iter().filter_map(|p| value_of(p, rates)).collect();
+    values.sort_by(f64::total_cmp);
+    let middle = |values: &[f64]| values.get(values.len() / 2).copied();
+    let first = middle(&values)?;
+    values.retain(|value| (first / ABSURD..=first * ABSURD).contains(value));
+    Some(Usual {
+        value: middle(&values)?,
+        range: (*values.first()?, *values.last()?),
+    })
+}
+
+/// What most sellers ask, in words; `None`: all the same, or nothing can be converted.
+#[must_use]
+pub fn usual_range(prices: &[AskingPrice], rates: &CurrencyOverview) -> Option<String> {
+    let (low, high) = usual_price(prices, rates)?.range;
+    let (low, high) = (format_value(low, rates), format_value(high, rates));
+    (low != high).then(|| format!("asked {low} to {high}"))
+}
+
+/// Words the result of a check: the usual price, because the very cheapest is often a mistake or
+/// a flawed item.
 #[must_use]
 pub fn trade_price_line(
     check: &TradeCheck,
@@ -215,17 +250,10 @@ pub fn trade_price_line(
             check.total,
         ),
     );
-    match rates.and_then(|rates| Some((median(&prices, rates)?, rates))) {
-        Some((value, rates)) => line.worth(value, rates),
+    match rates.and_then(|rates| Some((usual_price(&prices, rates)?, rates))) {
+        Some((usual, rates)) => line.worth(usual.value, rates),
         None => line,
     }
-}
-
-/// Median of the listings, in the reference currency of `rates`.
-fn median(prices: &[AskingPrice], rates: &CurrencyOverview) -> Option<f64> {
-    let mut values: Vec<f64> = prices.iter().filter_map(|p| value_of(p, rates)).collect();
-    values.sort_by(f64::total_cmp);
-    values.get(values.len() / 2).copied()
 }
 
 pub(crate) fn asked(price: &AskingPrice, rates: Option<&CurrencyOverview>) -> String {
@@ -240,13 +268,13 @@ pub(crate) fn value_of(price: &AskingPrice, rates: &CurrencyOverview) -> Option<
         .ok()
 }
 
-/// Median of the listings. Without exchange rates the site's own order is used: it
+/// The usual price. Without exchange rates the site's own order is used: it
 /// sorts by value across currencies.
 fn typical(prices: &[AskingPrice], rates: Option<&CurrencyOverview>) -> String {
     if let Some(rates) = rates
-        && let Some(value) = median(prices, rates)
+        && let Some(usual) = usual_price(prices, rates)
     {
-        return format_value(value, rates);
+        return format_value(usual.value, rates);
     }
     asked(&prices[prices.len() / 2], None)
 }
@@ -389,6 +417,22 @@ mod tests {
             "no rates: the site's order"
         );
         assert!(line.detail.contains("uncertain"), "{line:?}");
+    }
+
+    #[test]
+    fn absurd_prices_are_left_out_of_the_usual_one() {
+        let prices: Vec<AskingPrice> = [0.1, 1.0, 9.0, 10.0, 12.0, 15.0, 900.0, 5000.0]
+            .into_iter()
+            .filter_map(|amount| ex(amount).price)
+            .collect();
+        let rates = rates();
+        let one = value_of(&prices[1], &rates).expect("rate");
+
+        let usual = usual_price(&prices, &rates).expect("a price");
+
+        let said = [usual.value, usual.range.0, usual.range.1].map(|v| (v / one).round());
+        assert_eq!(said.map(|v| v as i32), [12, 9, 15]);
+        assert_eq!(usual_price(&[], &rates), None);
     }
 
     #[test]
