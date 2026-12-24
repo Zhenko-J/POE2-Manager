@@ -250,6 +250,11 @@ def key_up(name):
         _keys_down.remove(name)
 
 
+def repeat(name):
+    """What the keyboard sends again and again while a key is held."""
+    _send_key(name, up=False)
+
+
 def press(combination, hold=0.1, pause=time.sleep):
     """`press("shift+left_of_one")`: down in order, held, up in the other order.
 
@@ -307,7 +312,10 @@ def click(button="left", hold=0.03, pause=time.sleep):
 
 
 def release_all():
-    """Releases what this program still holds: no key may stay stuck."""
+    """Releases what this program still holds, and what the app left down: no key may stay stuck."""
+    for name in ("shift", "ctrl", "alt"):
+        if name not in _keys_down and is_held(name):
+            _send_key(name, up=True)
     for name in reversed(_keys_down[:]):
         key_up(name)
     for button in _buttons_down[:]:
@@ -320,11 +328,25 @@ def cursor():
     return at.x, at.y
 
 
+def _key_numbers(combination):
+    *modifiers, key = combination.split("+")
+    return sum(MODIFIERS[name] for name in modifiers) | 0x4000, virtual_key(key)
+
+
+@contextmanager
+def another_program_has(combination):
+    """Takes this key, as another program would."""
+    if not user32.RegisterHotKey(None, 2, *_key_numbers(combination)):
+        raise windows_error()
+    try:
+        yield
+    finally:
+        user32.UnregisterHotKey(None, 2)
+
+
 def hotkey_is_free(combination):
     """Whether Windows gives this key to another program than the one that may hold it now."""
-    *modifiers, key = combination.split("+")
-    flags = sum(MODIFIERS[name] for name in modifiers) | 0x4000
-    if user32.RegisterHotKey(None, 1, flags, virtual_key(key)):
+    if user32.RegisterHotKey(None, 1, *_key_numbers(combination)):
         user32.UnregisterHotKey(None, 1)
         return True
     if ctypes.get_last_error() == 1409:  # ERROR_HOTKEY_ALREADY_REGISTERED

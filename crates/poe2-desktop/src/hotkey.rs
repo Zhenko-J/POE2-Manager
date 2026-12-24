@@ -212,7 +212,14 @@ pub fn label(shortcut: &Shortcut) -> String {
     parts.join(" + ") + place
 }
 
-/// Windows' number of a key that writes a character.
+/// Windows' number of a key.
+#[must_use]
+pub fn number(code: Code) -> Option<u32> {
+    let function = |rest: &str| rest.parse::<u32>().ok().map(|number| 0x6F + number);
+    virtual_key(code).or_else(|| code.to_string().strip_prefix('F').and_then(function))
+}
+
+/// Windows' number of a key that writes a character or moves in a text.
 #[must_use]
 pub fn virtual_key(code: Code) -> Option<u32> {
     let name = code.to_string();
@@ -223,7 +230,23 @@ pub fn virtual_key(code: Code) -> Option<u32> {
     if let Some(sign) = single {
         return sign.bytes().next().map(u32::from);
     }
+    let numpad = name
+        .strip_prefix("Numpad")
+        .and_then(|rest| rest.parse::<u32>().ok());
+    if let Some(digit) = numpad {
+        return Some(0x60 + digit);
+    }
     Some(match code {
+        Code::NumpadMultiply => 0x6A,
+        Code::NumpadAdd => 0x6B,
+        Code::NumpadSubtract => 0x6D,
+        Code::NumpadDecimal => 0x6E,
+        Code::NumpadDivide => 0x6F,
+        Code::PageUp => 0x21,
+        Code::PageDown => 0x22,
+        Code::End => 0x23,
+        Code::Home => 0x24,
+        Code::Insert => 0x2D,
         Code::Semicolon => 0xBA,
         Code::Equal => 0xBB,
         Code::Comma => 0xBC,
@@ -242,6 +265,23 @@ pub fn virtual_key(code: Code) -> Option<u32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_key_that_writes_has_its_number() {
+        for (name, number) in [
+            ("ctrl+numpad5", 0x65),
+            ("ctrl+numpadadd", 0x6B),
+            ("ctrl+pageup", 0x21),
+            ("ctrl+d", 0x44),
+            ("ctrl+7", 0x37),
+            ("ctrl+comma", 0xBC),
+        ] {
+            let shortcut = parse(name).expect(name);
+            assert_eq!(virtual_key(shortcut.key), Some(number), "{name}");
+        }
+        let f5 = parse("shift+F5").expect("a function key").key;
+        assert_eq!((virtual_key(f5), super::number(f5)), (None, Some(0x74)));
+    }
 
     #[test]
     fn accepts_ctrl_and_a_key() {

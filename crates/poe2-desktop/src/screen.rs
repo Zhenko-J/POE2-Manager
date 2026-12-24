@@ -28,7 +28,7 @@ use crate::{
     overlay::set_shown,
     pictures::SharedPictures,
     settings::SettingsStore,
-    win,
+    win::{self, Moves},
 };
 
 /// Label of the window over the game, declared in `tauri.conf.json`.
@@ -51,14 +51,22 @@ const WAITED: Duration = Duration::from_secs(180);
 const DRAWN: Duration = Duration::from_millis(1500);
 /// Pictures that may fail without giving up: their items only have no price for now.
 const LOST: usize = 20;
+/// The same one after the other: the site is out of reach.
+const LOST_IN_A_ROW: usize = 3;
 /// Size of the items in the largest stash tabs.
 const HALF: f32 = 0.5;
+/// Size of the numbers there, for they would be too small to read: measured on real screenshots.
+const HALF_NUMBERS: f32 = 0.75;
+/// The same on the cards of the unique tab, as the game draws them unless the player changes it.
+const ON_A_CARD: f32 = 0.57;
 const LOOK: Duration = Duration::from_millis(50);
 const DRAWING: Duration = Duration::from_millis(10);
 /// Sides of a picture of one case, in the game's files.
 const CASE_PIXELS: usize = 104;
 /// Left edge of the inventory from the right of the window, for a window 1080 pixels high.
 const INVENTORY: f32 = 660.0;
+/// Top of the bag in it, for the same window. Above is what the character wears.
+const BAG: f32 = 565.0;
 
 /// How ready the app is to read the screen.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Default)]
@@ -108,7 +116,7 @@ pub struct Label {
     width: f32,
     height: f32,
     text: String,
-    /// `high`, `some` or `low`: how much the eye should stop there.
+    /// `top`, `high`, `some` or `low`: how much the eye should stop there.
     worth: &'static str,
     /// The price is for one: the number of the stack could not be read.
     each: bool,
@@ -119,10 +127,51 @@ pub struct Label {
 pub struct Total {
     /// `inventory` or `tab`.
     place: &'static str,
+    /// `≥ 3.2 div` when something in it could not be counted whole, `~3.2 div` when the rolls of
+    /// a unique change it.
     text: String,
-    items: usize,
-    /// Something in it could not be counted whole.
+}
+
+/// The items of a part of the screen, counted one after the other.
+#[derive(Debug, Default)]
+struct Sum {
+    value: f64,
     at_least: bool,
+    about: bool,
+}
+
+impl Sum {
+    fn sign(&self) -> &'static str {
+        match self {
+            Self { about: true, .. } => "~",
+            Self { at_least: true, .. } => "≥ ",
+            _ => "",
+        }
+    }
+}
+
+/// The part of the screen where an item is counted. What the character wears is not for sale: its
+/// price is written on it, and counted nowhere.
+fn place_of(picture: (f32, f32), left: f32, top: f32) -> Option<&'static str> {
+    let (width, height) = picture;
+    if left < width - INVENTORY * height / 1080.0 {
+        Some("tab")
+    } else {
+        (top >= BAG * height / 1080.0).then_some("inventory")
+    }
+}
+
+/// How much the eye should stop on a price, `large` being the value of a Divine Orb.
+fn worth(value: f64, large: f64) -> &'static str {
+    if large > 1.0 && value >= large {
+        "top"
+    } else if value >= 50.0 {
+        "high"
+    } else if value >= 1.0 {
+        "some"
+    } else {
+        "low"
+    }
 }
 
 /// What the window over the game shows.
@@ -169,11 +218,20 @@ pub struct Screen {
     tools: Mutex<Option<Arc<Tools>>>,
     preparing: AtomicBool,
     view: Mutex<ScreenView>,
-    /// Number of the last display; 0 in `shown`: nothing is shown.
+    /// Number of the last display; 0 in `shown`: nothing is shown, nor on its way.
     display: AtomicU64,
     shown: AtomicU64,
+    /// Whether the window is on the screen.
+    visible: AtomicBool,
     /// Whether the page drew the last view.
     drawn: AtomicBool,
+}
+
+impl Screen {
+    /// Whether the display `number` was neither hidden nor replaced.
+    fn is_wanted(&self, number: u64) -> bool {
+        self.shown.load(Ordering::SeqCst) == number
+    }
 }
 
 fn locked<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -258,6 +316,12 @@ fn prepare(app: &AppHandle) {
     });
 }
 
+/// Whether the picture tells the item: a rare ring has the picture of the plain one, and is not
+/// worth the same.
+fn is_its_own(picture: &str) -> bool {
+    !picture.contains("Basetypes")
+}
+
 fn make_tools(app: &AppHandle, screen: &Screen) -> Result<Tools> {
     let first = locked(&screen.tools).is_none();
     let say = |done, total| {
@@ -270,15 +334,18 @@ fn make_tools(app: &AppHandle, screen: &Screen) -> Result<Tools> {
     let league = pick_league(&mut client, chosen.clone())?;
     let prices = screen_prices(&mut client, &league)?;
     let pictures = Arc::clone(&app.state::<SharedPictures>());
+    locked(&pictures).try_again(); // the player asks for them now
     let mut groups: BTreeMap<String, Vec<usize>> = BTreeMap::new();
     for (place, item) in prices.items.iter().enumerate() {
-        if let Some(path) = locked(&pictures).path_of(&item.name)? {
+        if let Some(path) = locked(&pictures).path_of(&item.name)?
+            && is_its_own(&path)
+        {
             groups.entry(path).or_default().push(place);
         }
     }
     let total = groups.len();
     let (mut known, mut names) = (Vec::with_capacity(total), Vec::with_capacity(total));
-    let mut lost = 0;
+    let (mut lost, mut in_a_row) = (0, 0);
     for (done, group) in groups.into_values().enumerate() {
         if done.is_multiple_of(10) {
             say(done, total);
@@ -287,12 +354,17 @@ fn make_tools(app: &AppHandle, screen: &Screen) -> Result<Tools> {
         // Locked for one picture only: the pages ask for theirs meanwhile.
         let result = locked(&pictures).picture(&name);
         let bytes = match result {
-            Ok(Some(bytes)) => bytes,
+            Ok(Some(bytes)) => {
+                in_a_row = 0;
+                bytes
+            }
             Ok(None) => continue,
-            Err(error) if lost == LOST => return Err(error),
+            Err(error) if lost == LOST || in_a_row == LOST_IN_A_ROW => return Err(error),
             Err(error) => {
                 eprintln!("no picture of {}: {error:#}", name[0]);
                 lost += 1;
+                in_a_row += 1;
+                locked(&pictures).try_again(); // one failure says nothing of the next picture
                 continue;
             }
         };
@@ -331,33 +403,47 @@ pub fn on_press(app: &AppHandle) {
 /// Hides what is shown over the game, if anything.
 pub fn leave(app: &AppHandle) {
     let screen = Arc::clone(&app.state::<Arc<Screen>>());
-    if screen.shown.swap(0, Ordering::SeqCst) != 0 {
+    screen.shown.store(0, Ordering::SeqCst); // what is on its way will not come
+    if screen.visible.swap(false, Ordering::SeqCst) {
         hide(app);
     }
 }
 
-/// Shows over the game what `work` answers, or hides what is shown.
+/// Shows over the game what `work` answers, or hides what is shown. While an answer is on its way,
+/// another press does nothing.
 pub fn present(
     app: &AppHandle,
     frame: win::Frame,
     work: impl FnOnce(&AppHandle) -> ScreenView + Send + 'static,
 ) {
     let screen = Arc::clone(&app.state::<Arc<Screen>>());
-    if screen.shown.swap(0, Ordering::SeqCst) != 0 {
-        hide(app);
+    if screen.visible.load(Ordering::SeqCst) {
+        leave(app);
+        return;
+    }
+    let number = screen.display.fetch_add(1, Ordering::SeqCst) + 1;
+    let free = (0, number);
+    if screen
+        .shown
+        .compare_exchange(free.0, free.1, Ordering::SeqCst, Ordering::SeqCst)
+        .is_err()
+    {
         return;
     }
     let app = app.clone();
-    let _ = win::is_moving_on(); // what the player did before does not count
+    let mut moves = Moves::watch();
     thread::spawn(move || {
         let view = work(&app);
         // Items moved since the picture: the prices would be written on the wrong ones.
-        if !view.labels.is_empty() && win::is_moving_on() {
-            return;
+        let moved = !view.labels.is_empty() && moves.is_moving_on();
+        if !moved && screen.is_wanted(number) {
+            *locked(&screen.view) = view;
+            if let Err(error) = show(&app, &screen, frame, number, moves) {
+                eprintln!("cannot show the prices: {error}");
+            }
         }
-        *locked(&screen.view) = view;
-        if let Err(error) = show(&app, &screen, frame) {
-            eprintln!("cannot show the prices: {error}");
+        if screen.is_wanted(number) {
+            leave(&app);
         }
     });
 }
@@ -456,23 +542,43 @@ fn is_item(found: &Found, written: Written) -> bool {
 struct Item {
     found: Found,
     written: Written,
-    /// Side of the cases there.
-    case: f32,
+    /// 1, or 2 and 3 for the better versions of an orb. `None`: too small to tell.
+    version: Option<u8>,
 }
 
-/// The items on `picture`, drawn at `size` times their usual size.
-fn items(tools: &Tools, picture: &Picture, size: f32) -> Vec<Item> {
-    let case = Finder::case(picture.height) * size;
+/// The items on `picture`, drawn at `size` times their usual size, and their numbers at `numbers`
+/// times theirs.
+fn items(tools: &Tools, picture: &Picture, size: f32, numbers: f32) -> Vec<Item> {
+    let case = Finder::case(picture.height) * numbers;
+    let is_usual = size == 1.0;
     let read = |found: Found| {
-        let written = read_count(picture, (found.left, found.top), case);
-        is_item(&found, written).then_some(Item {
+        let corner = (found.left, found.top);
+        let written = read_count(picture, corner, case);
+        is_item(&found, written).then(|| Item {
             found,
             written,
-            case,
+            version: is_usual.then(|| read_version(picture, corner, case)),
         })
     };
     let found = tools.finder.find(picture, size);
     found.into_iter().filter_map(read).collect()
+}
+
+/// The uniques on the cards of their tab. They are small, with room around them: the price takes the
+/// width of two, and stands under the item instead of over it.
+fn unique_cards(tools: &Tools, tab: &Picture) -> Vec<Item> {
+    let is_unique = |found: &Found| {
+        let mut places = tools.names.get(found.id).into_iter().flatten();
+        places.any(|place| tools.prices.items[*place].unique)
+    };
+    let mut cards = items(tools, tab, ON_A_CARD, ON_A_CARD);
+    cards.retain(|item| item.written == Written::Nothing && is_unique(&item.found));
+    for Item { found, .. } in &mut cards {
+        found.left -= found.width / 2.0;
+        found.width *= 2.0;
+        found.top += Finder::case(tab.height) * ON_A_CARD * 0.6;
+    }
+    cards
 }
 
 /// The part of `picture` left of `edge`.
@@ -485,64 +591,64 @@ fn left_of(picture: &Picture, edge: f32) -> Option<Picture> {
 
 fn read(tools: &Tools, picture: &Picture) -> ScreenView {
     let inventory = picture.width as f32 - INVENTORY * picture.height as f32 / 1080.0;
-    let mut seen = items(tools, picture, 1.0);
+    let mut seen = items(tools, picture, 1.0, 1.0);
     // The largest tabs draw their items smaller: looked for only where nothing else is.
     if seen.iter().all(|item| item.found.left >= inventory)
         && let Some(tab) = left_of(picture, inventory)
     {
-        seen.extend(items(tools, &tab, HALF));
+        let (large, cards) = thread::scope(|scope| {
+            let cards = scope.spawn(|| unique_cards(tools, &tab));
+            let large = items(tools, &tab, HALF, HALF_NUMBERS);
+            (large, cards.join().unwrap_or_default())
+        });
+        seen.extend(if cards.len() > large.len() {
+            cards
+        } else {
+            large
+        });
     }
     let mut labels = Vec::new();
-    let mut sums: HashMap<&'static str, (f64, usize, bool)> = HashMap::new();
+    let mut sums: HashMap<&'static str, Sum> = HashMap::new();
+    let size = (picture.width as f32, picture.height as f32);
     for Item {
         found,
         written,
-        case,
+        version,
     } in seen
     {
-        let corner = (found.left, found.top);
-        let version = read_version(picture, corner, case);
         let Some((span, rolls)) = price(tools, &found, version) else {
             continue;
         };
         let (count, each) = match written {
             Written::Count(count) => (f64::from(count), false),
             Written::Unclear => (1.0, true),
-            // Every stack has a number: one was missed.
-            Written::Nothing => (1.0, !rolls),
+            // A stack has a number, a key has none: the total only says it can be more.
+            Written::Nothing => (1.0, false),
         };
-        let place = if found.left >= inventory {
-            "inventory"
-        } else {
-            "tab"
-        };
-        let sum = sums.entry(place).or_default();
-        sum.0 += span.low * count;
-        sum.1 += 1;
-        sum.2 |= each || !span.is_exact();
+        if let Some(place) = place_of(size, found.left, found.top) {
+            let sum = sums.entry(place).or_default();
+            sum.value += span.low * count;
+            let is_missed = written == Written::Nothing && !rolls;
+            sum.at_least |= each || is_missed || !span.is_exact();
+            sum.about |= rolls;
+        }
         labels.push(Label {
             left: found.left,
             top: found.top,
             width: found.width,
             height: found.height,
             text: tools.prices.short_span(span, count, rolls),
-            worth: match span.low * count {
-                value if value >= 50.0 => "high",
-                value if value >= 1.0 => "some",
-                _ => "low",
-            },
+            worth: worth(span.low * count, tools.prices.large),
             each,
         });
     }
     let totals = ["tab", "inventory"]
         .into_iter()
         .filter_map(|place| {
-            let (value, items, at_least) = *sums.get(place)?;
+            let sum = sums.get(place)?;
             Some(Total {
                 place,
-                text: tools.prices.short(value),
-                items,
-                at_least,
+                text: format!("{}{}", sum.sign(), tools.prices.short(sum.value)),
             })
         })
         .collect();
@@ -558,17 +664,18 @@ fn read(tools: &Tools, picture: &Picture) -> ScreenView {
 }
 
 /// The price of one, and whether its rolls change it.
-fn price(tools: &Tools, found: &Found, version: u8) -> Option<(Span, bool)> {
+fn price(tools: &Tools, found: &Found, version: Option<u8>) -> Option<(Span, bool)> {
     let group = |id: usize| -> Vec<&NamedPrice> {
         let places = tools.names.get(id).into_iter().flatten();
-        places.map(|place| &tools.prices.items[*place]).collect()
+        let all: Vec<_> = places.map(|place| &tools.prices.items[*place]).collect();
+        version.map_or_else(|| all.clone(), |version| of_version(&all, version))
     };
-    let named = of_version(&group(found.id), version);
+    let named = group(found.id);
     let span = span_of(&named)?;
     // Two pictures as likely as each other: say both prices.
     let span = found
         .rival
-        .and_then(|id| span_of(&of_version(&group(id), version)))
+        .and_then(|id| span_of(&group(id)))
         .map_or(span, |other| span.or(other));
     Some((span, named.iter().any(|one| one.unique)))
 }
@@ -580,7 +687,13 @@ fn hide(app: &AppHandle) {
 }
 
 /// Shows the window over the game until the player moves on.
-fn show(app: &AppHandle, screen: &Arc<Screen>, frame: win::Frame) -> Result<()> {
+fn show(
+    app: &AppHandle,
+    screen: &Screen,
+    frame: win::Frame,
+    number: u64,
+    mut moves: Moves,
+) -> Result<()> {
     screen.drawn.store(false, Ordering::SeqCst);
     let window = if let Some(window) = app.get_webview_window(WINDOW_LABEL) {
         window
@@ -606,12 +719,15 @@ fn show(app: &AppHandle, screen: &Arc<Screen>, frame: win::Frame) -> Result<()> 
     while !screen.drawn.load(Ordering::SeqCst) && start.elapsed() < DRAWN {
         thread::sleep(DRAWING);
     }
-    let number = screen.display.fetch_add(1, Ordering::SeqCst) + 1;
-    screen.shown.store(number, Ordering::SeqCst);
+    screen.visible.store(true, Ordering::SeqCst);
     set_shown(&window, true);
+    if !screen.is_wanted(number) {
+        hide(app); // another key was pressed meanwhile
+        return Ok(());
+    }
     start = Instant::now();
     // A click moves items: the prices would then be written on the wrong ones.
-    while screen.shown.load(Ordering::SeqCst) == number {
+    while screen.is_wanted(number) {
         thread::sleep(LOOK);
         let (waiting, only_said) = {
             let view = locked(&screen.view);
@@ -622,14 +738,7 @@ fn show(app: &AppHandle, screen: &Arc<Screen>, frame: win::Frame) -> Result<()> 
             (false, true) => SAID,
             (false, false) => SHOWN,
         };
-        if win::is_moving_on() || win::game_in_front().is_none() || start.elapsed() > time {
-            let ours = &screen.shown;
-            if ours
-                .compare_exchange(number, 0, Ordering::SeqCst, Ordering::SeqCst)
-                .is_ok()
-            {
-                set_shown(&window, false);
-            }
+        if moves.is_moving_on() || win::game_in_front().is_none() || start.elapsed() > time {
             break;
         }
         if waiting && let Some(view) = progress(app, screen, frame) {
@@ -706,6 +815,49 @@ mod tests {
             alike,
             ahead,
         }
+    }
+
+    #[test]
+    fn a_rare_ring_is_not_given_the_price_of_a_plain_one() {
+        assert!(!is_its_own("Art/2DItems/Rings/Basetypes/PrismaticRing"));
+        assert!(is_its_own("Art/2DItems/Rings/Uniques/GiftsFromAbove"));
+    }
+
+    #[test]
+    fn what_the_character_wears_is_not_counted() {
+        for size in [(1920.0, 1080.0), (3840.0, 2160.0), (3440.0, 1440.0)] {
+            let (width, height) = size;
+            let at = |right: f32, top: f32| {
+                let scale = height / 1080.0;
+                place_of(size, width - right * scale, top * scale)
+            };
+            // Measured on real screenshots: a charm, the first row of the bag, a stash.
+            assert_eq!(at(307.0, 490.0), None, "{size:?}");
+            assert_eq!(at(597.0, 590.0), Some("inventory"), "{size:?}");
+            assert_eq!(at(1500.0, 200.0), Some("tab"), "{size:?}");
+        }
+    }
+
+    #[test]
+    fn a_total_says_when_it_is_not_exact() {
+        let sum = |at_least, about| Sum {
+            value: 1.0,
+            at_least,
+            about,
+        };
+        assert_eq!(sum(false, false).sign(), "");
+        assert_eq!(sum(true, false).sign(), "≥ ");
+        assert_eq!(sum(true, true).sign(), "~", "it can be less");
+    }
+
+    #[test]
+    fn an_item_worth_a_divine_orb_stands_out() {
+        let said = |value| worth(value, 300.0);
+        assert_eq!(
+            [said(0.5), said(20.0), said(60.0), said(300.0)],
+            ["low", "some", "high", "top"]
+        );
+        assert_eq!(worth(300.0, 0.0), "high", "its price is not known");
     }
 
     #[test]

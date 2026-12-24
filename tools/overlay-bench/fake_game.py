@@ -30,7 +30,7 @@ WS_POPUP, WS_OVERLAPPEDWINDOW = 0x80000000, 0x00CF0000
 SHIFT, CTRL, ALT = 0x10, 0x11, 0x12
 BACKSPACE, ENTER, ESCAPE = 0x08, 0x0D, 0x1B
 WM_DESTROY, WM_SETFOCUS, WM_KILLFOCUS, WM_PAINT, WM_CLOSE, WM_ERASEBKGND = 0x02, 0x07, 0x08, 0x0F, 0x10, 0x14
-WM_SIZE, WM_GETMINMAXINFO, WM_CHAR = 0x05, 0x24, 0x102
+WM_SIZE, WM_GETMINMAXINFO, WM_CHAR, WM_TIMER = 0x05, 0x24, 0x102, 0x113
 KEYS = {0x100: True, 0x101: False, 0x104: True, 0x105: False}  # with Alt or not: down or up
 BUTTONS = {
     0x201: ("left", True),
@@ -81,6 +81,27 @@ class BITMAPINFOHEADER(ctypes.Structure):
     ]
 
 
+class PRESENT_PARAMETERS(ctypes.Structure):
+    """D3DPRESENT_PARAMETERS of Direct3D 9."""
+
+    _fields_ = [
+        ("BackBufferWidth", w.UINT),
+        ("BackBufferHeight", w.UINT),
+        ("BackBufferFormat", w.UINT),
+        ("BackBufferCount", w.UINT),
+        ("MultiSampleType", w.UINT),
+        ("MultiSampleQuality", w.DWORD),
+        ("SwapEffect", w.UINT),
+        ("hDeviceWindow", w.HWND),
+        ("Windowed", w.BOOL),
+        ("EnableAutoDepthStencil", w.BOOL),
+        ("AutoDepthStencilFormat", w.UINT),
+        ("Flags", w.DWORD),
+        ("RefreshRateInHz", w.UINT),
+        ("PresentationInterval", w.UINT),
+    ]
+
+
 class MINMAXINFO(ctypes.Structure):
     _fields_ = [("ptReserved", w.POINT), ("ptMaxSize", w.POINT), ("ptMaxPosition", w.POINT), ("ptMinTrackSize", w.POINT), ("ptMaxTrackSize", w.POINT)]
 
@@ -99,6 +120,7 @@ desktop.declare(
     ("GetDpiForSystem", w.UINT),
     ("InvalidateRect", w.BOOL, w.HWND, ctypes.c_void_p, w.BOOL),
     ("UpdateWindow", w.BOOL, w.HWND),
+    ("SetTimer", ctypes.c_size_t, w.HWND, ctypes.c_size_t, w.UINT, ctypes.c_void_p),
     ("BeginPaint", w.HDC, w.HWND, ctypes.POINTER(PAINTSTRUCT)),
     ("EndPaint", w.BOOL, w.HWND, ctypes.POINTER(PAINTSTRUCT)),
     ("GetKeyState", ctypes.c_short, ctypes.c_int),
@@ -116,6 +138,47 @@ def held(key):
     return user32.GetKeyState(key) < 0
 
 
+def call(thing, place, *arguments):
+    """Calls the method at this place in the table of a COM object: `(type, value)` for each argument."""
+    table = ctypes.cast(thing, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))).contents
+    method = ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p, *(kind for kind, _ in arguments))(table[place])
+    return method(thing, *(value for _, value in arguments))
+
+
+NOT_RESET = 0x88760869  # the screen was lost and can be had again
+
+
+class ExclusiveScreen:
+    """The whole screen for one window, by Direct3D 9: nothing else is drawn over it."""
+
+    def __init__(self, hwnd):
+        screen = desktop.primary_screen()
+        create = ctypes.windll.d3d9.Direct3DCreate9
+        create.restype = ctypes.c_void_p
+        self.direct3d, self.device = create(32), ctypes.c_void_p()
+        # The size it has already: the screen does not change its mode. 22: X8R8G8B8, 1: discard.
+        self.wanted = PRESENT_PARAMETERS(screen.width, screen.height, 22, 1, 0, 0, 1, hwnd, False)
+        pointers = [(ctypes.c_void_p, ctypes.addressof(one)) for one in (self.wanted, self.device)]
+        failed = call(self.direct3d, 16, (w.UINT, 0), (w.UINT, 1), (w.HWND, hwnd), (w.DWORD, 0x40), *pointers)
+        if failed:
+            raise OSError(f"no exclusive full screen: {failed & 0xFFFFFFFF:#x}")
+        self.draw()
+
+    def draw(self):
+        state = call(self.device, 3) & 0xFFFFFFFF
+        if state == NOT_RESET:  # another window had the front: a game takes the screen back
+            state = call(self.device, 16, (ctypes.c_void_p, ctypes.addressof(self.wanted)))
+        if state:
+            return
+        nothing = (ctypes.c_void_p, None)
+        call(self.device, 43, (w.DWORD, 0), nothing, (w.DWORD, 1), (w.DWORD, 0xFF405060), (ctypes.c_float, 1.0), (w.DWORD, 0))
+        call(self.device, 17, nothing, nothing, (w.HWND, None), nothing)
+
+    def leave(self):
+        call(self.device, 2)
+        call(self.direct3d, 2)
+
+
 class FakeGame:
     def __init__(self, options):
         self.options = options
@@ -124,7 +187,7 @@ class FakeGame:
         self.log_file = options.log.open("a", encoding="utf-8", buffering=1) if options.log else sys.stdout
         self.chat = None  # the line being typed; None: closed
         self.drawn = (None, b"")  # size and pixels of the last drawing
-        self.hwnd = None
+        self.hwnd = self.exclusive = None
         self.window_procedure = WNDPROC(self.receive)  # kept: Windows calls it as long as it lives
 
     def log(self, event, **about):
@@ -135,13 +198,17 @@ class FakeGame:
         kind = WNDCLASSW(lpfnWndProc=self.window_procedure, hInstance=module, lpszClassName="OverlayBenchWindow")
         kind.hCursor = user32.LoadCursorW(None, 32512)
         user32.RegisterClassW(ctypes.byref(kind))
-        style = WS_POPUP if self.options.mode == "borderless" else WS_OVERLAPPEDWINDOW
+        style = WS_OVERLAPPEDWINDOW if self.options.mode == "windowed" else WS_POPUP
         left, top, right, bottom = self.outside(style)
         self.hwnd = user32.CreateWindowExW(0, kind.lpszClassName, self.options.title, style, left, top, right - left, bottom - top, None, None, module, None)
         if not self.hwnd:
             raise desktop.windows_error()
         user32.ShowWindow(self.hwnd, 5)
         user32.UpdateWindow(self.hwnd)
+        if self.options.mode == "exclusive":
+            user32.SetForegroundWindow(self.hwnd)
+            self.exclusive = ExclusiveScreen(self.hwnd)
+            user32.SetTimer(self.hwnd, 1, 50, None)
         self.log("ready", hwnd=self.hwnd, client=self.client(), dpi=user32.GetDpiForWindow(self.hwnd))
         threading.Thread(target=self.close_with_input, daemon=True).start()
         message = w.MSG()
@@ -199,6 +266,9 @@ class FakeGame:
         elif message == WM_PAINT:
             self.paint(hwnd)
             return 0
+        elif message == WM_TIMER:
+            self.exclusive.draw()  # a game never stops drawing
+            return 0
         elif message == WM_ERASEBKGND:
             return 1  # everything is painted at once
         elif message == WM_SIZE:
@@ -209,6 +279,8 @@ class FakeGame:
             MINMAXINFO.from_address(second).ptMaxTrackSize = w.POINT(32000, 32000)
             return 0
         elif message == WM_DESTROY:
+            if self.exclusive:
+                self.exclusive.leave()
             self.log("closed")
             user32.PostQuitMessage(0)
             return 0
@@ -293,6 +365,8 @@ class FakeGame:
                 line = f"Chat: {self.chat}_"
                 gdi32.TextOutW(surface, 20, height - 60, line, len(line))
         user32.EndPaint(hwnd, ctypes.byref(about))
+        if self.exclusive:
+            self.exclusive.draw()
 
 
 def rectangle(text):
@@ -302,7 +376,7 @@ def rectangle(text):
 
 def read_options():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--mode", choices=("borderless", "windowed"), default="borderless")
+    parser.add_argument("--mode", choices=("borderless", "windowed", "exclusive"), default="borderless")
     parser.add_argument("--rect", type=rectangle, help="left,top,width,height of what is drawn, in pixels (the whole main screen)")
     parser.add_argument("--picture", type=Path, help="what the window shows")
     parser.add_argument("--colour", choices=COLOURS, default="black", help="without a picture")

@@ -96,8 +96,9 @@ fn key_event(vk: u16, flags: u32) -> INPUT {
 
 /// Events (key, release?) of the "copy": only "C" when Ctrl is held
 /// (`shift_to_release` = `None`); otherwise releases the held Shifts (left and/or right, with their
-/// own code), then a full Ctrl+C, and presses those Shifts again: they are still under the
-/// player's finger, and the next press of the same key needs them.
+/// own code), then a full Ctrl+C. They are not pressed again: nothing says that they are still under
+/// the player's finger, and a Shift that stays down changes what every click does. The next press
+/// of the same key comes without them (`Keys::expect_again`).
 fn copy_events(shift_to_release: Option<&[u16]>) -> Vec<(u16, bool)> {
     let Some(shifts) = shift_to_release else {
         return vec![(VK_C, false), (VK_C, true)];
@@ -109,7 +110,6 @@ fn copy_events(shift_to_release: Option<&[u16]>) -> Vec<(u16, bool)> {
         (VK_C, true),
         (VK_CONTROL, true),
     ]);
-    events.extend(shifts.iter().map(|vk| (*vk, false)));
     events
 }
 
@@ -125,7 +125,13 @@ fn release_injected_keys(size: i32) {
     let _ = unsafe { SendInput(2, inputs.as_ptr(), size) };
 }
 
-/// Physical state of a key (high bit).
+/// Whether the key of this number is held.
+#[must_use]
+pub fn is_key_down(number: u32) -> bool {
+    u16::try_from(number).is_ok_and(is_down)
+}
+
+/// State of a key (high bit).
 fn is_down(vk: u16) -> bool {
     // SAFETY: keyboard state read, no pointer argument.
     let state = unsafe { GetAsyncKeyState(i32::from(vk)) };
@@ -141,23 +147,11 @@ impl Platform for WinPlatform {
 
     fn send_copy(&self) -> Result<(), String> {
         // Ctrl+<key> hotkey: Ctrl is held, only "C" is sent. Shift+<key> hotkey:
-        // Shift is released virtually, then Ctrl+C (the game must not see Ctrl+Shift+C). If the
-        // modifier was released in the meantime, a lone "C" would open a game panel:
-        // nothing is sent.
+        // Shift is released virtually, then Ctrl+C (the game must not see Ctrl+Shift+C).
         let shifts: Vec<u16> = [VK_LSHIFT, VK_RSHIFT]
             .into_iter()
             .filter(|vk| is_down(*vk))
             .collect();
-        let (modifier_down, modifier_name) = match self.held {
-            Held::Shift => (!shifts.is_empty(), "Shift"),
-            Held::Ctrl => (is_down(VK_CONTROL), "Ctrl"),
-            Held::Nothing => (true, ""),
-        };
-        if !modifier_down {
-            return Err(format!(
-                "Released too soon: hold {modifier_name} a little longer"
-            ));
-        }
         let inputs: Vec<INPUT> =
             copy_events((self.held != Held::Ctrl).then_some(shifts.as_slice()))
                 .into_iter()
@@ -166,6 +160,11 @@ impl Platform for WinPlatform {
         let count = u32::try_from(inputs.len()).map_err(|_| "too many input events".to_owned())?;
         let size = i32::try_from(std::mem::size_of::<INPUT>())
             .map_err(|_| "invalid INPUT size".to_owned())?;
+        // Looked at last. Without Ctrl, a lone "C" would open a panel of the game: nothing is sent.
+        // Shift can be gone already, the copy is then the same.
+        if self.held == Held::Ctrl && !is_down(VK_CONTROL) {
+            return Err("Released too soon: hold Ctrl a little longer".to_owned());
+        }
         // SAFETY: `inputs` is an initialised vector of `count` valid `INPUT`s, alive during
         // the call; the count and the element size match the vector.
         let sent = unsafe { SendInput(count, inputs.as_ptr(), size) };
@@ -290,6 +289,10 @@ pub fn open_pob_page() -> Result<(), String> {
 fn open_in_browser(url: &str) -> Result<(), String> {
     /// `ShellExecuteW` reports success with a value above 32.
     const LAST_ERROR_CODE: isize = 32;
+    if BENCH_TITLE.is_some() {
+        eprintln!("browser: {url}");
+        return Ok(());
+    }
     let (verb, url) = (wide("open"), wide(url));
     // SAFETY: both buffers are NUL-terminated and alive during the call; the parent window,
     // parameters and folder may be null.
@@ -388,8 +391,14 @@ pub struct Frame {
     pub bottom: i32,
 }
 
+/// Title of the made-up game, in a build for `tools/overlay-bench`: no other copy of the app takes
+/// it for the real one, and no page opens in the browser of whoever runs the bench.
+const BENCH_TITLE: Option<&str> = option_env!("POE2_BENCH_TITLE");
 /// Title of the game's window, the same in every language.
-const GAME_TITLE: &str = "Path of Exile 2";
+const GAME_TITLE: &str = match BENCH_TITLE {
+    Some(title) => title,
+    None => "Path of Exile 2",
+};
 
 /// Whether the game runs, in front or not.
 pub fn game_is_open() -> bool {
@@ -584,6 +593,21 @@ pub fn report_to(file: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
+/// `text` without the folder of the player's account, which holds their name: they may send the
+/// report to somebody.
+fn without_name(text: &str, home: Option<&str>) -> String {
+    home.filter(|home| home.len() > 3).map_or_else(
+        || text.to_owned(),
+        |home| text.replace(home, "%USERPROFILE%"),
+    )
+}
+
+/// Writes a line of the report ([`report_to`]).
+pub fn report(text: &str) {
+    let home = std::env::var("USERPROFILE").ok();
+    std::eprintln!("{}", without_name(text, home.as_deref()));
+}
+
 /// Where the game draws, without its title bar, when it is in front.
 #[must_use]
 pub fn game_drawing() -> Option<Frame> {
@@ -704,25 +728,58 @@ pub fn picture_of(frame: Frame) -> Result<Picture, String> {
 /// (I): the panels close, or what is on them moves.
 const WALK: [u32; 5] = [0x11, 0x1E, 0x1F, 0x20, 0x17];
 
-/// Whether the player clicked, walked, closed a panel or went to another stash tab with the arrows
-/// since the last call: a quick press can start and end between two looks.
-#[must_use]
-pub fn is_moving_on() -> bool {
-    let pressed = |vk: u16| {
+/// What the player does from the moment something is shown.
+pub struct Moves {
+    /// Keys and buttons that were down at the start: they say nothing until they are released. One
+    /// of them can be the very key that was pressed, or the click that brought the game back.
+    held: Vec<u16>,
+}
+
+impl Moves {
+    /// Starts to look: what was done before does not count.
+    #[must_use]
+    pub fn watch() -> Self {
+        let held = Self::keys()
+            .map(|(vk, _)| vk)
+            .filter(|vk| Self::state(*vk) < 0)
+            .collect();
+        Self { held }
+    }
+
+    /// Whether the player clicked, walked, closed a panel or went to another stash tab with the
+    /// arrows since the last call: a quick press can start and end between two looks.
+    pub fn is_moving_on(&mut self) -> bool {
+        // With Ctrl or Alt, it is a key of the app or of the game, not a step.
+        let together = is_down(VK_CONTROL) || is_down(VK_MENU);
+        // Every key is looked at: the call also forgets the presses it tells.
+        Self::keys().fold(false, |moved, (vk, walks)| {
+            let state = Self::state(vk);
+            if let Some(place) = self.held.iter().position(|held| *held == vk) {
+                if state >= 0 {
+                    self.held.swap_remove(place);
+                }
+                return moved;
+            }
+            moved | (state != 0 && !(walks && together))
+        })
+    }
+
+    /// The keys looked at, and whether each one walks.
+    fn keys() -> impl Iterator<Item = (u16, bool)> {
+        let others = [VK_LBUTTON, VK_RBUTTON, VK_ESCAPE, VK_LEFT, VK_RIGHT].map(|vk| (vk, false));
+        let walk = WALK.into_iter().filter_map(|place| {
+            // SAFETY: no pointer argument.
+            let vk = unsafe { MapVirtualKeyW(place, MAPVK_VSC_TO_VK) };
+            u16::try_from(vk).ok().map(|vk| (vk, true))
+        });
+        others.into_iter().chain(walk)
+    }
+
+    /// Negative: down now. Odd: pressed since the last call.
+    fn state(vk: u16) -> i16 {
         // SAFETY: keyboard and mouse state read, no pointer argument.
-        unsafe { GetAsyncKeyState(i32::from(vk)) != 0 }
-    };
-    // Every key is looked at: the call also forgets the presses it tells.
-    let moved = [VK_LBUTTON, VK_RBUTTON, VK_ESCAPE, VK_LEFT, VK_RIGHT]
-        .into_iter()
-        .fold(false, |moved, vk| moved | pressed(vk));
-    let walked = WALK
-        .into_iter()
-        // SAFETY: no pointer argument.
-        .filter_map(|place| u16::try_from(unsafe { MapVirtualKeyW(place, MAPVK_VSC_TO_VK) }).ok())
-        .fold(false, |walked, vk| walked | pressed(vk));
-    // With Ctrl or Alt, it is a key of the app or of the game, not a step.
-    moved || (walked && !is_down(VK_CONTROL) && !is_down(VK_MENU))
+        unsafe { GetAsyncKeyState(i32::from(vk)) }
+    }
 }
 
 /// Windows' number of the key left of 1, which differs from one keyboard to the next.
@@ -932,6 +989,17 @@ mod tests {
     }
 
     #[test]
+    fn the_report_does_not_tell_the_name_of_the_account() {
+        let home = Some(r"C:\Users\Somebody");
+        assert_eq!(
+            without_name(r"cannot read C:\Users\Somebody\Documents\a.xml", home),
+            r"cannot read %USERPROFILE%\Documents\a.xml"
+        );
+        assert_eq!(without_name("no item", None), "no item");
+        assert_eq!(without_name("no item", Some("")), "no item");
+    }
+
+    #[test]
     fn with_shift_each_held_shift_is_released_then_a_full_ctrl_c_is_sent() {
         assert_eq!(
             copy_events(Some(&[VK_RSHIFT])),
@@ -941,12 +1009,11 @@ mod tests {
                 (VK_C, false),
                 (VK_C, true),
                 (VK_CONTROL, true),
-                (VK_RSHIFT, false),
             ],
-            "Shift comes back: the same key can be pressed again without letting it go"
+            "Shift does not come back: nobody may be holding it any more"
         );
         let both = copy_events(Some(&[VK_LSHIFT, VK_RSHIFT]));
         assert_eq!(&both[..2], &[(VK_LSHIFT, true), (VK_RSHIFT, true)]);
-        assert_eq!(&both[6..], &[(VK_LSHIFT, false), (VK_RSHIFT, false)]);
+        assert_eq!(both.len(), 6);
     }
 }

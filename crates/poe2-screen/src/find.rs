@@ -18,6 +18,8 @@ const STEPS: [usize; 4] = [3, 6, 12, 24];
 const PROMISING: [f32; 3] = [0.55, 0.62, 0.0];
 /// Pictures still in the race after the first and the second step.
 const KEPT: [usize; 2] = [40, 8];
+/// Pictures placed to a part of a pixel, after the last step.
+const FINALISTS: usize = 3;
 /// Alikeness from which a picture is said to be there.
 const SURE: f32 = 0.70;
 /// Two pictures closer than this cannot be told apart.
@@ -148,7 +150,7 @@ impl Finder {
             .collect();
         let mut found = Vec::new();
         for first in [0, 1] {
-            found.extend(self.find_from(first, &levels, case));
+            found.extend(self.find_from(first, screen, &levels, case));
         }
         found.sort_by(|a: &Found, b| b.alike.total_cmp(&a.alike));
         let mut kept: Vec<Found> = Vec::new();
@@ -161,7 +163,7 @@ impl Finder {
     }
 
     /// Those looked for from step `first` on.
-    fn find_from(&self, first: usize, levels: &[Level], case: f32) -> Vec<Found> {
+    fn find_from(&self, first: usize, screen: &Picture, levels: &[Level], case: f32) -> Vec<Found> {
         let patterns: Vec<usize> = (0..self.patterns.len())
             .filter(|index| self.patterns[*index].first == first)
             .collect();
@@ -179,7 +181,7 @@ impl Finder {
             let (x, y) = places[index];
             let mut race: Vec<Spot> = patterns
                 .iter()
-                .filter_map(|pattern| self.around(*pattern, 0, level, (x, y), 1))
+                .filter_map(|pattern| self.around(*pattern, 0, level, (x, y), 2))
                 .collect();
             keep_best(&mut race, KEPT[0]);
             let mut race: Vec<Spot> = race
@@ -196,10 +198,14 @@ impl Finder {
                 .iter()
                 .filter_map(|spot| self.around(spot.pattern, 2, last, (spot.x * 2, spot.y * 2), 2))
                 .collect();
+            keep_best(&mut race, FINALISTS);
+            let pixel = case / STEPS[first + 2] as f32;
+            for spot in &mut race {
+                spot.alike = self.between_pixels(spot, screen, pixel);
+            }
             keep_best(&mut race, 2);
             let winner = race.first().filter(|spot| spot.alike >= SURE)?;
             let pattern = &self.patterns[winner.pattern];
-            let pixel = case / STEPS[first + 2] as f32;
             let next = race.get(1);
             let ahead = winner.alike - next.map_or(0.0, |second| second.alike);
             Some(Found {
@@ -218,6 +224,24 @@ impl Finder {
         .into_iter()
         .flatten()
         .collect()
+    }
+
+    /// How alike a picture is where it stands exactly: up to half a pixel from the place found,
+    /// which is enough to make a small drawing look like another one.
+    fn between_pixels(&self, spot: &Spot, screen: &Picture, pixel: f32) -> f32 {
+        let template = &self.patterns[spot.pattern].templates[2];
+        let place = |at: usize, part: f32| (at as f32 + part) * pixel;
+        let parts = || [-0.4, 0.0, 0.4].into_iter();
+        parts()
+            .flat_map(|down| parts().map(move |across| (across, down)))
+            .filter(|parts| *parts != (0.0, 0.0))
+            .filter_map(|(across, down)| {
+                let corner = (place(spot.x, across), place(spot.y, down));
+                let (width, height) = (template.width, template.height);
+                let plane = Plane::of_part(screen, corner, pixel, width, height);
+                template.compare(&Level::of(plane), 0, 0)
+            })
+            .fold(spot.alike, f32::max)
     }
 
     /// The best alikeness at each place of `level`, whatever the picture.
@@ -406,6 +430,10 @@ impl Level {
             size(screen.width),
             size(screen.height),
         );
+        Self::of(plane)
+    }
+
+    fn of(plane: Plane) -> Self {
         let squares = plane.rgb.iter().map(|value| value * value).collect();
         Self { plane, squares }
     }
@@ -426,9 +454,10 @@ impl Level {
     }
 }
 
-/// Places better than everything around them.
+/// Places better than those next to them. Only those: a drawing of the game half a case away must
+/// not hide an item.
 fn peaks(best: &[f32], width: usize, from: f32) -> Vec<(usize, usize)> {
-    const REACH: usize = 2;
+    const REACH: usize = 1;
     let height = best.len() / width;
     let mut places = Vec::new();
     for (index, alike) in best.iter().enumerate() {
@@ -582,6 +611,23 @@ mod tests {
             places,
             [(3, 25.0, 20.0), (7, 100.0, 75.0), (11, 175.0, 113.0)]
         );
+    }
+
+    #[test]
+    fn find_recognises_an_item_between_two_pixels_as_well() {
+        let known = known(12);
+        let finder = Finder::new(&known);
+        let case = Finder::case(1080);
+        for step in 0..6 {
+            let mut screen = dark(400, 1080);
+            let place = (100 + step, 400 + step);
+            put(&mut screen, &known[5].picture, place, case);
+
+            let found = finder.find(&screen, 1.0);
+
+            let alike = found.iter().find(|one| one.id == 5).map(|one| one.alike);
+            assert!(alike.is_some_and(|alike| alike > 0.97), "{step}: {alike:?}");
+        }
     }
 
     #[test]

@@ -21,8 +21,8 @@ use poe2_assistant::{
     trade::{similar_search, trade_price_line},
 };
 use poe2_market::{
-    CurrencyOverview, DEFAULT_USER_AGENT, NinjaClient, TradeCheck, TradeClient, TradeError,
-    TradeTransport, Transport, UreqTransport, trade_search_url,
+    CurrencyOverview, DEFAULT_USER_AGENT, MarketError, NinjaClient, TradeCheck, TradeClient,
+    TradeError, TradeTransport, Transport, UreqTransport, trade_search_url,
 };
 use poe2_model::TradeItem;
 
@@ -124,7 +124,7 @@ impl<N: Transport, T: TradeTransport> Prices<N, T> {
             PriceJob::OneOf(headers) => self.one_of(headers),
         };
         outcome.unwrap_or_else(|error| PriceAnswer {
-            line: PriceLine::unknown("Price unavailable", &format!("{error:#}")),
+            line: PriceLine::unknown("Price unavailable", &reason(&error)),
             search_url: None,
             each: Vec::new(),
         })
@@ -233,7 +233,18 @@ impl<N: Transport, T: TradeTransport> Prices<N, T> {
             match self.trade.check(&league, &search.query, now) {
                 Ok(check) => {
                     let rates = self.ninja.currency(&league, "Currency").ok();
-                    trade_price_line(&check, &search.criteria, &league, rates.as_ref())
+                    let line = trade_price_line(&check, &search.criteria, &league, rates.as_ref());
+                    PriceLine {
+                        detail: match check.total {
+                            0 => String::new(),
+                            total => format!("{total} similar for sale"),
+                        },
+                        ..line
+                    }
+                }
+                Err(TradeError::Market(error)) => {
+                    eprintln!("no price: {error}");
+                    PriceLine::unknown("No price", "the trade site does not answer")
                 }
                 Err(error) => PriceLine::unknown("No price", &error.to_string()),
             }
@@ -249,6 +260,19 @@ impl<N: Transport, T: TradeTransport> Prices<N, T> {
             each: Vec::new(),
         })
     }
+}
+
+/// Why there is no price, in a few words: the addresses and the codes go to the report.
+fn reason(error: &anyhow::Error) -> String {
+    let market = error.chain().find_map(|cause| cause.downcast_ref());
+    let said = match market {
+        // A league that does not exist any more, and so on.
+        None => return format!("{error:#}"),
+        Some(MarketError::Http { .. } | MarketError::Paused { .. }) => "poe.ninja does not answer",
+        Some(_) => "",
+    };
+    eprintln!("no price: {error:#}");
+    said.to_owned()
 }
 
 fn unix_now() -> u64 {
@@ -421,6 +445,18 @@ mod tests {
         let url = answer.search_url.expect("link");
         assert!(url.starts_with(TRADE_SEARCH_PREFIX), "{url}");
         assert!(url.contains("/Now?q="), "{url}");
+    }
+
+    #[test]
+    fn without_a_network_the_card_says_it_in_a_few_words() {
+        let http = MarketError::Http {
+            url: "https://poe.ninja/x".to_owned(),
+            reason: "io: refused (os error 10061)".to_owned(),
+        };
+        let error = anyhow::Error::from(http).context("list of leagues");
+        assert_eq!(reason(&error), "poe.ninja does not answer");
+        let league = anyhow::anyhow!("the league `Old` is over");
+        assert_eq!(reason(&league), "the league `Old` is over");
     }
 
     #[test]

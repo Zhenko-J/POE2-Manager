@@ -10,10 +10,12 @@ versions [Semantic Versioning](https://semver.org).
 - Every key works from the start: F2 shows the prices, F3 reads a battle, F5 goes to your hideout, and Shift with the key
   left of 1 still checks an item. Change or remove them in the settings.
 - The card of an item stands beside the panel instead of over it, shows the name at once, and leaves when you move on.
-  It is shorter, and larger on a large screen.
+  It is shorter, says a resistance once with its change, and is larger on a large screen.
 - The same key pressed twice without letting Shift go now opens the search. A slow game no longer loses the copy.
-- Prices on the largest stash tabs too, larger on a large screen. Nothing is downloaded before you press the key, and one
-  missing picture no longer stops everything.
+- Prices on the largest stash tabs and on the unique tab too, larger on a large screen. Almost every stack is counted now
+  (one in five was not), and fewer orbs are missed. A rare ring no longer gets the price of a plain one,
+  what you wear is no longer in the total, and an item worth a Divine Orb stands out.
+- Nothing is downloaded before you press the key of the prices, and one missing picture no longer stops everything.
 - The small panel of the guide lets the clicks go to the game, except on a box to tick.
 - The app says what to do when the game hides it (exclusive full screen) or runs as administrator.
 - What goes wrong is written in `report.txt`, in the app's data folder.

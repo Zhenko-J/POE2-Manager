@@ -167,12 +167,14 @@ class Stage:
             options["items"] = self.folder / f"items-{len(self.windows)}.json"
             options["items"].write_text(json.dumps(items), "utf-8")
         options.setdefault("colour", "grey")
+        is_the_game = "title" not in options
+        options.setdefault("title", self.options.game_title)
         window = GameWindow(self.folder, len(self.windows), {"rect": f"{area.left},{area.top},{area.width},{area.height}", **options})
         window.columns = max(1, len(texts))
         self.windows.append(window)
         self.wait_for("the made-up window", window.is_ready, 10)
         self.front(window)
-        if "title" not in options:
+        if is_the_game:
             self.keys_taken()
         self.aim(*window.over())
         return window

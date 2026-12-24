@@ -142,15 +142,27 @@ impl Plane {
         width: usize,
         height: usize,
     ) -> Self {
-        let first = (top.max(0.0) as usize).min(picture.height - 1);
-        let last = (top + height as f32 * scale).max(0.0) as usize + 2;
-        let last = last.clamp(first + 1, picture.height);
-        let part = Picture {
-            width: picture.width,
-            height: last - first,
-            rgba: picture.rgba[first * picture.width * 4..last * picture.width * 4].to_vec(),
+        let around = |from: f32, count: usize, available: usize| {
+            let first = (from.max(0.0) as usize).min(available - 1);
+            let last = (from + count as f32 * scale).max(0.0) as usize + 2;
+            first..last.clamp(first + 1, available)
         };
-        Self::of(&part, (left, top - first as f32), scale, width, height)
+        let columns = around(left, width, picture.width);
+        let rows = around(top, height, picture.height);
+        let (first_column, first_row) = (columns.start as f32, rows.start as f32);
+        let part = Picture {
+            width: columns.len(),
+            height: rows.len(),
+            rgba: rows
+                .flat_map(|y| {
+                    let line = y * picture.width;
+                    &picture.rgba[(line + columns.start) * 4..(line + columns.end) * 4]
+                })
+                .copied()
+                .collect(),
+        };
+        let corner = (left - first_column, top - first_row);
+        Self::of(&part, corner, scale, width, height)
     }
 }
 

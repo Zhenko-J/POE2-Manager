@@ -226,7 +226,7 @@ against the others at the same power, to see what the model favours.
 ### `crates/poe2-screen/`
 
 Known item pictures in one picture of the game (ADR-0015). `Finder::find` compares them at three sizes, `read_count`
-reads the number of a stack and says so when a digit is unclear, `read_version` counts the strokes of the better orbs.
+reads the number of a stack, by the shape and the ink of its digits, and says so when one is unclear, `read_version` counts the strokes of the better orbs.
 The example `read_screen` tries it on a BMP screenshot.
 
 **Invariant:** no internal dependency, no disk, no network, no capture; no picture of the game in the repository.
@@ -336,8 +336,8 @@ a usual key, and an empty text for a key taken away.
 
 **Prices on the screen (ADR-0015, optional).** `screen.rs` prepares prices (`poe2_assistant::screen_prices`) and pictures
 in the background at the first press of its key, then each time the game comes in front. One press is one
-`win::picture_of`, one `Finder::find` (a second one at half size where the open tab shows nothing: the largest tabs), one
-`ScreenView` shown in the window `prices` until the player moves on. The page says when it is drawn (`screen_drawn`).
+`win::picture_of`, one `Finder::find` (where the open tab shows nothing, two more: half size for the largest tabs, and the
+size of the cards of the unique tab), one `ScreenView` shown in the window `prices` until the player moves on. The page says when it is drawn (`screen_drawn`).
 
 **Guide (ADR-0013, optional).** `guide_files.rs` finds the log, reads it from where it was left (the last 64 MB the first
 time) and keeps `guide.json`; it reads nothing while the guide is off. `guide_commands::follow` is a thread that looks at
@@ -514,7 +514,7 @@ What comes from outside is never trusted:
 | `poe2-pob` | A build that PoB2 refuses half-way leaves it in an unknown state. The helper goes back to an empty build; if that fails, `PobError::EngineCorrupted` is returned and the app asks to be started again. Invalid XML, a missing root and a passive tree newer than this PoB2 are refused before anything is touched | Engine unusable until the next start | Two such builds are covered (`awkward_builds_real`, `other_build_corrupt_real`); add any other one as a test |
 | `poe2-pob` | The process's current directory is changed for the life of the engine (restored when it is destroyed): any other code of the process that uses relative paths is affected | Files read from the wrong place (already happened in `poe2-app`, fixed by making paths absolute) | Always pass absolute paths; consider a child process dedicated to PoB2 if a case appears |
 | `poe2-army` | The way a battle goes is a model of ours, never compared with a real result; its unknown constants are named in `battle.rs`. Ranks and siege weapons are not read on the screen. `TODO(2026-12-23)` | A wrong chance, or a placement that is not the best | Write down the result of real battles beside the estimate (`docs/in-game-checks.md`, 25 and 26) |
-| `poe2-screen` | Measured on public screenshots only. Half-size tabs (24 columns), items darkened by a filter and lists of rewards written in words are not read. `TODO(2026-12-23)` | Items without a price on the screen | Try in the real game (`docs/in-game-checks.md`, 22 to 24), then a second pass at half size |
+| `poe2-screen` | Measured on public screenshots only. The cards of the unique tab are read at the size the game gives them first, not at the one the player may choose there. Items darkened by a filter and lists of rewards written in words are not read. `TODO(2026-12-23)` | Items without a price on the screen | Try in the real game (`docs/in-game-checks.md`, 2) |
 | `poe2-guide` | The wording of the log comes from public reports, and the messages in other languages from the mod texts of the game: never seen in a real log. The places of the 28 permanent bonuses are written by hand. `TODO(2026-12-23)` | A bonus not ticked by itself, or shown in the wrong area | Check with a real campaign (`docs/in-game-checks.md`, 17 to 20) |
 | `poe2-app` (`watch`) | Polling every second. A build is never reloaded if its file stayed locked or partial when read and its date no longer changes (rare case: the write that finishes updates the date). If the most recent build is deleted, the previous one is shown as new (not tested). A non-UTF-8 file is refused on reading (not reproduced) | Stats not refreshed, or old build shown | Acceptable as long as no real case gets in the way; otherwise record `seen` only after a successful load |
 | P10d (`.build` import) | Validated on **one** real file (the user's Witch/Infernalist: 90 passives, 12 skill groups, 14 items, every id known to PoB2 0.27.0). Level is PoB2's automatic estimate from the points (55 for that file) and the main skill is PoB2's first group: the file holds neither, so Life/ES/DPS shown depend on those guesses. Gem levels come from the file's text (`Level N`); support gem levels are not in the file (PoB2 default 1). Item text lacks implicit markers and rolls: PoB2 parses mod lines as written. Guide builds in the planner folder carry `level_interval` entries (several versions of a skill by character level): they are all imported, not filtered by level (PoB2's own importer filters them; the parser ignores the field). The skill-group duplicate rule drops a genuine second identical group (never seen). Where the game writes the live file is not verified: PoB2 exports/reads `Documents\My Games\Path of Exile 2\BuildPlanner` | A character that differs from the game in level or main skill; guide builds with several intervals show too many gems | Add a level field in Settings; map `level_interval` like PoB2 does; confirm the live file's folder with the user |

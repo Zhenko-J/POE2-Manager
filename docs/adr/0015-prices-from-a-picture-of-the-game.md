@@ -1,6 +1,6 @@
 # ADR-0015 — Prices on the screen from one picture of the game
 
-- Status: accepted on 2026-12-23, completed by ADR-0020 (ready from the first press, half-size tabs)
+- Status: accepted on 2026-12-23, completed by ADR-0020 (ready from the first press, large and unique tabs)
 - Date: 2026-12-23
 
 ## Context
@@ -29,15 +29,15 @@ offers no stash API for PoE 2, and reading the game's memory or files is out of 
   committed. The shapes of the ten digits, measured on public screenshots, are in `data/digits.txt`: they are the
   outline of a font, not a picture of the game.
 - A wrong number is worse than none. A number with an unclear digit gives the price of one, marked `×?`. Names nothing
-  tells apart give a span. A unique's price has `~`, for its rolls are not seen. A total with something uncounted has `≥`.
+  tells apart give a span. A unique's price has `~`, for its rolls are not seen, and so has a total it is in. A total with
+  something uncounted has `≥`. What the character wears has a price but is not in the total: it is not for sale.
 - The prices leave at the next click, at Escape, when the game is no longer in front, or after 20 s.
 
 ## Consequences
 
-- Measured on 19 public screenshots, 1080p to 4K. About 440 items are kept; looked over side by side, a handful are
-  drawings of the game's panels taken for a unique, no currency for another. On 108 stacks checked by hand, no wrong
-  number, about one in eight not read.
-- Not seen: rare and magic items, half-size tabs of 24 columns, items darkened by a filter, texts of a list of rewards.
+- Measured on public screenshots, 1080p to 4K. About 440 items are kept; looked over side by side, a handful are
+  drawings of the game's panels taken for a unique, no currency for another. ADR-0020 gives the numbers of today.
+- Not seen: rare and magic items, items darkened by a filter, texts of a list of rewards.
 - A patch that changes the size of the cases or the font needs new measures. Screenshots of other players are never
   committed.
 - Exclusive full screen gives a black picture: the app says to choose Windowed Fullscreen.

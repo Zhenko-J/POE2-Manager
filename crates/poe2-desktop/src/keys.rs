@@ -5,12 +5,12 @@
 use std::{
     sync::{Arc, Mutex, PoisonError},
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter as _, Manager as _};
-use tauri_plugin_global_shortcut::{GlobalShortcutExt as _, Shortcut};
+use tauri_plugin_global_shortcut::{GlobalShortcutExt as _, Modifiers, Shortcut};
 
 use crate::{
     engine::Message,
@@ -24,6 +24,13 @@ use crate::{
 const READY: &str = "keys-updated";
 /// Pause between two looks at the program in front.
 const LOOK: Duration = Duration::from_millis(150);
+/// Pause between two looks at a key that is held.
+const RELEASE_LOOK: Duration = Duration::from_millis(15);
+
+/// How long a warning stays, whatever the player does: they come back to the game by a click.
+const WARNING: Duration = Duration::from_secs(6);
+/// The copy is over and its card is shown long before.
+const CARD_SHOWN: Duration = Duration::from_secs(2);
 
 /// What a key starts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -131,6 +138,20 @@ pub struct Keys {
     /// Whether Windows gives them to the app. Held while that changes, never by the thread of the
     /// windows: Windows registers a key on it.
     taken: Mutex<bool>,
+    /// The key that checks an item, without its Shift. Never held while Windows registers a key:
+    /// the thread of the windows reads it.
+    again: Mutex<Option<Again>>,
+}
+
+/// The copy releases Shift, which may still be under the player's finger. Until the card leaves,
+/// the same key alone is the app's too: the game would open a panel with it, and another press has
+/// to work without letting Shift go.
+#[derive(Debug, Clone, Copy)]
+struct Again {
+    shortcut: Shortcut,
+    since: Instant,
+    /// The key was released since: before that, Windows only repeats the first press.
+    released: bool,
 }
 
 /// A key as the page shows it.
@@ -153,10 +174,65 @@ impl Keys {
     /// What `pressed` starts.
     #[must_use]
     pub fn action(&self, pressed: &Shortcut) -> Option<Action> {
+        let again = *self.again();
+        if let Some(again) = again.filter(|again| again.shortcut.id() == pressed.id()) {
+            return again.released.then_some(Action::Check);
+        }
         self.lock()
             .iter()
             .find(|one| !one.refused && one.shortcut.id() == pressed.id())
             .map(|one| one.action)
+    }
+
+    fn again(&self) -> std::sync::MutexGuard<'_, Option<Again>> {
+        self.again.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn is_bound(&self, shortcut: &Shortcut) -> bool {
+        self.lock()
+            .iter()
+            .any(|one| !one.refused && one.shortcut.id() == shortcut.id())
+    }
+
+    /// Before the copy: takes `pressed` without its Shift ([`Again`]). Never called by the thread of
+    /// the windows, like the two functions below.
+    pub fn expect_again(&self, app: &AppHandle, pressed: &Shortcut) {
+        let Some(shortcut) = without_shift(pressed) else {
+            return;
+        };
+        let taken = self.taken.lock().unwrap_or_else(PoisonError::into_inner);
+        let known = self.again().is_some();
+        if *taken && (known || self.is_bound(&shortcut) || listen(app, shortcut).is_ok()) {
+            *self.again() = Some(Again {
+                shortcut,
+                since: Instant::now(),
+                released: false,
+            });
+        }
+    }
+
+    /// Waits until the player lets the key go: the next press is a new one.
+    pub fn wait_for_release(&self, pressed: &Shortcut) {
+        if self.again().is_none() {
+            return;
+        }
+        while hotkey::number(pressed.key).is_some_and(win::is_key_down) {
+            thread::sleep(RELEASE_LOOK);
+        }
+        if let Some(again) = self.again().as_mut() {
+            again.released = true;
+        }
+    }
+
+    /// The card left: that key goes back to the game.
+    fn forget_again(&self, app: &AppHandle, in_front: bool) {
+        let _taken = self.taken.lock().unwrap_or_else(PoisonError::into_inner);
+        let again = self
+            .again()
+            .take_if(|again| !in_front || again.released && again.since.elapsed() > CARD_SHOWN);
+        if let Some(again) = again.filter(|again| !self.is_bound(&again.shortcut)) {
+            forget(app, again.shortcut);
+        }
     }
 
     /// `Shift + ²`, for the key of `action`.
@@ -220,6 +296,9 @@ impl Keys {
             let (mut before, mut warned) = (false, false);
             loop {
                 let in_front = win::game_in_front().is_some();
+                if !in_front || !app.state::<Arc<overlay::Card>>().is_shown() {
+                    keys.forget_again(&app, in_front);
+                }
                 if keys.take(&app, in_front) {
                     keys.tell(&app, &app.state::<Arc<SettingsStore>>().keys());
                 }
@@ -231,7 +310,7 @@ impl Keys {
                         let text = format!(
                             "Another program uses {name}: choose another key in the settings"
                         );
-                        overlay::show(&app, &Message::sentence(&text));
+                        overlay::show_at_least(&app, &Message::sentence(&text), WARNING);
                     }
                 }
                 before = in_front;
@@ -371,6 +450,11 @@ impl Keys {
     }
 }
 
+/// The same key alone, when only Shift is held with it.
+fn without_shift(shortcut: &Shortcut) -> Option<Shortcut> {
+    (shortcut.mods == Modifiers::SHIFT).then(|| Shortcut::new(None, shortcut.key))
+}
+
 /// Why the app refuses a key.
 const TWICE: &str = "This key already does something else in the app";
 /// Why Windows refuses a key.
@@ -418,7 +502,10 @@ pub async fn set_key(
     tauri::async_runtime::spawn_blocking(move || {
         keys.change(&app, &store, action, key)?;
         crate::screen::keys_changed(&app);
-        crate::army::keys_changed(&app);
+        // Whoever chooses this key wants it: its pictures are ready for the first press.
+        if action == Action::Army && store.keys().get(action).is_some() {
+            crate::army::keys_changed(&app);
+        }
         Ok(keys.view(&store.keys()))
     })
     .await
@@ -471,6 +558,27 @@ mod tests {
         assert_eq!(read, settings);
         assert_eq!(read.get(Action::Prices), Some("ctrl+shift+KeyP"));
         assert_eq!(read.get(Action::Check), None);
+    }
+
+    #[test]
+    fn the_key_without_its_shift_checks_an_item_while_a_card_is_shown() {
+        let keys = Keys::default();
+        keys.lock().push(bound(Action::Check, "shift+F5"));
+        keys.lock().push(bound(Action::Hideout, "F5"));
+        let alone = without_shift(&hotkey::parse("shift+F5").expect("key")).expect("Shift alone");
+        assert_eq!(keys.action(&alone), Some(Action::Hideout));
+
+        let again = |released| Again {
+            shortcut: alone,
+            since: Instant::now(),
+            released,
+        };
+        *keys.again() = Some(again(false));
+        assert_eq!(keys.action(&alone), None, "the first press, still held");
+        *keys.again() = Some(again(true));
+        assert_eq!(keys.action(&alone), Some(Action::Check));
+        assert!(without_shift(&hotkey::parse("ctrl+shift+F5").expect("key")).is_none());
+        assert!(without_shift(&alone).is_none());
     }
 
     #[test]

@@ -13,7 +13,9 @@ from stage import Mismatch, NotRun
 PLAYER = "dev.poe2manager.desktop"  # the identifier of the released app: its settings are the player's
 TITLE = "POE2 Manager"
 CARD, PRICES, GUIDE, MAIN = "index.html", "prices.html", "guide.html", "main/index.html"
-ARGUMENTS = {"plain": ["--no-prices"], "prices": []}
+# How the app starts. `starting`: judged while its engine loads. `offline`: nothing answers.
+ARGUMENTS = {"plain": ["--no-prices"], "prices": [], "no-character": ["--no-prices"], "starting": ["--no-prices"], "offline": []}
+NOTHING_ANSWERS = "http://127.0.0.1:9"  # a proxy that does not exist
 # Older builds give these actions no key.
 OTHERWISE = {"prices": "f7", "hideout": "f8"}
 
@@ -23,6 +25,8 @@ WATCH = """(async () => {
   window.benchReports = [];
   await window.__TAURI__.event.listen("report", ({ payload }) => window.benchReports.push({ at: Date.now(), payload }));
 })()"""
+# The page is known to the debugger before its document is there.
+LOADED = """document.readyState === "complete" && !!document.getElementById("card")"""
 TEXTS = r"""Object.fromEntries(["title", "base", "notes", "candidates", "price", "hint"].map((id) => {
   const node = document.getElementById(id);
   return [id, node && !node.hidden ? node.innerText.replace(/\s+/g, " ").trim() : ""];
@@ -64,11 +68,13 @@ class App:
         """Its main window comes in front for a moment, then goes to the task bar."""
         options = self.options
         arguments = [*ARGUMENTS[self.kind], "--builds-dir", str(self.folder)]  # empty: no build
-        if options.build:
+        if options.build and self.kind != "no-character":
             arguments += ["--build", str(options.build)]
         if options.pob_src:
             arguments += ["--pob-src", str(options.pob_src)]
         debugging = {"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": f"--remote-debugging-port={self.port}"}
+        if self.kind == "offline":
+            debugging |= {"HTTPS_PROXY": NOTHING_ANSWERS, "HTTP_PROXY": NOTHING_ANSWERS, "ALL_PROXY": NOTHING_ANSWERS}
         console = options.out / f"app-{self.kind}.txt"
         self._told = {path: path.stat().st_size if path.exists() else 0 for path in (console, self.data / "report.txt")}
         with console.open("a") as output:
@@ -85,14 +91,15 @@ class App:
             self._windows["overlay" if one.topmost else "main"] = one.hwnd
         try:
             ready = {CARD, MAIN} <= cdp.list_pages(self.port).keys()
-            return ready and len(self._windows) == 2 and self.read_keys()["check"]
+            return ready and len(self._windows) == 2 and self.read_keys()["check"] and self.page(CARD).evaluate(LOADED)
         except (OSError, ValueError, cdp.PageError, cdp.http.client.HTTPException):
             return False
 
     def settle(self):
         """Off the screen: the engine starts, the texts are in English, each action has a key."""
         try:
-            self.main("get_character_sheet")
+            if self.kind != "starting":
+                self.main("get_character_sheet")
         except cdp.PageError:
             pass  # without a build there is no sheet; the engine answered
         language = self.main("get_language")
@@ -140,10 +147,17 @@ class App:
 
     def main(self, command, **arguments):
         """Calls a command of the app as its main page does."""
-        return self.page(MAIN).invoke(command, **arguments)
+        try:
+            return self.page(MAIN).invoke(command, **arguments)
+        except cdp.PageError as error:
+            if "context was destroyed" not in str(error):
+                raise
+            time.sleep(1)  # the page was loading again, in another language
+            return self.page(MAIN).invoke(command, **arguments)
 
     def reports(self):
         """`[{at, payload}]`: the messages the card received since the start."""
+        self.page(CARD).evaluate(WATCH)
         return self.page(CARD).evaluate("window.benchReports")
 
     def card_texts(self):

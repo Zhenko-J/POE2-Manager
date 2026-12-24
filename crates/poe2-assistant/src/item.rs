@@ -11,7 +11,7 @@ use poe2_advisor::{
 };
 use poe2_build_io::{build_xml_from_text, parse_game_build};
 use poe2_market::{NinjaClient, UreqTransport};
-use poe2_model::{Attribute, CraftItem, ExampleItem, ImportOptions, TradeItem};
+use poe2_model::{Attribute, CraftItem, ExampleItem, ImportOptions, Resistances, TradeItem};
 use poe2_pob::PobEngine;
 
 use crate::{
@@ -63,6 +63,8 @@ pub struct ItemReport {
     pub alternatives: Vec<(String, f64)>,
     /// Judgement against the build.
     pub comparison: ItemComparison,
+    /// The resistances of the character, without the item then with it.
+    pub resistances: [Resistances; 2],
     /// Whether it was measured with the runes or the anoint of the item it replaces.
     pub borrowed: bool,
 }
@@ -369,6 +371,7 @@ impl ItemEvaluator {
         let too_high = level_alert(item_text, character.level);
         comparison.new_alerts.splice(0..0, too_high);
         Ok(ItemReport {
+            resistances: [placement.base.resistances, placement.stats.resistances],
             comparison,
             header,
             slot: placement.slot,
@@ -676,6 +679,7 @@ mod tests {
     #[test]
     fn the_report_names_the_item_the_verdict_the_alerts_and_the_price() {
         let report = ItemReport {
+            resistances: [Resistances::default(); 2],
             header: header("Rarity: Rare\nDoom Loop\nSapphire Ring\n--------"),
             slot: "Ring 1".to_owned(),
             alternatives: vec![("Ring 2".to_owned(), -0.2)],

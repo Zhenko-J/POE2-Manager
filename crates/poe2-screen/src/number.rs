@@ -18,6 +18,23 @@ const BEFORE: f32 = 4.0;
 const DIGIT: f32 = 0.70;
 /// Alikeness from which there may be one more digit: the number is then not said at all.
 const DOUBT: f32 = 0.45;
+/// Alikeness from which a shape written in the ink of the game is a digit.
+const POOR_DIGIT: f32 = 0.58;
+/// The ink of a digit, while no other digit of the number is known.
+const INK: Ink = Ink {
+    white: 210.0,
+    apart: 150.0,
+};
+/// Share of the usual ink from which a shape is written in it. How much its strokes are apart from
+/// the dark line varies more: the art shows through that line.
+const AS_WHITE: f32 = 0.82;
+const APART: f32 = 0.75;
+/// Share of these from which it may be.
+const MAYBE: f32 = 0.75;
+/// Share of the whitest pixel of a digit from which a pixel is in one of its strokes.
+const STROKE: f32 = 0.6;
+/// Rows less alike than the best one by this much are not looked at.
+const AS_ALIKE: f32 = 0.2;
 /// Alikeness from which a shape too dim to be read may still be a digit.
 const DIM: f32 = 0.65;
 /// The game writes no longer number on a stack.
@@ -35,6 +52,9 @@ struct Digit {
     shape: Vec<f32>,
     /// 1 for the digit and the dark line the game draws around it, 0 for the art beyond.
     counts: Vec<f32>,
+    /// Places of the pixels of its strokes, then of the dark line.
+    strokes: Vec<usize>,
+    line: Vec<usize>,
 }
 
 impl Digit {
@@ -60,6 +80,18 @@ impl Digit {
         self.shape
             .iter_mut()
             .for_each(|value| *value /= length.max(f32::EPSILON));
+        let most = self.shape.iter().copied().fold(0.0_f32, f32::max);
+        let places = |wanted: &dyn Fn(f32, f32) -> bool| -> Vec<usize> {
+            let pixels = self.shape.iter().zip(&self.counts).enumerate();
+            pixels
+                .filter(|(_, (shape, counts))| wanted(**shape, **counts))
+                .map(|(place, _)| place)
+                .collect()
+        };
+        (self.strokes, self.line) = (
+            places(&|shape, _| shape > most * STROKE),
+            places(&|shape, counts| counts > 0.0 && shape < 0.0),
+        );
     }
 }
 
@@ -91,12 +123,47 @@ fn digits() -> &'static [Digit] {
                     height: 0,
                     shape: Vec::new(),
                     counts: Vec::new(),
+                    strokes: Vec::new(),
+                    line: Vec::new(),
                 });
             }
         }
         digits.iter_mut().for_each(Digit::prepare);
         digits
     })
+}
+
+/// A shape of the screen, and the digit most like it.
+#[derive(Clone, Copy)]
+struct Seen {
+    alike: f32,
+    x: usize,
+    row: usize,
+    digit: &'static Digit,
+}
+
+/// Whether a shape is a digit. `Maybe`: the number is not said.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Sure {
+    Digit,
+    Maybe,
+    No,
+}
+
+/// How white the strokes of a digit are, and how much more than the dark line around them.
+#[derive(Clone, Copy)]
+struct Ink {
+    white: f32,
+    apart: f32,
+}
+
+/// The number read on one row.
+struct Reading {
+    /// Of its digits, on average.
+    alike: f32,
+    digits: usize,
+    /// `None`: something may be missing.
+    number: Option<u32>,
 }
 
 /// How white each pixel is: the art under the number has colours, the number has none.
@@ -193,6 +260,104 @@ impl White {
             (!doubt).then_some(number),
         ))
     }
+
+    fn ink(&self, seen: Seen) -> Ink {
+        let average = |places: &[usize]| {
+            let values = places.iter().filter_map(|place| {
+                let (x, y) = (place % seen.digit.width, place / seen.digit.width);
+                let row = (seen.row + y) * self.width;
+                self.values.get(row + seen.x + x)
+            });
+            values.sum::<f32>() / places.len().max(1) as f32
+        };
+        let white = average(&seen.digit.strokes);
+        Ink {
+            white,
+            apart: white - average(&seen.digit.line),
+        }
+    }
+
+    fn seen_at(&self, columns: impl Iterator<Item = usize>, row: usize) -> Option<Seen> {
+        let (alike, x, digit) = self.digit_at(columns, row)?;
+        Some(Seen {
+            alike,
+            x,
+            row,
+            digit,
+        })
+    }
+
+    /// Judges a shape by its ink too: the art under a number can have the shape of a digit, but it
+    /// is neither as white as the digits of the number nor as well apart from what is around it.
+    fn judge(&self, seen: Seen, known: Option<Seen>) -> Sure {
+        if seen.alike < DOUBT {
+            return Sure::No;
+        }
+        let ink = self.ink(seen);
+        let usual = known.map_or(INK, |known| self.ink(known));
+        let share = (ink.white / usual.white).min(ink.apart / usual.apart / APART);
+        // In grey, on an item out of reach.
+        let grey = known.is_none() && seen.alike >= DIGIT;
+        if grey || (share >= AS_WHITE && seen.alike >= POOR_DIGIT) {
+            Sure::Digit
+        } else if share >= AS_WHITE * MAYBE {
+            Sure::Maybe
+        } else {
+            Sure::No
+        }
+    }
+
+    /// The number of a stack on this row.
+    fn stack_at(&self, row: usize) -> Option<Reading> {
+        let sure = self.seen_at(0..START.0, row)?;
+        if self.judge(sure, None) != Sure::Digit {
+            return None;
+        }
+        let mut read = vec![sure];
+        let mut doubt = false;
+        // The most alike digit is not always the first one.
+        while let Some(before) = self.seen_at(0..(read[0].x + 1).saturating_sub(4), row)
+            && before.x + before.digit.advance <= read[0].x + 1
+        {
+            match self.judge(before, Some(sure)) {
+                Sure::Digit => read.insert(0, before),
+                other => {
+                    doubt |= other == Sure::Maybe;
+                    break;
+                }
+            }
+        }
+        while read.len() < LONGEST
+            && let Some(last) = read.last()
+            && let next = last.x + last.digit.advance
+            && let Some(following) = self.seen_at(next.saturating_sub(1)..next + 7, row)
+        {
+            match self.judge(following, Some(sure)) {
+                Sure::Digit => read.push(following),
+                other => {
+                    doubt |= other == Sure::Maybe;
+                    break;
+                }
+            }
+        }
+        Some(Reading {
+            alike: read.iter().map(|one| one.alike).sum::<f32>() / read.len() as f32,
+            digits: read.len(),
+            number: (!doubt).then(|| read.iter().fold(0, |sum, one| sum * 10 + one.digit.value)),
+        })
+    }
+
+    /// The number of a stack, wherever its row is. A longer number read about as well is the right
+    /// one: the shorter is a part of it.
+    fn stack(&self) -> Option<Reading> {
+        let mut rows: Vec<Reading> = (0..START.1).filter_map(|row| self.stack_at(row)).collect();
+        let best = rows.iter().map(|one| one.alike).max_by(f32::total_cmp)?;
+        rows.retain(|one| one.alike >= best - AS_ALIKE);
+        rows.into_iter().max_by(|a, b| {
+            let longer = a.digits.cmp(&b.digits);
+            longer.then(a.alike.total_cmp(&b.alike))
+        })
+    }
 }
 
 /// What is written at the top left of an item.
@@ -213,10 +378,17 @@ pub fn read_count(screen: &Picture, (left, top): (f32, f32), case: f32) -> Writt
     let height = digits().first().map_or(0, |digit| digit.height) + START.1;
     let corner = (left - BEFORE * scale, top - BEFORE * scale);
     let white = White::of(screen, corner, scale, 66, height);
-    let best = (0..START.1)
-        .filter_map(|row| white.number_at(row, START.0))
-        .max_by(|a, b| a.0.total_cmp(&b.0));
-    written(best)
+    match white.stack() {
+        None => Written::Nothing,
+        Some(Reading {
+            number: None | Some(0),
+            ..
+        }) => Written::Unclear,
+        Some(Reading {
+            number: Some(number),
+            ..
+        }) => Written::Count(number),
+    }
 }
 
 /// The number written in the middle of the lower part of a troop's card.
@@ -258,14 +430,6 @@ pub(crate) fn read_card_count(screen: &Picture, card: (f32, f32, f32, f32)) -> W
             Written::Count(number)
         }
         _ => Written::Unclear,
-    }
-}
-
-fn written(best: Option<(f32, Option<u32>)>) -> Written {
-    match best {
-        None => Written::Nothing,
-        Some((_, None | Some(0))) => Written::Unclear,
-        Some((_, Some(number))) => Written::Count(number),
     }
 }
 
@@ -380,6 +544,19 @@ mod tests {
                 "{number}"
             );
         }
+    }
+
+    #[test]
+    fn art_with_the_shape_of_a_digit_does_not_hide_the_number() {
+        let mut screen = item("20", 0);
+        let mut art = item("", 0);
+        write(&mut art, (29, 4), "7");
+        // Less white than the ink of the game, as the gold of an orb is.
+        for (pixel, art) in screen.rgba.iter_mut().zip(&art.rgba) {
+            *pixel = (*pixel).max((f32::from(*art) * 0.6) as u8);
+        }
+
+        assert_eq!(read_count(&screen, (0.0, 0.0), CASE), Written::Count(20));
     }
 
     #[test]

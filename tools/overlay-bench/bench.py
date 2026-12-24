@@ -21,10 +21,10 @@ import app as real_app
 import cases
 import cdp
 import desktop
+from fake_game import TITLE
 from stage import CASES, InUse, Mismatch, NotRun, Stage
 
-FUNCTIONS = {"card": "Item card", "keys": "Keys", "hideout": "Hideout", "prices": "Prices", "guide": "Guide panel"}
-GIVE_UP = 300  # seconds to wait for a PC nobody uses
+FUNCTIONS = {"card": "Item card", "keys": "Keys", "hideout": "Hideout", "prices": "Prices", "guide": "Guide panel", "first": "First run"}
 USUAL_NAME = "poe2-desktop.exe"
 OLD_LOCK = 600  # seconds after which a lock was left by a program that stopped
 
@@ -42,7 +42,10 @@ class Bench:
     def others(self):
         """POE2 Manager started by somebody else: it takes the same keys over the made-up game."""
         ours = self.app.process.pid if self.app and self.app.is_alive() else None
-        return [pid for pid in desktop.programs_named({USUAL_NAME, self.options.app.name.lower()}) if pid != ours]
+        names = {self.options.app.name.lower()}
+        if self.options.game_title == TITLE:
+            names.add(USUAL_NAME)
+        return [pid for pid in desktop.programs_named(names) if pid != ours]
 
     def in_the_way(self):
         """Why the desktop cannot be used now; empty: it can."""
@@ -51,7 +54,7 @@ class Bench:
         return "the PC is in use" if self.guard.idle() < self.options.min_idle else ""
 
     def wait_until_free(self):
-        end, said = time.monotonic() + GIVE_UP, ""
+        end, said = time.monotonic() + self.options.patience, ""
         while why := self.in_the_way():
             if time.monotonic() > end:
                 raise InUse(why)
@@ -63,7 +66,7 @@ class Bench:
     @contextmanager
     def lock(self):
         """One program at a time on the desktop: they all agree on one file."""
-        path, end = self.options.lock, time.monotonic() + 2 * OLD_LOCK
+        path, end = self.options.lock, time.monotonic() + max(self.options.patience, 2 * OLD_LOCK)
         mine = f"overlay-bench {time.strftime('%Y-%m-%d %H:%M:%S')} {self.port}"
         while True:
             try:
@@ -285,7 +288,9 @@ def read_options():
     parser.add_argument("--out", type=Path, help="folder of the results, outside any repository: the pictures show the game's own")
     parser.add_argument("--case", nargs="+", default=[], metavar="NAME", help="cases (card/currency) or groups (card); all of them otherwise")
     parser.add_argument("--min-idle", type=float, default=45, help="seconds without any key or mouse before each case")
+    parser.add_argument("--patience", type=float, default=300, help="seconds to wait for a PC nobody uses")
     parser.add_argument("--lock", type=Path, help="file held while the desktop is used (<out>/desktop-in-use.txt)")
+    parser.add_argument("--game-title", default=TITLE, help="title of the made-up game, when the build has its own (POE2_BENCH_TITLE)")
     parser.add_argument("--identity", default="dev.poe2manager.overlaycheck", help="identifier of the build: its data folder")
     parser.add_argument("--pob-src", type=Path, help="src folder of Path of Building 2")
     parser.add_argument("--build", type=Path, help="a build of Path of Building 2, to have verdicts on the cards")
@@ -314,7 +319,7 @@ def main():
         return 0
     desktop.be_dpi_aware()
     real_app.check_build(options.app, options.identity)
-    if desktop.user32.FindWindowW(None, "Path of Exile 2"):
+    if desktop.user32.FindWindowW(None, TITLE):
         raise SystemExit("the game is open: the bench never runs beside it")
     options.out.mkdir(parents=True, exist_ok=True)
     results = Bench(options).run(chosen)

@@ -10,6 +10,11 @@ pub const USUAL_HEIGHT: f64 = 1080.0;
 const GAP: f64 = 24.0;
 /// A card is drawn at most this much larger than Windows' own scale asks.
 const LARGEST: f64 = 2.5;
+/// Width of the card in pixels of its page, as in `tauri.conf.json`.
+const WIDTH: f64 = 400.0;
+/// Height kept free under the start of the card, in the same pixels: it grows when the price
+/// arrives, and what is being read must not move.
+const ROOM: f64 = 330.0;
 
 /// A rectangle of the screen.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -33,9 +38,36 @@ pub fn zoom(height: f64, scale: f64) -> f64 {
     (height / USUAL_HEIGHT / scale.max(0.1)).clamp(1.0, LARGEST)
 }
 
+/// How much larger than Windows' `scale` a card is drawn, and its place, for a page `height` high
+/// in its own pixels.
+#[must_use]
+pub fn card_area(
+    cursor: (f64, f64),
+    height: f64,
+    game: Area,
+    screen: Area,
+    scale: f64,
+) -> (f64, Area) {
+    let larger = zoom(game.height, scale);
+    let pixels = scale * larger;
+    // A list longer than the game is high is cut, never drawn out of it.
+    let height = height.min(game.height / pixels);
+    let (width, room) = (WIDTH * pixels, height.max(ROOM) * pixels);
+    let (left, top) = beside(cursor, (width, room), game);
+    let height = height * pixels;
+    // A game in a window can go out of the screen: its card does not.
+    let card = Area {
+        left: kept_inside(left, width, screen.left, screen.width),
+        top: kept_inside(top, height, screen.top, screen.height),
+        width,
+        height,
+    };
+    (larger, card)
+}
+
 /// Where a card of this size starts, for an item under `cursor`.
 #[must_use]
-pub fn beside(cursor: (f64, f64), (width, height): (f64, f64), game: Area) -> (f64, f64) {
+fn beside(cursor: (f64, f64), (width, height): (f64, f64), game: Area) -> (f64, f64) {
     let unit = game.height / USUAL_HEIGHT;
     let (panel, gap) = (PANEL * unit, GAP * unit);
     let fits = |left: &f64| *left >= game.left && left + width <= game.right();
@@ -119,6 +151,43 @@ mod tests {
                         && cursor.1 > top
                         && cursor.1 < top + card.1;
                     assert!(!covered, "{cursor:?} under ({left}, {top}) in {game:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn at_every_scale_of_windows_the_card_is_whole_beside_the_cursor_and_as_large_to_the_eye() {
+        for game in games() {
+            for scale in [1.0, 1.25, 1.5, 1.75, 2.0] {
+                for (across, down) in [(0.02, 0.02), (0.3, 0.5), (0.5, 0.98), (0.98, 0.6)] {
+                    let cursor = (
+                        game.left + game.width * across,
+                        game.top + game.height * down,
+                    );
+                    let (larger, card) = card_area(cursor, 180.0, game, game, scale);
+                    let what = format!("{cursor:?} at {scale} in {game:?}: {card:?}");
+
+                    assert!(
+                        card.left >= game.left && card.right() <= game.right() + 1e-6,
+                        "{what}"
+                    );
+                    let bottom = card.top + card.height;
+                    assert!(
+                        card.top >= game.top && bottom <= game.top + game.height + 1e-6,
+                        "{what}"
+                    );
+                    // Windows can ask for text so large that a card has no room beside the cursor.
+                    if card.width < game.width * 0.4 {
+                        let beside = cursor.0 <= card.left || cursor.0 >= card.right();
+                        assert!(beside, "{what}");
+                    }
+                    // At least the share of the game it has at 1080p and 100 %.
+                    let share = card.width / game.height;
+                    assert!(
+                        share >= WIDTH / USUAL_HEIGHT - 1e-6 && larger >= 1.0,
+                        "{what}"
+                    );
                 }
             }
         }

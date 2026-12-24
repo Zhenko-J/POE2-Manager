@@ -445,6 +445,7 @@ less than 0.01
 stack of {0}, {1} each, {2}
 cheapest {0}, {1} similar for sale ({2}).
 few listings, uncertain: cheapest {0}, {1} similar for sale ({2}).
+{0#} similar for sale
 Asking prices, {0}
 same type
 same {0#} mod
@@ -982,6 +983,9 @@ Improve it
 Better
 Equal
 Worse
+Fixed
+{0} does not answer
+OK
 Press again: search on the trade site
 No item under the cursor
 The game copied no text: press again
@@ -995,7 +999,7 @@ No verdict: add your character in POE2 Manager
 No verdict: your character could not be read
 No verdict: your character cannot wear it, or it was not read
 Compared with your former save: the last one could not be read
-Not identified: {0#} possible, the best for you first
+Not identified: the {0#} best for you, of {1#} possible
 Getting the prices ready…
 Getting the prices ready: {0#}%
 The prices did not arrive: press again later
@@ -1118,7 +1122,7 @@ Check them on the Army page.
 No free suffix: the ones below can only take the place of another suffix.
 : it is added to this list.
 The names in the looks are only examples.
-Counted as if it had the runes or the anoint of the item you wear
+Compared with the same runes and anoint
 Requires level {0#}, you are level {1#}: you cannot wear it yet
 this build was made with a newer Path of Building 2: update yours, then try again
 identify it first: its mods are hidden

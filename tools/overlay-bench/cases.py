@@ -16,11 +16,12 @@ from pathlib import Path
 
 from PIL import Image
 
+import cdp
 import desktop
 import scenes
-from app import GUIDE, PRICES
+from app import GUIDE, MAIN, PRICES
 from desktop import Rect
-from stage import Mismatch, NotRun, case
+from stage import Mismatch, NotRun, case, is_whole
 
 SAMPLES = scenes.ROOT / "crates/poe2-lang/tests/samples"
 
@@ -158,6 +159,25 @@ def twice(stage):
     return f"{second.title} both times"
 
 
+@case("card/second-press", "its search on the trade site, once, and the card leaves", app="prices")
+def second_press(stage):
+    """The key pressed again on the same item, once its card is whole."""
+    stage.game([sample("en", 0)])  # a rare: what poe.ninja lists has no search
+    first = stage.check()
+    stage.proof(first.rect)
+    stage.expect(first.hint, f"the card says: {first.said()}")
+    opened = lambda: re.findall(r"^browser: (.*)$", stage.app.told()[told:], re.M)
+    stage.pause(0.3)
+    told = len(stage.app.told())
+    stage.press(stage.app.keys["check"])
+    stage.wait_for("a page of the trade site", opened, 3)
+    stage.wait_for("the card gone", lambda: not stage.app.shown("overlay"), 2)
+    stage.pause(1)
+    pages = opened()
+    stage.expect(len(pages) == 1 and pages[0].startswith("https://www.pathofexile.com/trade2/"), f"opened: {pages}")
+    return f"{first.said()} → {pages[0].split('?')[0]}"
+
+
 @case("card/modifier-held", "a card for each press")
 def modifier_held(stage):
     """Shift stays down while the other key is pressed twice, on two items."""
@@ -178,25 +198,58 @@ def modifier_held(stage):
     return " then ".join(seen)
 
 
-@case("card/quick-press", "a card, or a sentence that says to hold the key longer; no key stays down")
+@case("card/held-long", "one card; the game never receives the key alone, and the next press works")
+def held_long(stage):
+    """The key held for a second and a half, repeated by the keyboard; then pressed again."""
+    combination = stage.app.keys["check"] or ""
+    names = combination.split("+")
+    game = stage.game([CURRENCY])
+    reports = len(stage.app.reports())
+    try:
+        for name in names:
+            desktop.key_down(name)
+        stage.pause(0.5)
+        for _ in range(30):
+            desktop.repeat(names[-1])
+            stage.pause(0.033)
+    finally:
+        for name in reversed(names):
+            desktop.key_up(name)
+    stage.pause(0.3)
+    stage.proof()
+    copies = len(game.events(kind="copy"))
+    stage.expect(copies == 1, f"the game was asked for {copies} copies")
+    stage.expect(len(stage.app.reports()) > reports, "no card")
+    number = desktop.virtual_key(names[-1])
+    leaked = [one for one in game.events(kind="key") if one["vk"] == number and one["down"]]
+    stage.expect(not leaked, f"the game received the key {len(leaked)} times")
+    stage.expect(not desktop.is_held("shift"), "Shift stays down")
+    again = stage.check()
+    return f"one card for the long press, then {again.title}"
+
+
+@case("card/quick-press", "the card of the item each time; no key stays down")
 def quick_press(stage):
-    """The key pressed for a few thousandths of a second, five times."""
+    """The key pressed eight times, for 0 to 40 thousandths of a second."""
     stage.game([CURRENCY])
     said = []
-    for _ in range(5):
+    for hold in (0, 0, 0.001, 0.002, 0.005, 0.01, 0.02, 0.04):
         lines = len(stage.windows[0].events())
         reports = len(stage.app.reports())
-        stage.press(stage.app.keys["check"], hold=0)
-        stage.wait_for("a card", lambda: len(stage.app.reports()) > reports, 3)
-        stage.pause(0.4)
+        stage.press(stage.app.keys["check"], hold=hold)
+        new = lambda: stage.app.reports()[reports:]
+        stage.wait_for("a card", new, 3)
+        # A press on the same item while its answer is on its way does nothing.
+        # The first one reads the character: slow in a build made for debugging.
+        stage.wait_for("the last answer on the card", lambda: is_whole(new()[-1]["payload"]), 15 if said else 60)
+        stage.pause(0.2)
         said.append(stage.app.card_texts()["title"])
+        stage.expect(not desktop.is_held("shift"), f"Shift stays down after a press of {hold * 1000:.0f} ms")
         alone = [one for one in stage.windows[0].events(lines, "key") if one["vk"] == ord("C") and one["down"] and not one["ctrl"]]
         stage.expect(not alone, "the game received a C without Ctrl: it opens a panel")
     stage.proof()
-    known = [title for title in said if title == "Exalted Orb" or "eleased" in title]
-    stage.expect(len(known) == len(said), f"cards: {said}")
-    stage.measure(read=said.count("Exalted Orb"))
-    return f"read {said.count('Exalted Orb')} times of {len(said)}; otherwise: {', '.join({*said} - {'Exalted Orb'}) or '-'}"
+    stage.expect({*said} == {"Exalted Orb"}, f"cards: {said}")
+    return f"read {len(said)} times of {len(said)}"
 
 
 def at_each_place(stage, places):
@@ -322,6 +375,144 @@ def given_back(stage):
     return f"{len(keys)} keys given back in {given:.2f} s, taken again in {taken:.2f} s"
 
 
+@case("keys/changed", "the new key works at once; the former one goes to the game")
+def changed(stage):
+    """The key of the hideout changed while the game is in front."""
+    game = stage.game()
+    former = stage.app.keys["hideout"]
+    with key_for(stage, "hideout", "ctrl+shift+f9") as key:
+        stage.press(former)
+        stage.pause(0.5)
+        received = [one for one in game.events(kind="key") if one["down"] and one["vk"] == desktop.virtual_key(former)]
+        stage.expect(received and not chat(game), f"the former key: the game received {len(received)}, chat: {chat(game)}")
+        stage.press(key)
+        stage.wait_for("a line sent in the chat", lambda: "/hideout" in chat(game), 3)
+    stage.keys_taken()
+    stage.proof()
+    return f"{former} went to the game, {key} opened the way to the hideout"
+
+
+@case("keys/refused", "refused with a reason; the former key still works")
+def refused(stage):
+    """Keys that cannot be chosen: a letter, a copy, one already used here, one of another program."""
+    app = stage.app
+    former, said = app.keys["hideout"], []
+    with desktop.another_program_has("ctrl+shift+f10"):
+        for key in ("h", "ctrl+c", app.keys["prices"], "ctrl+shift+f10"):
+            try:
+                app.set_key("hideout", key)
+            except cdp.PageError as error:
+                said.append(f"{key}: {error}")
+            else:
+                raise Mismatch(f"{key} was accepted")
+            stage.expect(app.read_keys()["hideout"] == former, f"after {key}, the key is {app.keys['hideout']}")
+    game = stage.game()
+    stage.press(former)
+    stage.wait_for("a line sent in the chat", lambda: "/hideout" in chat(game), 3)
+    stage.proof()
+    return " · ".join(said)
+
+
+@case("keys/of-another-program", "said once over the game, for long enough; the key works again when it is free")
+def of_another_program(stage):
+    """Another program holds the key of the hideout when the game comes in front, then leaves it."""
+    app = stage.app
+    key = app.keys["hideout"]
+    with desktop.another_program_has(key):
+        stage.game()
+        window = stage.wait_for("a sentence over the game", lambda: app.shown("overlay"), 3)
+        stage.click(*stage.windows[0].over())
+        stage.pause(1)
+        said = app.card_texts()["title"]
+        stage.proof(window.rect)
+        stage.expect(app.shown("overlay"), "the click that brings the game back took the sentence away")
+        app.read_keys()
+        problem = app._views["hideout"]["problem"]
+        stage.expect(problem, "the page of the keys says nothing")
+    other = stage.other()
+    stage.pause(0.5)
+    game = stage.windows[0]
+    stage.front(game)
+    stage.keys_taken()
+    stage.press(key)
+    stage.wait_for("a line sent in the chat", lambda: "/hideout" in chat(game), 3)
+    stage.expect(other.hwnd != desktop.foreground(), "the game did not come back")
+    return f"{said} / {problem}"
+
+
+@case("keys/battle", "a short sentence; the game keeps the keyboard")
+def battle(stage):
+    """The key of a battle, where there is none."""
+    stage.game()
+    at = stage.press(stage.app.keys["army"])
+    stage.wait_for("something over the game", lambda: stage.app.shown("prices"), 5)
+    seen = time.time() - at
+    stage.pause(0.3)
+    stage.proof()
+    stage.expect(desktop.foreground() == stage.windows[0].hwnd, "the game lost the keyboard")
+    said = stage.app.page(PRICES).evaluate("document.getElementById('totals').innerText")
+    stage.expect(said.strip(), "nothing is said")
+    stage.measure(shown_after_s=seen)
+    return said.strip()
+
+
+# --- The first run ---------------------------------------------------------------------------------
+
+
+@case("first/no-character", "the item, its name, and what to do", app="no-character")
+def no_character(stage):
+    """The key of the card before any character was added."""
+    stage.game([sample("en", 0)])
+    card = stage.check()
+    stage.proof(card.rect)
+    expect_names(stage, card, names(sample("en", 0)))
+    stage.expect("character" in card.said(), f"the card says: {card.said()}")
+    return card.said()
+
+
+@case("first/at-once", "a card at once, completed when the engine is ready", app="starting")
+def at_once(stage):
+    """The key of the card as soon as the app is started."""
+    stage.game([sample("en", 0)])
+    reports = len(stage.app.reports())
+    at = stage.press(stage.app.keys["check"])
+    first = stage.wait_for("a card", lambda: stage.app.reports()[reports:], 3)[0]
+    window = stage.wait_for("the window of the card", lambda: stage.app.shown("overlay"), 2)
+    stage.wait_for("the last answer on the card", lambda: is_whole(stage.app.reports()[-1]["payload"]), 30)
+    last = stage.app.reports()[-1]
+    stage.pause(0.2)
+    stage.proof(window.rect)
+    stage.expect(last["payload"].get("verdict"), f"no verdict: {last['payload']}")
+    stage.measure(first_card_s=first["at"] / 1000 - at, whole_card_s=last["at"] / 1000 - at)
+    return " ".join(filter(None, stage.app.card_texts().values()))
+
+
+@case("first/offline-card", "the verdict; a few words in place of the price", app="offline")
+def offline_card(stage):
+    """The key of the card without any network."""
+    stage.game([CURRENCY, sample("en", 0)])
+    seen = []
+    for number in range(2):
+        stage.aim(*stage.windows[0].over(number))
+        card = stage.check()
+        stage.proof(card.rect)
+        seen.append(card.said())
+    return " / ".join(seen)
+
+
+@case("first/offline-prices", "a short sentence that says to try again", app="offline")
+def offline_prices(stage):
+    """The key of the prices without any network."""
+    stage.game()
+    stage.press(stage.app.keys["prices"])
+    said = lambda: stage.app.page(PRICES).evaluate("document.getElementById('totals').innerText").strip()
+    stage.wait_for("something over the game", lambda: stage.app.shown("prices"), 5)
+    stage.wait_for("the reason", lambda: "again" in said(), 20)
+    stage.pause(0.3)
+    stage.proof()
+    return said()
+
+
 # --- The way to the hideout ------------------------------------------------------------------------
 
 
@@ -339,6 +530,22 @@ def key_for(stage, action, key):
 
 def chat(window, after=0):
     return [one.get("text", one["what"]) for one in window.events(after, "chat")]
+
+
+@case("keys/exclusive-full-screen", "the main window says which display option to choose; the way to the hideout still works")
+def exclusive_full_screen(stage):
+    """The game in *Fullscreen*, where nothing can be shown over it."""
+    game = stage.game([CURRENCY], mode="exclusive")
+    advice = lambda: stage.app.page(MAIN).evaluate('document.querySelector(".full-screen-advice")?.innerText')
+    stage.press(stage.app.keys["check"])
+    stage.wait_for("the advice in the main window", advice, 5)
+    said = " ".join(advice().split())
+    stage.expect(not stage.app.shown("overlay") and not game.events(kind="copy"), "a card was made that nobody can see")
+    stage.expect("Windowed Fullscreen" in said, f"it says: {said}")
+    stage.press(stage.app.keys["hideout"])
+    stage.wait_for("a line sent in the chat", lambda: len(chat(game)) > 1, 3)
+    stage.expect(chat(game) == ["opened", "/hideout"], f"chat: {chat(game)}")
+    return said
 
 
 @case("hideout/command", "the chat opens once, and exactly /hideout is sent")
@@ -462,8 +669,9 @@ def priced_items(app):
 
 def amounts(text, divine):
     """What a label is worth, in exalted orbs: two amounts when it says two prices."""
-    found = re.findall(r"([\d.]+) (\w+)", text.replace(",", ""))
-    return [float(number) * (1 if unit == "ex" else divine) for number, unit in found]
+    found = re.findall(r"([\d.]+) ?(ex|div)?", text)
+    last = found[-1][1] if found else ""  # `1.5–11 ex`: the currency is said once
+    return [float(number) * (1 if (unit or last) == "ex" else divine) for number, unit in found]
 
 
 def stash(stage, wanted=24, rect=None, **options):

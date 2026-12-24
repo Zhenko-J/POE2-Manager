@@ -42,7 +42,14 @@ function candidate(one) {
   };
   part("candidate-name", one.name);
   part("candidate-price", one.price ?? "");
-  if (one.verdict) part("candidate-effect", "Damage", ` ${share(one.verdict.damage_percent ?? 0)} · `, "Survival", ` ${share(one.verdict.survival_percent ?? 0)}`);
+  // Each number keeps its sign on its side in a language written from right to left.
+  const effect = (percent) => {
+    const node = document.createElement("bdi");
+    node.textContent = share(percent ?? 0);
+    node.className = Math.abs(percent ?? 0) < 0.05 ? "" : percent > 0 ? "up" : "down";
+    return node;
+  };
+  if (one.verdict) part("candidate-effect", "Damage", " ", effect(one.verdict.damage_percent), " · ", "Survival", " ", effect(one.verdict.survival_percent));
   return row;
 }
 

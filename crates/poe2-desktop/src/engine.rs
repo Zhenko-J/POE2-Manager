@@ -16,7 +16,7 @@ use std::{
 
 use anyhow::{Context, Result};
 use poe2_advisor::{
-    Focus, ItemComparison, ItemHeader, Rarity, Verdict, is_unidentified, parse_item_header,
+    Alert, Focus, ItemComparison, ItemHeader, Rarity, Verdict, is_unidentified, parse_item_header,
     stack_size,
 };
 use poe2_assistant::{
@@ -31,7 +31,9 @@ use poe2_assistant::{
     upgrade::SlotReport,
 };
 use poe2_build_io::{BuildWatcher, GameFileWatcher, default_builds_dir};
-use poe2_model::{Attribute, AttributeChoice, ImportOptions, PassiveTree, Stats, TradeItem};
+use poe2_model::{
+    Attribute, AttributeChoice, ImportOptions, PassiveTree, Resistances, Stats, TradeItem,
+};
 use serde::Serialize;
 
 use crate::prices::PriceJob;
@@ -336,12 +338,51 @@ fn verdict_view(report: &ItemReport, base: &Stats) -> VerdictView {
     }
 }
 
-/// The notes of a comparison: `warning` first, then what goes wrong, then what is fixed.
-/// Only the first sentence of an alert: the advice is in the main window.
 /// Why the numbers of an item without runes are better than its text says.
-const WITH_WORN_RUNES: &str = "Counted as if it had the runes or the anoint of the item you wear";
+const WITH_WORN_RUNES: &str = "Compared with the same runes and anoint";
+/// The most a resistance counts for, unless the character raised it.
+const RESISTANCE_CAP: f64 = 75.0;
 
-fn notes(comparison: &ItemComparison, warning: Option<String>) -> Vec<Note> {
+/// `Fire Resistance: 61% (-14%)`: the resistances the item changes, those that go down first. Only
+/// the ones that matter: under the cap, or below zero for chaos, before or after.
+fn resistance_notes([before, after]: &[Resistances; 2]) -> Vec<Note> {
+    let mut changes: Vec<_> = [
+        ("Fire", before.fire, after.fire, RESISTANCE_CAP),
+        ("Cold", before.cold, after.cold, RESISTANCE_CAP),
+        (
+            "Lightning",
+            before.lightning,
+            after.lightning,
+            RESISTANCE_CAP,
+        ),
+        ("Chaos", before.chaos, after.chaos, 0.0),
+    ]
+    .into_iter()
+    .filter(|(_, before, after, enough)| before.min(*after) < *enough)
+    // Plus zero: -0.4 is written 0, not -0.
+    .map(|(name, before, after, _)| (name, after.round() + 0.0, after.round() - before.round()))
+    .filter(|(_, _, change)| *change != 0.0)
+    .collect();
+    changes.sort_by_key(|(_, _, change)| *change > 0.0);
+    let say = |(name, now, change): (&str, f64, f64)| {
+        let kind = if change > 0.0 { "good" } else { "bad" };
+        Note::new(kind, format!("{name} Resistance: {now}% ({change:+}%)"))
+    };
+    changes.into_iter().map(say).collect()
+}
+
+/// The notes of a comparison: `warning` first, then what goes wrong, then what gets better.
+/// Only the first sentence of an alert: the advice is in the main window.
+fn notes(
+    comparison: &ItemComparison,
+    resistances: &[Resistances; 2],
+    warning: Option<String>,
+) -> Vec<Note> {
+    // Said with the resistances, in fewer words.
+    let is_other = |alert: &&Alert| !alert.message.contains(" Resistance ");
+    let (worse, better): (Vec<_>, Vec<_>) = resistance_notes(resistances)
+        .into_iter()
+        .partition(|note| note.kind == "bad");
     let short = |message: &str| {
         let sentence = message.split(". ").next().unwrap_or(message);
         sentence.trim_end_matches('.').to_owned()
@@ -353,12 +394,16 @@ fn notes(comparison: &ItemComparison, warning: Option<String>) -> Vec<Note> {
             comparison
                 .new_alerts
                 .iter()
+                .filter(is_other)
                 .map(|a| Note::new("bad", short(&a.message))),
         )
+        .chain(worse)
+        .chain(better)
         .chain(
             comparison
                 .resolved_alerts
                 .iter()
+                .filter(is_other)
                 .map(|a| Note::new("good", format!("Fixed: {}", short(&a.message)))),
         )
         .collect();
@@ -836,7 +881,7 @@ impl Engine {
         match watcher.poll() {
             Ok(Some(path)) => match self.load(&path) {
                 Ok(()) => {
-                    eprintln!("build loaded: {}", path.display());
+                    eprintln!("build loaded");
                     self.last_error = None;
                     return true;
                 }
@@ -876,7 +921,7 @@ impl Engine {
             Ok(true) => {
                 match self.load_game_build(&path) {
                     Ok(()) => {
-                        eprintln!("game build loaded: {}", path.display());
+                        eprintln!("game build loaded");
                         self.last_error = None;
                     }
                     Err(error) => {
@@ -927,12 +972,12 @@ impl Engine {
         if uniques.is_empty() {
             return Ok(None);
         }
-        let verdict = |name: &str, text: &str| {
+        let verdict = |text: &str| {
             let evaluator = self.evaluator.as_ref()?;
             match evaluator.evaluate(text, self.config.focus) {
                 Ok(report) => Some(verdict_view(&report, evaluator.base_stats())),
                 Err(error) => {
-                    eprintln!("{} not compared: {error:#}", name);
+                    eprintln!("a unique was not compared: {error:#}");
                     None
                 }
             }
@@ -940,7 +985,7 @@ impl Engine {
         let mut candidates: Vec<Candidate> = uniques
             .into_iter()
             .map(|(name, text)| Candidate {
-                verdict: verdict(&name, &text),
+                verdict: verdict(&text),
                 name,
                 price: None,
             })
@@ -956,7 +1001,9 @@ impl Engine {
         let text = match candidates.len() {
             1 => "Not identified: it can only be this one".to_owned(),
             count if count <= MAX_CANDIDATES => format!("Not identified: one of these {count}"),
-            count => format!("Not identified: {count} possible, the best for you first"),
+            count => {
+                format!("Not identified: the {MAX_CANDIDATES} best for you, of {count} possible")
+            }
         };
         candidates.truncate(MAX_CANDIDATES);
         let message = Message {
@@ -996,7 +1043,7 @@ impl Engine {
                     eprintln!("the build was not read again: {error:#}");
                     "Compared with your former save: the last one could not be read".to_owned()
                 });
-                let mut notes = notes(&report.comparison, warning);
+                let mut notes = notes(&report.comparison, &report.resistances, warning);
                 if report.borrowed {
                     notes.push(Note::new("muted", WITH_WORN_RUNES));
                 }
@@ -1701,23 +1748,74 @@ mod tests {
     fn notes_keep_the_first_sentence_and_put_the_warning_first() {
         let notes = notes(
             &comparison(
-                &["Fire Resistance at 50%: 25% short of the 75% cap. Add some."],
-                &["Chaos Resistance is negative (-5%): you take extra chaos damage."],
+                &["Spirit over-reserved by 5: remove an aura. Or two."],
+                &["Missing 3 Strength (7 of 10 required): a gem cannot be used."],
             ),
+            &UNCHANGED,
             Some("Build not reloaded".to_owned()),
         );
 
         assert_eq!(notes[0], Note::new("warn", "Build not reloaded"));
         assert_eq!(
             notes[1],
-            Note::new("bad", "Fire Resistance at 50%: 25% short of the 75% cap")
+            Note::new("bad", "Spirit over-reserved by 5: remove an aura")
         );
         assert_eq!(notes[2].kind, "good");
     }
 
+    const CAPPED: Resistances = Resistances {
+        fire: 75.0,
+        cold: 75.0,
+        lightning: 75.0,
+        chaos: 10.0,
+    };
+    const UNCHANGED: [Resistances; 2] = [CAPPED, CAPPED];
+
+    #[test]
+    fn a_resistance_is_said_once_with_its_change() {
+        let before = Resistances {
+            cold: 50.0,
+            lightning: 60.0,
+            ..CAPPED
+        };
+        let after = Resistances {
+            fire: 61.0,
+            cold: 70.0,
+            lightning: 60.2,
+            chaos: 30.0,
+        };
+        // The advisor names the same resistance twice: as it was, and as it is.
+        let alerts = comparison(
+            &[
+                "Fire Resistance at 61%: 14% short of the 75% cap. Add some.",
+                "Cold Resistance at 70%: 5% short of the 75% cap. Add some.",
+            ],
+            &["Cold Resistance at 50%: 25% short of the 75% cap. Add some."],
+        );
+
+        assert_eq!(
+            notes(&alerts, &[before, after], None),
+            [
+                Note::new("bad", "Fire Resistance: 61% (-14%)"),
+                Note::new("good", "Cold Resistance: 70% (+20%)"),
+            ],
+            "neither the same number again nor a chaos resistance above zero"
+        );
+
+        let [before, after] = [-20.0, -0.4].map(|chaos| Resistances { chaos, ..CAPPED });
+        assert_eq!(
+            resistance_notes(&[before, after]),
+            [Note::new("good", "Chaos Resistance: 0% (+20%)")]
+        );
+    }
+
     #[test]
     fn too_many_notes_are_counted_not_hidden() {
-        let notes = notes(&comparison(&["a", "b", "c", "d", "e"], &[]), None);
+        let notes = notes(
+            &comparison(&["a", "b", "c", "d", "e"], &[]),
+            &UNCHANGED,
+            None,
+        );
 
         assert_eq!(notes.len(), MAX_NOTES + 1);
         assert_eq!(notes[MAX_NOTES], Note::new("muted", "and 2 more"));

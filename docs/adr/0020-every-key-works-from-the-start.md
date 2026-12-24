@@ -39,14 +39,25 @@ guide panel that took the clicks of the fight, a message about full screen shown
   left of 1 still checks an item: it was tried in the game. F6 does it where that key has no name Windows shares, or
   where Shift with it writes the quotation mark the game's searches need (Brazilian keyboard).
 - Each key can be changed, taken away, or put back. A key the player chose goes before one the app gives.
+- While a card or prices are being made, another press does nothing.
 - Having a key no longer means using the feature: prices and pictures are downloaded at the first press, not at the
   start. Afterwards they are prepared when the game comes in front, so that the next press answers at once.
 - After Ctrl+C, the app looks every 25 ms, for half a second at most, at the number Windows raises at each copy, then
-  reads the clipboard once. Shift, released for the copy, is pressed again: the same key works twice in a row.
+  reads the clipboard once. Shift is released for the copy and never pressed again by the app: Windows could not tell
+  that press from the player's, and Shift would stay down. While the card is shown, the same key without Shift is the
+  app's too: pressed twice without letting Shift go, it works twice, and held down it does not reach the game.
 - The card stands beside the panel the item is in, never over the cursor, and shows the item's name at once. It leaves
   at the next click, step or Escape, or after 12 s. Pressing again before its answer does nothing.
 - Windows over the game are shown without asking for the front, let the clicks through, and grow with the game: on a
   4K screen at 100 % they are as easy to read as on a 1080p one.
+- The number of a stack is judged by its ink too: the art under it can have the shape of a digit, but it is neither as
+  white as the digits nor as well apart from what is around it. Items are placed to a part of a pixel, and a drawing of
+  the game no longer hides the item beside it.
+- The largest tabs (24 columns) draw items at half their size and their numbers at three quarters. An orb there gives the
+  span of its versions: II and III are too small to be told. In the unique tab, items on cards are read too.
+- Words are few: a resistance is said once, as it would be and by how much it changes (`Fire Resistance: 61% (-14%)`),
+  a price with the number of similar items for sale. An item worth a Divine Orb is filled with gold, the others are not.
+- An item with the picture of a plain base has no price: a rare one looks the same and is not worth the same.
 - Where nothing can be shown over the game (exclusive full screen), the main window says so and its button blinks. When
   the game runs as administrator, Windows drops the keys the app sends: the card says to start the app the same way.
 - What goes wrong is written in `report.txt`, in the app's data folder: no item text, no key pressed.
@@ -58,4 +69,6 @@ guide panel that took the clicks of the fight, a message about full screen shown
 - `is_moving_on` asks Windows about ten keys and the mouse buttons, only while something is shown. No keyboard hook.
 - The player may not see the prices leave when they change tab with the mouse wheel: they stay up to 20 s.
 - The rights of the game's process are asked (one call, no reading of its memory).
+- On 14 public screenshots, 385 of 386 stacks are read right and none wrong (309 before, 7 not seen); on a large tab, 51 of
+  51 (16 before, 25 wrong). One picture takes 0.4 s at 1080p and about 1 s at 4K, on half of the processor.
 - The bench proves what Windows does, not what the game does: see `docs/in-game-checks.md`.

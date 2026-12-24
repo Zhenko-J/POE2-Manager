@@ -19,13 +19,13 @@ function label({ left, top, width, height, text, worth, each }) {
     width: `${side}px`,
     height: `${height / scale}px`,
     // The text stays inside its item and grows with it, whatever the size of the game.
-    fontSize: `${Math.max(8, Math.min(side * 0.26, (side * 1.75) / Math.max(6, said.length)))}px`,
+    fontSize: `${Math.max(8, Math.min(side * 0.26, (side * 1.6) / Math.max(6, said.length)))}px`,
   });
   return node;
 }
 
-function totalLine({ place, text, items, at_least: atLeast }) {
-  return el("div", "total", el("span", "", `${PLACES[place]}: ${items} priced`), el("b", "", `${atLeast ? "≥ " : ""}${text}`));
+function totalLine({ place, text }) {
+  return el("div", "total", el("span", "", PLACES[place]), el("b", "", text));
 }
 
 /** The battle to come, after the key of the army. */

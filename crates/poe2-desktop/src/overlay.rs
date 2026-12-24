@@ -16,8 +16,8 @@ use tauri::{AppHandle, Emitter as _, Manager as _, PhysicalPosition, PhysicalSiz
 
 use crate::{
     engine::Message,
-    place::{Area, beside, kept_inside, zoom},
-    win,
+    place::{Area, card_area},
+    win::{self, Moves},
 };
 
 /// Label of the overlay window declared in `tauri.conf.json`.
@@ -29,13 +29,8 @@ const READING: Duration = Duration::from_secs(12);
 /// The same while the verdict or the price is awaited: the first one starts the engine.
 const WAITING: Duration = Duration::from_secs(90);
 const LOOK: Duration = Duration::from_millis(50);
-/// Width of the card in pixels of its page, as in `tauri.conf.json`.
-const WIDTH: f64 = 400.0;
 /// Heights the page can ask for.
 const HEIGHTS: (f64, f64) = (30.0, 900.0);
-/// Height kept free under the start of the card: it grows when the price arrives, and what is
-/// being read must not move.
-const ROOM: f64 = 330.0;
 
 /// The key press a card is about.
 #[derive(Debug, Clone, Copy)]
@@ -59,9 +54,19 @@ pub struct Card {
     /// Number of the last card; 0 in `shown`: nothing is shown.
     display: AtomicU64,
     shown: AtomicU64,
+    /// Shown without the game too (`--demo-item`).
+    anywhere: bool,
 }
 
 impl Card {
+    #[must_use]
+    pub fn new(anywhere: bool) -> Self {
+        Self {
+            anywhere,
+            ..Self::default()
+        }
+    }
+
     fn state(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -97,6 +102,11 @@ fn card(app: &AppHandle) -> Arc<Card> {
 
 /// Shows `message` for the item under the cursor, until the player moves on.
 pub fn show(app: &AppHandle, message: &Message) {
+    show_at_least(app, message, Duration::ZERO);
+}
+
+/// The same, but a click does not take it away before `least`.
+pub fn show_at_least(app: &AppHandle, message: &Message, least: Duration) {
     let card = card(app);
     let Ok(cursor) = app.cursor_position() else {
         eprintln!("cannot find the cursor");
@@ -109,6 +119,9 @@ pub fn show(app: &AppHandle, message: &Message) {
         height: f64::from(frame.bottom - frame.top),
     });
     let in_game = game.is_some();
+    if !in_game && !card.anywhere {
+        return; // the player went to another program meanwhile
+    }
     card.state().spot = Some(Spot {
         cursor: (cursor.x, cursor.y),
         game,
@@ -118,11 +131,12 @@ pub fn show(app: &AppHandle, message: &Message) {
     card.shown.store(number, Ordering::SeqCst);
     send(app, message);
     let app = app.clone();
-    let _ = win::is_moving_on(); // what the player did before does not count
+    let (mut moves, start) = (Moves::watch(), Instant::now());
     thread::spawn(move || {
         while card.shown.load(Ordering::SeqCst) == number {
             thread::sleep(LOOK);
-            let left = in_game && (win::is_moving_on() || win::game_in_front().is_none());
+            let moved = moves.is_moving_on() && start.elapsed() >= least;
+            let left = in_game && (moved || win::game_in_front().is_none());
             if left || card.is_over(number) {
                 let ours = &card.shown;
                 if ours
@@ -219,19 +233,11 @@ fn put(app: &AppHandle, spot: Spot, height: f64) -> tauri::Result<()> {
         }
     };
     let game = spot.game.unwrap_or(screen);
-    let larger = zoom(game.height, scale);
-    let pixels = scale * larger;
-    // A list longer than the game is high is cut, never drawn out of it.
-    let height = height.min(game.height / pixels);
-    let (width, room) = (WIDTH * pixels, height.max(ROOM) * pixels);
-    let (left, top) = beside(spot.cursor, (width, room), game);
-    // A game in a window can go out of the screen: its card does not.
-    let left = kept_inside(left, width, screen.left, screen.width);
-    let top = kept_inside(top, height * pixels, screen.top, screen.height);
+    let (larger, card) = card_area(spot.cursor, height, game, screen, scale);
     window.set_zoom(larger)?;
     // The place first: on another screen, Windows changes the size for the scale it has there.
-    window.set_position(PhysicalPosition::new(left.round(), top.round()))?;
-    window.set_size(PhysicalSize::new(width.round(), (height * pixels).ceil()))?;
+    window.set_position(PhysicalPosition::new(card.left.round(), card.top.round()))?;
+    window.set_size(PhysicalSize::new(card.width.round(), card.height.ceil()))?;
     set_shown(&window, true);
     Ok(())
 }

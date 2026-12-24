@@ -17,6 +17,13 @@
 #[cfg(not(windows))]
 compile_error!("poe2-desktop only works on Windows (ADR-0003): exclude the crate elsewhere");
 
+/// Every line of the report goes through here, whichever module writes it: a player may send it.
+macro_rules! eprintln {
+    ($($text:tt)*) => {
+        $crate::win::report(&::std::format!($($text)*))
+    };
+}
+
 mod ai_commands;
 mod army;
 mod capture;
@@ -556,19 +563,23 @@ fn on_key(app: &AppHandle, shared: &Arc<Shared>, shortcut: &Shortcut) {
     if win::game_in_front().is_none() {
         return;
     }
-    if win::is_exclusive_full_screen() {
+    let action = app.state::<Arc<Keys>>().action(shortcut);
+    // The way to the hideout shows nothing: it works in full screen too.
+    if action != Some(Action::Hideout) && win::is_exclusive_full_screen() {
         full_screen::tell(app);
         return;
     }
+    // The copy and the chat would not arrive, and Windows would not tell the click that takes the
+    // prices away.
     if win::game_is_out_of_reach() {
         overlay::show(app, &Message::sentence(OUT_OF_REACH));
         return;
     }
-    match app.state::<Arc<Keys>>().action(shortcut) {
+    match action {
         // One thing at a time over the game.
         Some(Action::Check) => {
             screen::leave(app);
-            on_press(app, shared, Held::of(shortcut));
+            on_press(app, shared, *shortcut);
         }
         Some(Action::Prices) => {
             overlay::hide(app);
@@ -598,12 +609,15 @@ fn on_key(app: &AppHandle, shared: &Arc<Shared>, shortcut: &Shortcut) {
 }
 
 /// Item check: one capture, then one request to the engine.
-fn on_press(app: &AppHandle, shared: &Arc<Shared>, held: Held) {
+fn on_press(app: &AppHandle, shared: &Arc<Shared>, shortcut: Shortcut) {
     if shared.capturing.swap(true, Ordering::SeqCst) {
         return;
     }
     let (app, shared) = (app.clone(), Arc::clone(shared));
     thread::spawn(move || {
+        let held = Held::of(&shortcut);
+        let keys = Arc::clone(&app.state::<Arc<Keys>>());
+        keys.expect_again(&app, &shortcut);
         let result = capture(&win::WinPlatform { held });
         shared.capturing.store(false, Ordering::SeqCst);
         match result {
@@ -624,6 +638,7 @@ fn on_press(app: &AppHandle, shared: &Arc<Shared>, held: Held) {
                 overlay::show(&app, &Message::sentence(&error.to_string()));
             }
         }
+        keys.wait_for_release(&shortcut);
     });
 }
 
@@ -696,7 +711,7 @@ fn run() -> Result<()> {
         .manage(Arc::new(loot_commands::LootPrices::default()))
         .manage(Arc::new(Keys::default()))
         .manage(Arc::new(screen::Screen::default()))
-        .manage(Arc::new(Card::default()))
+        .manage(Arc::new(Card::new(demo)))
         .manage(guide_commands::Drawn::default())
         .invoke_handler(tauri::generate_handler![
             get_character_sheet,
@@ -953,7 +968,10 @@ fn run() -> Result<()> {
                 let keys = Arc::clone(&app.state::<Arc<Keys>>());
                 keys.start(&handle, &shared.settings.keys(), hotkey.as_deref());
                 screen::keys_changed(&handle);
-                army::keys_changed(&handle);
+                // With the usual key, nothing is downloaded before it is pressed.
+                if shared.settings.keys().get(Action::Army).is_some() {
+                    army::keys_changed(&handle);
+                }
             }
             Ok(())
         })
