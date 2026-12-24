@@ -13,23 +13,23 @@ read" note.
 1. Hover a unique or a currency, press the key of *Settings > Keys in the game* (Shift + the key left of 1): card and price.
 2. Same on a rare, then press again on it: the search opens in the browser.
 3. *Settings > Prices*: turn on the price search, press on a rare: asking price of similar items.
-4. *Items I checked*: tick the box, press on five items, look at the groups.
+4. *Checked in game*: tick the box, press on five items, look at the groups.
 5. Paste the text of *Find items in your game's stash* in the game's search box. Do the right items light up, with a smallest
    value too? How many characters does the box take?
 6. Press on an unidentified unique: is the list right?
 7. Wear a rune or an anointed amulet, then check another item of that slot: the card must say it counts them for both.
 8. With the second weapon set active, check a weapon: is it compared with the right one?
 
-**Get stronger**
-9. *What to replace*: is the advice sensible for your character?
-10. *Follow a build*: a `poe.ninja/poe2/pob/...` link, a Mobalytics `.build` export, a PoB2 code from Maxroll.
-11. *Improve an item*, other ways: at the Reforging Bench, does a Forgemark keep the side (prefix or suffix) it replaced?
+**Upgrade and compare**
+9. *Find better*: is the advice sensible for your character?
+10. *Differences*, another target: a `poe.ninja/poe2/pob/...` link, a Mobalytics `.build` export, a PoB2 code from Maxroll.
+11. *Craft*, other ways: at the Reforging Bench, does a Forgemark keep the side (prefix or suffix) it replaced?
 12. The workbench: does the *Verisium Anvil* keep the affixes? How much quality does one catalyst add? Is the story of an item
     you made yourself right?
 13. Copy a waystone, a tablet and a jewel (Ctrl+Alt+C) and paste them there: are all the affixes read?
 
 **Prices and loot**
-14. *Price an item* (option on): search one of your rares. Are the listings the same as on the site? Untick a mod, search,
+14. *Price check* (option on): search one of your rares. Are the listings the same as on the site? Untick a mod, search,
     then check an item of the same kind in the game: its price must follow your ticks.
 15. *Loot filter*: are your filters in the list, those followed on the site too? Press *Write my filter*, choose the copy in the
     game's options: does the game accept it without an error message?
@@ -37,7 +37,7 @@ read" note.
     choosing another filter then this one enough for the game to read it again?
 
 **Campaign**
-17. *Guide*: turn it on. Is the log found by itself? Does the area shown follow you within two seconds?
+17. *Campaign*: turn it on. Is the log found by itself? Does the area shown follow you within two seconds?
 18. Take a permanent bonus (a campaign boss of the list): is it ticked by itself, in the language of your game?
 19. Turn on the small panel: does it stay over the game without taking the keyboard, and leave when you go to your hideout
     or to another window? Clicking its box must not move your character.

@@ -3,6 +3,19 @@
 What changes for the player, the newest first. The format follows [Keep a Changelog](https://keepachangelog.com), the
 versions [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### The app
+
+- **A simpler app.** Six words in the menu instead of seven sections and a column of numbers. Home puts your character facing
+  the build you follow, and says the one thing to do next.
+- Two thirds of the text is gone. A picture, a number or a word says it; what is still worth knowing is under a "?".
+- Pages have shorter names: *Find better*, *Craft*, *Price check*, *Checked in game*. The campaign, the loot filter, the army
+  and the AI are together under *More*.
+- Settings show what matters; the rest is under *Advanced*. No key and no account is needed.
+- Choose an item on a strip of pictures, always in view.
+- Everything can be used with the keyboard, down to a window 900 pixels wide.
+
 ## 0.1.0 — 2026-12-23
 
 First public version. Almost nothing was tried in the real game yet:

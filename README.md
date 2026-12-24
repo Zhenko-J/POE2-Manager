@@ -57,7 +57,7 @@ could be, with its effect and its price. [What each page does](docs/pages.md).
 
 - The card of an item was tried once in the real game. Prices on the screen, the other keys, the campaign guide and the
   Army page were tested on samples only: [what is left to check](docs/in-game-checks.md).
-- *What to replace* does not cover jewels, flasks and charms.
+- *Find better* does not cover jewels, flasks and charms.
 - Crafting chances are community estimates. The chance to win a battle is an estimate of ours, not Path of Building's.
 - Translations had no native reader yet: corrections are welcome in `crates/poe2-desktop/ui/languages/`.
 
