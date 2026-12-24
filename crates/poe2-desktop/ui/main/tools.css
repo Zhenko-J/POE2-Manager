@@ -5,45 +5,140 @@
 .tile .icon { width: 32px; height: 32px; color: var(--accent); stroke-width: 1.4; }
 .tile-name { font-size: 16px; font-weight: 600; }
 
-/* Loot filter */
-.loot-tab { display: grid; gap: 12px; max-width: 1100px; }
-.loot-tab p { margin: 6px 0; }
-.loot-tab summary { cursor: pointer; }
-.loot-tab .switcher { margin: 0; white-space: nowrap; }
-.loot-tier { padding: 8px 0; border-top: 1px solid var(--border); }
-.loot-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 3px 0; }
-.loot-sample { flex: 1; min-width: 220px; display: flex; align-items: center; gap: 10px; }
-.loot-label { padding: 3px 12px; border: 1px solid; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 320px; }
-.loot-hidden { opacity: 0.35; text-decoration: line-through; }
-.loot-extras { display: flex; gap: 8px; }
-.loot-title { flex: 1; min-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* --- Campaign --- */
+.guide-part:empty { display: none; }
+.guide-count { padding: 0 var(--s2); border-radius: 999px; background: #3a2c12; color: var(--warning); font-size: 13px; font-weight: 600; }
+
+/* The way: a line from where the character is to the next area. */
+.guide-way { position: relative; display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); padding: var(--s4) var(--s5); border-color: var(--border-strong); background: linear-gradient(90deg, rgba(216, 180, 106, 0.12), transparent 60%), var(--panel); }
+[dir="rtl"] .guide-way { background: linear-gradient(-90deg, rgba(216, 180, 106, 0.12), transparent 60%), var(--panel); }
+.guide-stop { position: relative; display: grid; align-content: start; gap: var(--s2); padding-top: 28px; padding-inline-end: var(--s5); }
+.guide-stop::before { content: ""; position: absolute; top: 4px; inset-inline-start: 0; width: 14px; height: 14px; border: 2px solid var(--muted); border-radius: 50%; }
+.guide-stop.here::before { border-color: var(--accent); background: var(--accent); box-shadow: 0 0 0 4px rgba(216, 180, 106, 0.25); }
+.guide-stop::after { content: ""; position: absolute; top: 10px; inset-inline: 24px 10px; height: 2px; background: var(--border-strong); }
+.guide-stop:not(.here)::after { inset-inline-end: 0; background: repeating-linear-gradient(90deg, var(--border-strong) 0 4px, transparent 4px 10px); }
+.guide-act-now { color: var(--accent); font-weight: 600; }
+.guide-name { font-size: 26px; line-height: 1.2; font-weight: 600; color: var(--accent); overflow-wrap: anywhere; }
+.guide-step, .guide-reward { display: flex; gap: var(--s2); align-items: flex-start; }
+.guide-step { font-size: 14px; }
+.guide-step > .icon { margin-top: 2px; color: var(--accent); }
+.guide-next { display: grid; gap: 2px; }
+.guide-next + .guide-next { margin-top: var(--s1); padding-top: var(--s2); border-top: 1px solid var(--border); }
+.guide-main { font-size: 18px; font-weight: 600; }
+.guide-side { font-weight: 600; }
+.guide-who { position: absolute; top: var(--s1); inset-inline-end: var(--s2); font-size: 12px; background: var(--panel); }
+.guide-away { position: relative; display: flex; align-items: center; gap: var(--s3); }
+.guide-away > .icon { width: 22px; height: 22px; color: var(--accent); }
+.guide-away > .row { flex: 1; gap: var(--s1) var(--s3); }
+.guide-away > .guide-who { position: static; }
+
+/* A bonus: its box, its picture, what it gives, where. */
+.guide-bonus { display: flex; gap: var(--s2); align-items: flex-start; padding: var(--s1) var(--s2); margin-inline: calc(-1 * var(--s2)); border-radius: var(--r-small); cursor: pointer; }
+.guide-bonus:hover { background: var(--panel-2); }
+.guide-bonus > input { flex: none; width: 16px; height: 16px; margin: 2px 0 0; }
+.guide-bonus.taken { opacity: 0.6; }
+.guide-kind { margin-top: 1px; }
+.guide-gives { display: block; color: var(--positive); font-weight: 600; }
+.guide-gives .muted { font-weight: 400; }
+.guide-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--s5); margin-bottom: var(--s2); }
+.guide-head > .panel-title { margin: 0; }
+.guide-none > .icon { color: var(--positive); }
+.guide-lists { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: var(--s3) var(--s5); }
+.guide-act-title { margin-bottom: var(--s1); padding-bottom: 2px; border-bottom: 1px solid var(--border); font-size: 12px; font-weight: 600; color: var(--accent); }
+.guide-tab .panel > .fold { margin-top: var(--s2); }
+
+/* The six acts, then the areas of the open one. */
+.guide-acts { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--s2); }
+.guide-act { display: grid; grid-template-columns: 1fr auto; gap: 6px var(--s2); padding: var(--s2) var(--s3); border: 1px solid var(--border); border-radius: var(--r-small); background: var(--panel-2); color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+.guide-act:hover, .guide-act.active { border-color: var(--accent); }
+.guide-act-name { display: inline-flex; align-items: center; gap: var(--s1); font-weight: 600; }
+.guide-act-name .icon { width: 16px; height: 16px; color: var(--accent); }
+.guide-tally { color: var(--muted); font-variant-numeric: tabular-nums; }
+.guide-bar { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--bg); overflow: hidden; }
+.guide-done { display: block; height: 100%; border-radius: 2px; background: var(--positive); }
+.guide-areas { margin-top: var(--s3); columns: 2 360px; column-gap: var(--s5); }
+.guide-area { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: var(--s2); padding: var(--s1) 0; break-inside: avoid; }
+.guide-area-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s2); }
+.guide-mark { display: grid; place-items: center; width: 20px; height: 20px; border: 1px solid var(--border-strong); border-radius: 50%; color: var(--muted); font-size: 12px; }
+.guide-mark .icon { width: 13px; height: 13px; stroke-width: 2.4; }
+.guide-area.visited > .guide-mark { color: var(--positive); }
+.guide-area.here > .guide-mark { border-color: var(--accent); background: var(--accent); color: #1a140a; }
+.guide-area.here .guide-place { color: var(--accent); font-weight: 600; }
+.guide-area.ahead .guide-place { color: var(--muted); }
+
+/* Before the player agreed: what it gives, then what is read. */
+.guide-start { display: grid; justify-items: center; gap: var(--s5); padding: 40px var(--s5); }
+.guide-start ul { margin: 0; padding: 0; list-style: none; }
+.guide-gifts { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s4) 48px; }
+.guide-gifts > li { display: grid; justify-items: center; gap: var(--s2); width: 170px; font-size: 16px; font-weight: 600; text-align: center; }
+.guide-gifts .icon { width: 44px; height: 44px; color: var(--accent); stroke-width: 1.3; }
+.guide-consent { display: grid; justify-items: center; gap: var(--s4); padding: var(--s4) var(--s5); border: 1px solid var(--accent); border-radius: var(--r); background: var(--panel-2); }
+.guide-consent > ul { display: grid; gap: var(--s2); }
+.guide-consent li { display: flex; gap: var(--s2); align-items: flex-start; }
+.guide-consent li .icon { margin-top: 1px; color: var(--accent); }
+.guide-lost { width: 100%; }
+
+/* --- Loot filter --- */
+/* The button that matters stays in reach over a long list. */
+.loot-top { position: sticky; top: calc(-1 * var(--s4)); z-index: 2; border-color: var(--border-strong); box-shadow: 0 6px 12px -6px #000; }
+.loot-top > .row { justify-content: space-between; gap: var(--s2) var(--s4); }
+.loot-name { font-size: 14px; font-weight: 600; }
+.loot-write { margin-inline-start: auto; gap: var(--s3); }
+.loot-folder:not(:empty) { margin-top: var(--s3); }
+.loot-done { display: flex; align-items: flex-start; gap: var(--s3); margin-top: var(--s3); padding: var(--s2) var(--s3); border: 1px solid var(--positive); border-radius: var(--r-small); background: #12210f; }
+.loot-done > .icon { margin-top: 1px; color: var(--positive); }
+.loot-done > div { flex: 1; }
+.loot-kinds { gap: var(--s2) var(--s5); margin-bottom: var(--s3); }
+.loot-kinds .panel-title { margin: 0; }
 .loot-tick { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
-.loot-editor { margin: 8px 0; padding: 10px 12px; background: var(--panel-2); border-radius: 6px; }
-.loot-field { display: grid; grid-template-columns: 150px 1fr; align-items: center; gap: 10px; min-height: 34px; }
-.loot-values { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.loot-range { width: 160px; accent-color: var(--accent); }
-.loot-colour { width: 44px; height: 26px; padding: 0; border: 1px solid var(--border-strong); background: none; cursor: pointer; }
-.loot-items { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; }
+
+/* The ground of the game, with a label for each price. */
+.loot-ground { padding: var(--s2) var(--s4); border: 1px solid var(--border); border-radius: var(--r); background: radial-gradient(ellipse at 50% 40%, #2b2620, #100e0c 75%); }
+.loot-ground > .loot-tier + .loot-tier { border-top: 1px solid rgba(255, 255, 255, 0.05); }
+.loot-ground .loot-row { display: grid; grid-template-columns: 210px minmax(0, 1fr) 32px; }
+.loot-ground .loot-sample { cursor: pointer; }
+.loot-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); min-height: 48px; }
+.loot-from { display: flex; align-items: center; gap: var(--s2); }
+.loot-price { flex: none; width: 76px; min-width: 0; text-align: end; font-variant-numeric: tabular-nums; }
+.loot-sample { display: flex; align-items: center; gap: var(--s3); min-width: 0; }
+.loot-label { padding: 3px 14px; border: 1px solid; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 320px; }
+.loot-hidden { opacity: 0.35; text-decoration: line-through; }
+.loot-extras { display: inline-flex; align-items: center; gap: var(--s3); color: var(--muted); }
+.loot-extra { display: inline-flex; align-items: center; gap: 2px; }
+.loot-shape { width: 16px; height: 16px; stroke: #000; stroke-width: 1; }
+.loot-beam { width: 4px; height: 22px; border-radius: 2px; background: linear-gradient(transparent, currentColor); box-shadow: 0 0 8px -1px currentColor; }
+.loot-tab .icon-button.active { border-color: var(--accent); color: var(--accent); }
+.loot-foot { justify-content: space-between; gap: var(--s2) var(--s5); margin-top: var(--s3); }
+.loot-pile summary, .loot-more summary { cursor: pointer; }
+.loot-pile:not(:empty) { padding-bottom: var(--s2); }
+.loot-items { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); margin-top: var(--s1); }
 .loot-item { display: inline-flex; align-items: baseline; gap: 6px; }
 .loot-unique { color: var(--unique); }
-/* The button that matters stays in reach under a long list. */
-.loot-write { position: sticky; bottom: -14px; border-color: var(--border-strong); }
-.loot-write .status { margin: 0; }
+.loot-editor { display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 0 var(--s5); margin-bottom: var(--s3); padding: var(--s2) var(--s4); border: 1px solid var(--border); border-radius: var(--r-small); background: var(--panel-2); }
+.loot-field { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: center; gap: var(--s2); min-height: 40px; }
+.loot-values { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.loot-range { width: 110px; }
+.loot-colour { width: 40px; height: 26px; padding: 0; border: 1px solid var(--border-strong); background: none; cursor: pointer; }
 
-/* Campaign guide */
-.guide-tab { display: grid; gap: 12px; max-width: 900px; }
-.guide-tab p { margin: 6px 0; }
-.guide-tab summary { cursor: pointer; }
-.guide-here { border-color: var(--border-strong); }
-.guide-here .panel-title { font-size: 18px; color: var(--accent); }
-.guide-sub { margin: 12px 0 4px; font-size: 13px; color: var(--muted); font-weight: 600; }
-.guide-step, .guide-stop { padding: 2px 0; }
-.guide-bonus { display: flex; gap: 8px; align-items: flex-start; padding: 4px 0; cursor: pointer; }
-.guide-bonus input { margin: 3px 0 0; accent-color: var(--accent); }
-.guide-bonus.taken { opacity: 0.55; }
-.guide-gives { display: block; color: var(--positive); }
-.guide-area { display: grid; grid-template-columns: 22px 1fr; padding: 6px 0; border-top: 1px solid var(--border); }
-.guide-area.here { background: var(--panel-2); }
-.guide-area.here .guide-place, .guide-area.here .guide-mark { color: var(--accent); font-weight: 600; }
-.guide-area.visited .guide-mark { color: var(--positive); }
+.loot-more { padding-block: var(--s1); }
+.loot-more > .fold + .fold { border-top: 1px solid var(--border); }
+.loot-more > .fold > summary { padding: var(--s2) 0; }
+.loot-more .guide-count { margin-inline-start: var(--s2); background: var(--panel-2); color: var(--text); }
+.loot-line { border-top: 1px solid var(--border); }
+.loot-line .loot-sample { flex: 1 1 240px; }
+.loot-title { flex: 1 1 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.loot-same { visibility: hidden; }
+.loot-found { display: flex; flex-wrap: wrap; gap: var(--s1); }
+.loot-found:not(:empty) { margin-bottom: var(--s2); }
 
+@media (max-width: 1000px) {
+  /* The way goes down. */
+  .guide-way { grid-template-columns: minmax(0, 1fr); padding: var(--s4); }
+  .guide-stop { padding: 0; padding-inline-start: 28px; }
+  .guide-stop + .guide-stop { padding-top: var(--s4); }
+  .guide-stop::before { top: 4px; }
+  .guide-stop + .guide-stop::before { top: calc(var(--s4) + 4px); }
+  .guide-stop.here::after { inset-block: 24px -14px; inset-inline: 6px auto; width: 2px; height: auto; }
+  .guide-stop:not(.here)::after { display: none; }
+  .guide-acts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
