@@ -3,7 +3,10 @@
 What changes for the player, the newest first. The format follows [Keep a Changelog](https://keepachangelog.com), the
 versions [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 0.2.0 — 2026-12-24
+
+Run its setup over the first version: your settings, your list of items and your army are kept. What is new was not tried in
+the real game yet: [what is left to check](docs/in-game-checks.md).
 
 ### The app
 
