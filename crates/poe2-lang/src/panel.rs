@@ -8,7 +8,7 @@
 use std::{
     cmp::Reverse,
     collections::HashMap,
-    sync::{Mutex, PoisonError},
+    sync::{LazyLock, Mutex, PoisonError},
 };
 
 use crate::{
@@ -78,8 +78,9 @@ pub fn stash_language(title: &str) -> Option<&'static str> {
 const AGREED: usize = 2;
 /// Lines the longest mods are cut into.
 const TALLEST: usize = 3;
-/// Between two blocks of the panel, in lines.
-const BLOCK: f32 = 1.25;
+/// Between two blocks of the panel, in lines. Measured on 24 real panels: 0.86 to 1.18 between two lines
+/// of a block, 1.24 to 1.5 between two blocks.
+const BLOCK: f32 = 1.21;
 
 /// A text of the game as a recogniser can see it: without case, spaces, accents and small signs.
 fn plain(text: &str) -> Vec<char> {
@@ -100,6 +101,47 @@ fn plain_letter(c: char) -> Option<char> {
         '\'' | '"' | ',' | '.' | ':' | ';' | '«' | '»' | '`' | '-' | '\u{307}' => return None,
         other => other,
     })
+}
+
+/// The lines each base has of its own, without their numbers (`tools/languages/build_implicits.py`).
+static IMPLICITS: LazyLock<HashMap<&str, Vec<String>>> = LazyLock::new(|| {
+    let mut all: HashMap<&str, Vec<String>> = HashMap::new();
+    for line in include_str!("../data/implicits.tsv").lines() {
+        let mut fields = line.split('\t');
+        let base = all.entry(fields.next().unwrap_or_default()).or_default();
+        for text in fields {
+            let skeleton = template::read_line(&lowest(text)).0;
+            if !base.contains(&skeleton) {
+                base.push(skeleton);
+            }
+        }
+    }
+    all
+});
+
+fn implicits_of(base: &str) -> Vec<String> {
+    IMPLICITS.get(base).cloned().unwrap_or_default()
+}
+
+/// `+(20-30)% to Fire Resistance` as an item can have it: `+20% to Fire Resistance`.
+fn lowest(text: &str) -> String {
+    let (mut all, mut rest) = (String::new(), text);
+    while let Some((before, (inside, after))) = rest
+        .split_once('(')
+        .and_then(|(before, after)| Some((before, after.split_once(')')?)))
+    {
+        let is_range = inside
+            .chars()
+            .all(|c| c.is_ascii_digit() || matches!(c, '.' | '-'));
+        let least = inside.split('-').find(|number| !number.is_empty());
+        all.push_str(before);
+        match least.filter(|_| is_range) {
+            Some(least) => all.push_str(least),
+            None => all.push_str(&format!("({inside})")),
+        }
+        rest = after;
+    }
+    all + rest
 }
 
 /// How many letters differ, or `None` above `most`.
@@ -423,7 +465,14 @@ fn agreed(read: &[Read], wording: &[char]) -> Option<Vec<Number>> {
     votes.sort_by_key(|(_, count)| Reverse(*count));
     let (numbers, count) = *votes.first()?;
     let second = votes.get(1).map_or(0, |(_, count)| *count);
-    (count >= AGREED && count >= AGREED * second).then(|| numbers.clone())
+    // `9.5` read `95`: the point is small, and easily lost.
+    let has_lost_a_point = |(other, _): &(&Vec<Number>, usize)| {
+        let mut pairs = numbers.iter().zip(*other);
+        pairs.any(|(a, b)| a.digits() != b.digits() && a.digits() == b.digits().replace('.', ""))
+    };
+    let is_sure =
+        count >= AGREED && count >= AGREED * second && !votes.iter().any(has_lost_a_point);
+    is_sure.then(|| numbers.clone())
 }
 
 /// `VIPER LOOP` as the game copies it.
@@ -441,6 +490,38 @@ fn with_capitals(name: &str) -> String {
     words.join(" ")
 }
 
+/// The reading most others are the same as, but for the case.
+fn most_read(readings: &[String]) -> &str {
+    let same = |text: &str| {
+        readings
+            .iter()
+            .filter(|one| fold(one) == fold(text))
+            .count()
+    };
+    let best = readings.iter().rev().max_by_key(|text| same(text));
+    best.map_or("", String::as_str)
+}
+
+/// What the game calls the rarity of what is not a piece of gear, by class.
+fn rarity_of(class: &str) -> Option<&'static str> {
+    const CURRENCIES: [&str; 5] = [
+        "Stackable Currency",
+        "Omen",
+        "Augment",
+        "Incubators",
+        "Pinnacle Keys",
+    ];
+    if class.ends_with("Gems") {
+        Some(if class.starts_with("Uncut") {
+            "Currency"
+        } else {
+            "Gem"
+        })
+    } else {
+        CURRENCIES.contains(&class).then_some("Currency")
+    }
+}
+
 /// Reads the panel of an item, in the game's language `code` (`en`, `fr`...). `None`: its base is
 /// not known, so this is not the panel of an item, or it cannot be read.
 #[must_use]
@@ -450,26 +531,30 @@ pub fn read_panel(code: &str, lines: &[SeenLine]) -> Option<PanelReading> {
     // A name of its own, then the base; or the base alone, among the affixes of a magic item.
     let below = lines.get(1).and_then(|line| words.base(&line.readings));
     let mut head = Vec::new();
-    let (from, base, rarity) =
-        if let Some((name, base)) = below {
-            let unique = words.unique(&first.readings);
-            let rarity = if unique.is_some() { "Unique" } else { "Rare" };
-            head.push(unique.unwrap_or_else(|| {
-                with_capitals(first.readings.first().map_or("", String::as_str))
-            }));
-            head.push(name);
-            (2, base, rarity)
-        } else if let Some((name, base)) = words.base(&first.readings) {
-            head.push(name);
-            (1, base, "Normal")
-        } else {
-            let base = words.base_inside(&first.readings)?;
-            head.push(base.name.clone());
-            (1, base, "Magic")
-        };
+    let (from, base, rarity) = if let Some((name, base)) = below {
+        let unique = words.unique(&first.readings);
+        let rarity = if unique.is_some() { "Unique" } else { "Rare" };
+        head.push(unique.unwrap_or_else(|| with_capitals(most_read(&first.readings))));
+        head.push(name);
+        (2, base, rarity)
+    } else if let Some((name, base)) = words.base(&first.readings) {
+        head.push(name);
+        (1, base, "Normal")
+    } else {
+        let base = words.base_inside(&first.readings)?;
+        head.push(base.name.clone());
+        (1, base, "Magic")
+    };
     let mut found = Body::default();
     found.read(words, &lines[from..]);
-    found.forget_help(&base.class);
+    let stack = rarity_of(&base.class);
+    let rarity = stack.unwrap_or(rarity);
+    if stack.is_some() {
+        found.blocks.clear(); // what it does
+    }
+    found.forget_help(base, rarity);
+    let is_hidden = found.states.iter().any(|state| state == "Unidentified");
+    let mods = found.marked(base, rarity, is_hidden);
     let mut sections = vec![
         [
             format!("Item Class: {}", base.class),
@@ -480,39 +565,35 @@ pub fn read_panel(code: &str, lines: &[SeenLine]) -> Option<PanelReading> {
         .collect::<Vec<_>>(),
     ];
     sections.extend(found.properties);
-    // The mods of the item itself come last; what stands in blocks above comes with its base.
-    let own = if rarity == "Normal" {
-        found.mods.len()
-    } else {
-        found.mods.len().saturating_sub(1)
-    };
-    let mods = found.mods.iter().map(Vec::len).sum();
-    sections.extend(found.mods.into_iter().enumerate().map(|(at, block)| {
-        let ending = if at < own { " (implicit)" } else { "" };
-        let line = |line: String| format!("{line}{ending}");
-        block.into_iter().map(line).collect()
-    }));
+    let count = mods.iter().map(Vec::len).sum();
+    sections.extend(mods);
     sections.extend(found.states.into_iter().map(|state| vec![state]));
     let sections: Vec<String> = sections.iter().map(|lines| lines.join("\n")).collect();
     Some(PanelReading {
         text: sections.join(&format!("\n{SEPARATOR}\n")),
         base: base.name.clone(),
         class: base.class.clone(),
-        mods,
+        mods: count,
         unread: found.unread,
     })
+}
+
+/// A line of a block of mods.
+enum Line {
+    /// In English.
+    Mod(String),
+    /// What could be read of it.
+    Unread(String),
 }
 
 /// What stands below the name.
 #[derive(Default)]
 struct Body {
     properties: Vec<Vec<String>>,
-    /// Block by block.
-    mods: Vec<Vec<String>>,
+    blocks: Vec<Vec<Line>>,
     states: Vec<String>,
+    /// Properties that were not read.
     unread: Vec<String>,
-    /// How many lines were not read, down to the last mod.
-    unread_before_help: usize,
 }
 
 impl Body {
@@ -529,12 +610,8 @@ impl Body {
             let found = mod_at(words, &lines[at..]);
             at += found.as_ref().map_or(1, |(used, _)| *used);
             let text = line.readings.first().map_or("", String::as_str);
-            if let Some((_, english)) = found {
-                self.unread_before_help = self.unread.len();
-                match self.mods.last_mut() {
-                    Some(block) if is_same_block => block.extend(english),
-                    _ => self.mods.push(english),
-                }
+            let read = if let Some((_, english)) = found {
+                english.into_iter().map(Line::Mod).collect()
             } else if let Some((label, has_value)) = words.label(&line.readings) {
                 self.property(&label, has_value, &line.readings);
                 block_at = None;
@@ -542,18 +619,18 @@ impl Body {
             } else if is_class(at, text) || is_property(&line.readings) {
                 continue; // the base says the class
             } else {
-                self.unread.push(text.to_owned());
-                if !is_same_block {
-                    self.mods.push(Vec::new()); // a block, even if its first line is not read
-                }
+                vec![Line::Unread(text.to_owned())]
+            };
+            match self.blocks.last_mut() {
+                Some(block) if is_same_block => block.extend(read),
+                _ => self.blocks.push(read),
             }
             block_at = Some(lines[at - 1].top);
         }
-        self.mods.retain(|block| !block.is_empty());
     }
 
-    /// What such an item says of its use, below its mods, is not a mod that was not read.
-    fn forget_help(&mut self, class: &str) {
+    /// What an item says of its use or its story, below its mods, is not a mod that was not read.
+    fn forget_help(&mut self, base: &Base, rarity: &str) {
         const EXPLAINED: [&str; 7] = [
             "Jewels",
             "Life Flasks",
@@ -563,9 +640,114 @@ impl Body {
             "Tablet",
             "Relics",
         ];
-        if EXPLAINED.contains(&class) && !self.mods.is_empty() {
-            self.unread.truncate(self.unread_before_help);
+        let is_read = |line: &Line| matches!(line, Line::Mod(_));
+        let Some(last) = self
+            .blocks
+            .iter()
+            .rposition(|block| block.iter().any(is_read))
+        else {
+            return;
+        };
+        let is_explained = EXPLAINED.contains(&base.class.as_str());
+        // The story of a unique stands apart from its mods, once these are known to be there.
+        let own = implicits_of(&base.name);
+        let is_explicit = |line: &Line| match line {
+            Line::Mod(text) => !own.contains(&template::read_line(text).0),
+            Line::Unread(_) => false,
+        };
+        let is_followed = last + 1 < self.blocks.len();
+        let has_explicit = self.blocks[last].iter().any(is_explicit);
+        if is_explained && !has_explicit && matches!(rarity, "Magic" | "Rare") {
+            self.blocks.truncate(last + 2); // its own mods, not read
+            return;
         }
+        if is_explained || rarity == "Unique" && has_explicit {
+            self.blocks.truncate(last + 1);
+        }
+        // The use of the item stands apart, or it was read with the mods.
+        if is_explained && !is_followed {
+            let block = &mut self.blocks[last];
+            let end = block.iter().rposition(is_read).map_or(0, |at| at + 1);
+            block.truncate(end);
+        }
+    }
+
+    /// The mods block by block, each with what the game writes behind it when it does not come from the
+    /// item itself. The panel does not say it: the base tells its own, and what stands in a block above
+    /// the last one and is not from the base was put there by the player.
+    fn marked(&mut self, base: &Base, rarity: &str, is_hidden: bool) -> Vec<Vec<String>> {
+        let has_explicits = rarity != "Normal" && !is_hidden;
+        /// What the bases of PoB2 do not have.
+        const OTHERS: [&str; 3] = ["Waystones", "Tablet", "Relics"];
+        /// They have no socket for a rune.
+        const PLAIN: [&str; 9] = [
+            "Amulets",
+            "Belts",
+            "Charms",
+            "Jewels",
+            "Life Flasks",
+            "Mana Flasks",
+            "Quivers",
+            "Rings",
+            "Traps",
+        ];
+        let class = base.class.as_str();
+        let added = if OTHERS.contains(&class) {
+            " (implicit)"
+        } else if PLAIN.contains(&class) {
+            " (enchant)"
+        } else {
+            " (rune)"
+        };
+        let mut own = implicits_of(&base.name);
+        // Something else can be read below the panel, or through it: only a mod says where they end.
+        let is_mod = |line: &Line| matches!(line, Line::Mod(_));
+        let last = self
+            .blocks
+            .iter()
+            .rposition(|block| block.iter().any(is_mod));
+        let above = last.filter(|_| has_explicits).unwrap_or(self.blocks.len());
+        let count = self.blocks.len();
+        // A rare has more lines of its own: those stand below, and nothing says what this one is.
+        let is_lost = |at: usize, block: &[Line]| {
+            rarity == "Rare" && at == above && block.len() < 3 && at + 1 < count
+        };
+        let mut is_doubtful = false;
+        let mut marked = Vec::new();
+        for (at, block) in std::mem::take(&mut self.blocks).into_iter().enumerate() {
+            let is_lost = is_lost(at, &block);
+            let mut lines = Vec::new();
+            // Nothing but lines of the base so far.
+            let mut is_start = true;
+            for line in block {
+                let text = match line {
+                    Line::Mod(text) => text,
+                    Line::Unread(text) => {
+                        self.unread.push(text);
+                        // It can be the one of the base.
+                        (is_start, is_doubtful) = (false, true);
+                        continue;
+                    }
+                };
+                let skeleton = template::read_line(&text).0;
+                let place = own.iter().position(|one| *one == skeleton);
+                let is_own = at < above || is_start && !is_doubtful;
+                if let Some(place) = place.filter(|_| is_own) {
+                    own.remove(place);
+                    lines.push(format!("{text} (implicit)"));
+                } else if is_lost {
+                    self.unread.push(text);
+                } else {
+                    is_start = false;
+                    let ending = if at < above { added } else { "" };
+                    lines.push(format!("{text}{ending}"));
+                }
+            }
+            if !lines.is_empty() {
+                marked.push(lines);
+            }
+        }
+        marked
     }
 
     fn property(&mut self, label: &str, has_value: bool, readings: &[String]) {
@@ -586,7 +768,29 @@ impl Body {
             return;
         }
         // The others follow from the base, the quality and the mods.
-        if label == "Quality" {
+        if label == "Stack Size" {
+            // `15/20`: how many there are, and how many fit in one place.
+            let read = readings.iter().map(|text| template::read_line(text).1);
+            let counts: Vec<(String, String)> = read
+                .filter_map(|numbers| {
+                    let [count, most] = numbers.as_slice() else {
+                        return None;
+                    };
+                    let whole = |number: &Number| number.digits().replace(',', "");
+                    (!count.digits().contains('.')).then(|| (whole(count), whole(most)))
+                })
+                .collect();
+            let same =
+                |one: &(String, String)| counts.iter().filter(|other| other.0 == one.0).count();
+            match counts.iter().max_by_key(|one| same(one)) {
+                Some(one) if same(one) >= AGREED && 2 * same(one) > counts.len() => {
+                    let (count, most) = one;
+                    self.properties
+                        .push(vec![format!("Stack Size: {count}/{most}")]);
+                }
+                _ => self.unread.push(readings[0].clone()),
+            }
+        } else if label == "Quality" {
             let numbers = |text: &String| template::read_line(text).1;
             let read: Vec<_> = readings.iter().map(numbers).collect();
             let quality = read.iter().find_map(|one| {
@@ -797,6 +1001,211 @@ mod tests {
         .expect("an item");
 
         assert_eq!((read.mods, read.unread.len()), (1, 0), "{:?}", read.unread);
+    }
+
+    #[test]
+    fn the_base_says_which_lines_are_its_own() {
+        let read = |lines: &[&str]| {
+            let read = read_panel("en", &panel(lines)).expect("an item");
+            let (_, mods) = read.text.split_once(SEPARATOR).expect("mods");
+            mods.trim()
+                .replace(&format!("\n{SEPARATOR}\n"), " | ")
+                .replace('\n', ", ")
+        };
+        let ring = ["Viper Loop", "Ruby Ring", "Ring", ""];
+        let fire = "+27% to Fire Resistance";
+        // Its only affix was not read, the one of the base neither, then all of it.
+        for (lines, expected) in [
+            (
+                vec![fire, "", "+4O to maxinum Lyfe"],
+                "+27% to Fire Resistance (implicit)",
+            ),
+            (
+                vec!["+2? to F1re Resist", "", fire],
+                "+27% to Fire Resistance",
+            ),
+            (
+                vec![fire, "", fire, "+8 to Strength"],
+                "+27% to Fire Resistance (implicit) | +27% to Fire Resistance, +8 to Strength",
+            ),
+            // The step between the two blocks was missed.
+            (
+                vec![fire, "+8 to Strength"],
+                "+27% to Fire Resistance (implicit), +8 to Strength",
+            ),
+        ] {
+            assert_eq!(read(&[&ring[..], &lines].concat()), expected);
+        }
+        // A rune is no line of the base: nobody else has to have it.
+        assert_eq!(
+            read(&[
+                "Dread Skewer",
+                "Greatsword",
+                "Two Hand Sword",
+                "",
+                "36% increased Physical Damage",
+                "",
+                "25% increased Melee Strike Range with this weapon",
+                "",
+                "+330 to Accuracy Rating",
+            ]),
+            "36% increased Physical Damage (rune) | \
+             25% increased Melee Strike Range with this weapon (implicit) | +330 to Accuracy Rating"
+        );
+    }
+
+    #[test]
+    fn every_base_has_its_lines_without_their_ranges() {
+        assert_eq!(
+            lowest("+(20-30)% to Fire Resistance"),
+            "+20% to Fire Resistance"
+        );
+        assert_eq!(
+            lowest("Adds (1-2) to (4.5-6) Damage"),
+            "Adds 1 to 4.5 Damage"
+        );
+        assert_eq!(lowest("Has 3 Sockets (or less)"), "Has 3 Sockets (or less)");
+        assert_eq!(implicits_of("Ruby Ring"), ["#%tofireresistance"]);
+        assert!(IMPLICITS.len() > 400, "{}", IMPLICITS.len());
+        let ranges = IMPLICITS
+            .values()
+            .flatten()
+            .filter(|line| line.contains("(#"));
+        assert_eq!(ranges.collect::<Vec<_>>(), Vec::<&String>::new());
+    }
+
+    #[test]
+    fn a_stack_is_a_currency_with_its_number() {
+        let orbs = |count: [&str; 2]| {
+            let lines = [
+                ["CHAOS ORB", "CHAOS ORB"],
+                ["Stackable Currency", "Stackable Currency"],
+                count,
+                ["Removes a random modifier", "Removes a random modifier"],
+            ];
+            read_panel("en", &seen(&lines)).expect("an item")
+        };
+        let read = orbs(["Stack Size: 15/20", "Stack Size: 15/20"]);
+        assert_eq!(
+            read.text,
+            "Item Class: Stackable Currency\nRarity: Currency\nChaos Orb\n--------\nStack Size: 15/20"
+        );
+        assert!(read.unread.is_empty(), "{:?}", read.unread);
+        let read = orbs(["Stack Size: 15/20", "Stack Size: 75/20"]);
+        assert!(!read.text.contains("Stack Size"), "{}", read.text);
+        assert_eq!(read.unread.len(), 1);
+    }
+
+    #[test]
+    fn the_story_of_a_unique_is_not_a_missing_mod() {
+        let read = read_panel(
+            "en",
+            &panel(&[
+                "Goldrim",
+                "Felt Cap",
+                "Helmet",
+                "",
+                "+30% to all Elemental Resistances",
+                "Sone word it cannot tell",
+                "",
+                "No metal slips as easily through the fingers as gold.",
+            ]),
+        )
+        .expect("an item");
+        assert_eq!(read.unread, ["Sone word it cannot tell"]);
+    }
+
+    #[test]
+    fn what_stands_below_a_panel_does_not_make_runes_of_its_mods() {
+        let read = read_panel(
+            "en",
+            &panel(&[
+                "Dread Skewer",
+                "Greatsword",
+                "Two Hand Sword",
+                "",
+                "+330 to Accuracy Rating",
+                "+30 to Strength",
+                "+20 to Dexterity",
+                "",
+                "2x Mirror of Kalandra",
+            ]),
+        )
+        .expect("an item");
+        assert!(
+            read.text
+                .ends_with("--------\n+330 to Accuracy Rating\n+30 to Strength\n+20 to Dexterity"),
+            "{}",
+            read.text
+        );
+    }
+
+    #[test]
+    fn what_was_put_on_a_rare_is_not_taken_for_its_own_mods_when_these_are_unread() {
+        let lines = [
+            "Dread Skewer",
+            "Greatsword",
+            "Two Hand Sword",
+            "",
+            "+330 to Accuracy Rating",
+            "",
+            "Xqzt vbnm",
+            "Wrtp sdfg",
+        ];
+        let read = read_panel("en", &panel(&lines)).expect("an item");
+        assert_eq!((read.mods, read.unread.len()), (0, 3), "{}", read.text);
+    }
+
+    #[test]
+    fn the_last_mod_of_a_jewel_is_unread_and_not_forgotten() {
+        let lines = [
+            "Viper Loop",
+            "Ruby",
+            "Jewel",
+            "",
+            "10% increased Fire Damage",
+            "Xqzt vbnm",
+            "",
+            "Place into an allocated Jewel Socket",
+        ];
+        let read = read_panel("en", &panel(&lines)).expect("an item");
+        assert_eq!(read.unread, ["Xqzt vbnm"], "{}", read.text);
+        // Nor when it is the only one that was read.
+        let lines = [&lines[..4], &lines[5..]].concat();
+        let read = read_panel("en", &panel(&lines)).expect("an item");
+        assert!(!read.unread.is_empty(), "{}", read.text);
+    }
+
+    #[test]
+    fn a_belt_with_several_charm_slots_has_them_from_its_base() {
+        let lines = [
+            "Viper Loop",
+            "Double Belt",
+            "Belt",
+            "",
+            "Has 2 Charm Slots",
+            "",
+            "+30 to Strength",
+        ];
+        let read = read_panel("en", &panel(&lines)).expect("an item");
+        assert!(
+            read.text.contains("Has 2 Charm Slots (implicit)"),
+            "{}",
+            read.text
+        );
+    }
+
+    #[test]
+    fn a_point_that_one_reading_saw_is_not_forgotten() {
+        let mut lines = panel(&["Viper Loop", "Ruby Ring", "Ring", "x"]);
+        let with = |text: &str| text.to_owned();
+        lines[3].readings = vec![
+            with("95 Life Regeneration per second"),
+            with("95 Life Regeneration per second"),
+            with("9.5 Life Regeneration per second"),
+        ];
+        let read = read_panel("en", &lines).expect("an item");
+        assert_eq!((read.mods, read.unread.len()), (0, 1), "{}", read.text);
     }
 
     #[test]
