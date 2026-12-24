@@ -9,8 +9,12 @@
 .prices-picture.ready + .icon { display: none; }
 
 /* --- Price check: the answer --- */
-.market-in-game { justify-content: center; padding-bottom: var(--s5); }
-.market-in-game > .icon { width: 14px; height: 14px; }
+.market-ways { display: grid; grid-template-columns: 1fr 1fr; padding: var(--s5) 0; text-align: center; }
+.market-way { display: grid; justify-items: center; align-content: start; gap: var(--s2); padding: 0 var(--s4); }
+.market-way + .market-way { border-inline-start: 1px solid var(--border); }
+.market-way > .icon { width: 32px; height: 32px; color: var(--accent); }
+.market-way h2 { margin: 0; font-size: 16px; }
+.market-way p { margin: 0; color: var(--muted); }
 .market-answer { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(0, 2fr) auto; align-items: center; gap: var(--s3) var(--s5); padding: var(--s4); border-color: var(--border-strong); }
 .market-face { display: flex; align-items: center; gap: var(--s3); min-width: 0; }
 .market-face .prices-tile { width: 64px; height: 64px; padding: var(--s1); }
@@ -23,7 +27,7 @@
 /* The lines of the item: a tick, the text, the lowest value that will do. */
 .market-lines-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s2); }
 .market-lines, .market-list, .market-mods { display: grid; margin: 0; padding: 0; list-style: none; }
-.market-line { display: grid; grid-template-columns: minmax(0, 1fr) 88px 44px; align-items: center; gap: var(--s2); min-height: 36px; padding: var(--s1) 0; border-top: 1px solid var(--border); }
+.market-line { display: grid; grid-template-columns: minmax(0, 1fr) 80px 56px; align-items: center; gap: var(--s2); min-height: 36px; padding: var(--s1) 0; border-top: 1px solid var(--border); }
 .market-line.off .raw-line { color: var(--muted); }
 .market-line.off > :not(.market-pick) { opacity: 0.35; }
 .market-pick { display: flex; align-items: center; gap: var(--s2); min-width: 0; cursor: pointer; }
@@ -40,7 +44,7 @@
 .market-list { gap: var(--s1); }
 .market-offer { padding: 0; }
 .market-offer[open], .market-offer:hover { border-color: var(--border-strong); }
-.market-head { display: grid; grid-template-columns: 104px minmax(0, 1fr) auto 16px; align-items: center; gap: var(--s3); padding: var(--s2) var(--s3); border-radius: var(--r); cursor: pointer; list-style: none; }
+.market-head { display: grid; grid-template-columns: 136px minmax(0, 1fr) auto 16px; align-items: center; gap: var(--s3); padding: var(--s2) var(--s3); border-radius: var(--r); cursor: pointer; list-style: none; }
 .market-head::-webkit-details-marker { display: none; }
 .market-head > .icon { width: 14px; height: 14px; }
 .market-offer[open] .market-head > .icon { transform: rotate(90deg); }
@@ -49,16 +53,14 @@
 .market-price.muted { font-size: 13px; font-weight: 400; color: var(--muted); }
 .market-price .picture.inline { width: 22px; height: 22px; margin: 0; }
 .market-converted { display: inline-flex; gap: var(--s1); font-weight: 400; }
-/* The name of the currency is only seen when its picture is not. */
-.market-price .picture.ready + .market-currency { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .market-name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .market-marks { display: flex; flex-wrap: wrap; gap: var(--s1); }
-.market-mark { min-width: 28px; padding: 0 5px; border-radius: 4px; background: var(--panel-2); color: var(--muted); font-size: 12px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
+.market-mark { display: inline-flex; gap: var(--s1); padding: 0 6px; border-radius: 4px; background: var(--panel-2); color: var(--muted); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .market-mark.up { background: #12301d; color: var(--positive); }
 .market-mark.down { background: #38190f; color: var(--negative); }
-.market-mark.missing { box-shadow: inset 0 0 0 1px currentColor; background: none; color: var(--warning); }
+.market-mark.missing { background: #2a2210; color: var(--warning); }
 .market-gain { min-width: 128px; text-align: end; }
-.market-more { padding: 0 var(--s3) var(--s3) calc(104px + 2 * var(--s3)); }
+.market-more { padding: 0 var(--s3) var(--s3); padding-inline-start: calc(136px + 2 * var(--s3)); }
 .market-mods { gap: 2px; margin-top: var(--s1); }
 .market-mods li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s2); }
 .market-mods .raw-line { white-space: pre-line; }

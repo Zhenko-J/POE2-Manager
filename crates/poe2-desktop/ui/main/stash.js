@@ -152,7 +152,7 @@ export function createStash(invoke, go) {
     const actions = el("div", "row stash-actions");
     if (isRolled(item)) {
       actions.append(
-        button("action primary", "Price", () => go("market", { text: item.text })),
+        button("action primary", price ? "Find similar items" : "Price", () => go("market", { text: item.text })),
         button("action", "Craft", () => go("craft", { text: item.text })),
         iconButton("open", "Open on the trade site", () => act(() => invoke("open_stash_search", { id: item.id }))),
       );
@@ -168,7 +168,10 @@ export function createStash(invoke, go) {
     const sum = total(entries);
     const parts = [];
     if (sum) parts.push(el("strong", "stash-value", ...money(sum)));
-    const count = el("span", "", entries.length === 1 ? "1 item" : `${entries.length} items`);
+    const known = entries.filter((item) => item.price).length;
+    const all = entries.length === 1 ? "1 item" : `${entries.length} items`;
+    // The sum leaves out the items without a price: never said to be the worth of all of them.
+    const count = el("span", "", sum && known < entries.length ? `${known} of ${entries.length} priced` : all);
     parts.push(el("span", "row muted small", count, ...(sum ? ["·", tip(el("span", "", "asking prices"), "Asking prices, not sales.")] : [])));
     if (!priced && items.some(lacksPrice)) parts.push(rares);
     swap(worth, ...parts);

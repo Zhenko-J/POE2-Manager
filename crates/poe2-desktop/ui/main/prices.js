@@ -7,9 +7,8 @@ import { button, el, onOff, option } from "./dom.js";
 export const PRICE_SEARCH = "Price search on the trade site";
 /** What the player reads before turning it on. */
 export const NOTICE =
-  "The trade site has no official price service. This uses the same undocumented access as other community " +
-  "tools, not approved by Grinding Gear Games: at your own risk. One search per key press or click, never by " +
-  "itself, never with your account.";
+  "Reads prices from the trade site through undocumented access, not approved by Grinding Gear Games: at your own risk. " +
+  "One search per key press or click, never by itself, never with your account.";
 
 /**
  * Builds it: `{ node, league, read() }`, `league` being the row of the advanced settings. `invoke`

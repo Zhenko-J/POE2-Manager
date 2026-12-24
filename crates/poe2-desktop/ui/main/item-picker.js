@@ -16,7 +16,7 @@ export function createItemPicker({ onPick }) {
   // One line high: what is pasted leaves at once.
   const paste = el("textarea", "text-input picker-paste");
   paste.rows = 1;
-  paste.placeholder = "Paste another item";
+  paste.placeholder = "Paste a copied item";
   paste.setAttribute("aria-label", "Text of an item copied from the game");
   paste.addEventListener("input", () => {
     const text = paste.value;

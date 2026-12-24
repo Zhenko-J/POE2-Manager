@@ -16,11 +16,9 @@ const SORTS = [
   { id: "gain", label: "Best for my build" },
 ];
 const ORBS = { exalted: "Exalted Orb", divine: "Divine Orb" };
+/** A line of an item against the player's: its sign, and the word that explains it. */
+const MARKS = { up: ["▲", "better"], down: ["▼", "lower"], missing: ["✕", "missing"] };
 const amount = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
-
-/** The notice, sentence by sentence: the ones that say the risk are always in sight. */
-const SENTENCES = NOTICE.split(/(?<=\.) /);
-const saysRisk = (sentence) => /approved|risk/.test(sentence);
 
 /** "5.0 exalted" as `["5", "exalted"]`; a text without a number comes back whole. */
 function split(text) {
@@ -47,8 +45,11 @@ function priceRange(low, high) {
 /** The picture of an item on the colour of its rarity; `names`: where to look for it. */
 export const itemTile = (names, rarity) => el("span", `prices-tile ${rarity}`, picture(names, "prices-picture"), icon(rarity === "other" ? "prices" : "gear"));
 
+/** The sign of `kind` (see `MARKS`), then `parts`. */
+const mark = (kind, ...parts) => el("span", `market-mark ${kind}`, el("span", "", MARKS[kind][0]), ...parts);
+
 /** How to read the marks of a listing. */
-const legend = () => el("div", "market-marks muted small", el("span", "", "Against yours"), el("span", "market-mark up", "better"), el("span", "market-mark down", "lower"), el("span", "market-mark missing", "✕ missing"));
+const legend = () => el("div", "market-marks muted small", el("span", "", "Against yours"), ...Object.entries(MARKS).map(([kind, [, word]]) => mark(kind, el("span", "", word))));
 
 /** Runs `draw`, which makes the nodes of `root` again, and gives the keyboard back to the same thing. */
 export function redraw(root, draw) {
@@ -69,13 +70,13 @@ export function createMarket(invoke, onOption) {
   let effects = new Map(); // listing id -> what it changes, null when it cannot be told
   let gains = new Map(); // listing id -> where that is shown
   let opened = new Set(); // ids of the listings unfolded
-  let othersOpen = false;
+  let othersOpen = null; // null until the player opens or closes them
   let searching = false;
   let allowed = null; // the trade search option; null until read
   let sort = "price";
   let freeAt = 0; // no search before this time
   let clock = null;
-  let siteError = null; // why the trade site did not open
+  let problem = null; // why the trade site did not open, or the option was not kept
 
   const picker = createItemPicker({ onPick: open });
   const answer = el("section", "panel market-answer");
@@ -86,6 +87,7 @@ export function createMarket(invoke, onOption) {
   const lines = el("section", "panel");
   const spare = el("label", "market-pick market-spare");
   const offers = el("div", "market-offers");
+  offers.tabIndex = -1; // takes the keyboard when the button that asked for them is gone
   const work = el("div", "cols", lines, offers);
   const root = el("div", "stack", picker.node);
   const actions = el("div", "row market-actions");
@@ -94,10 +96,10 @@ export function createMarket(invoke, onOption) {
   async function open(next) {
     source = next;
     const current = ++run;
-    card = board = asked = choice = siteError = null;
+    card = board = asked = choice = problem = null;
     effects = new Map();
     opened = new Set();
-    othersOpen = false;
+    othersOpen = null;
     searching = false;
     draw();
     if (!source) return;
@@ -164,11 +166,11 @@ export function createMarket(invoke, onOption) {
   }
 
   async function openSite() {
-    siteError = null;
+    problem = null;
     try {
       await invoke("open_price_search", wish());
     } catch (error) {
-      siteError = String(error);
+      problem = String(error);
     }
     drawAnswer();
   }
@@ -206,7 +208,6 @@ export function createMarket(invoke, onOption) {
 
   /** The listings read, sorted by the choices of the player. */
   const sorted = () => sortOffers(board.data.offers, card.data.criteria, choice, sort, effects);
-  const pricesOf = (fits) => fits.map(({ offer }) => offer.price).filter(Boolean);
 
   function drawStart() {
     const wait = Math.ceil((freeAt - Date.now()) / 1000);
@@ -220,13 +221,12 @@ export function createMarket(invoke, onOption) {
   function worthNodes() {
     if (!board?.data) return [];
     const { offers: read, total, league } = board.data;
-    const { fits } = sorted();
-    const range = askedFor(pricesOf(fits));
+    const range = askedFor(sorted().fits);
     if (!range) return [el("strong", "market-price-big muted", "No price")];
     const how = help(`Asking prices, not sales. From the cheapest to the middle price of those like yours. Read: ${read.length} of the ${total} for sale, ${league}`);
-    const facts = el("div", "row muted", el("span", "", `${fits.length} like yours`), "·", el("span", "", "asking prices"), how);
+    const facts = el("div", "row muted", el("span", "", range.count === 1 ? "1 offer like yours" : `${range.count} offers like yours`), "·", el("span", "", "asking prices"), how);
     if (loosened(asked, choice)) facts.append(el("span", "gap", "Search again to see more"));
-    return [el("strong", "market-price-big", ...priceRange(...range)), facts];
+    return [el("strong", "market-price-big", ...priceRange(range.low, range.high)), facts];
   }
 
   function drawAnswer() {
@@ -234,7 +234,7 @@ export function createMarket(invoke, onOption) {
     drawStart();
     swap(actions, ...(allowed ? [start, site] : [])); // else the choice below has its own
     const parts = worthNodes();
-    if (siteError) parts.push(el("div", "negative small", siteError));
+    if (problem) parts.push(el("div", "negative small", problem));
     swap(worth, ...parts);
   }
 
@@ -260,10 +260,11 @@ export function createMarket(invoke, onOption) {
     slider.step = whole ? "1" : "0.01";
     slider.value = String(state.min);
     slider.setAttribute("aria-label", "Lowest value that will do");
-    const shown = el("span", "market-min", amount.format(state.min));
+    const atLeast = () => `≥ ${amount.format(state.min)}`;
+    const shown = el("span", "market-min", atLeast());
     slider.addEventListener("input", () => {
       state.min = Number(slider.value);
-      shown.textContent = amount.format(state.min);
+      shown.textContent = atLeast();
       choiceChanged();
     });
     return [slider, shown];
@@ -329,12 +330,12 @@ export function createMarket(invoke, onOption) {
 
   function priceNode(price) {
     if (!price) return el("span", "market-price muted", "No price");
-    // The word shows when the picture cannot.
-    const node = el("span", "market-price", amount.format(price.amount), picture([price.currency], "inline"), el("span", "market-currency", price.currency));
-    node.title = price.currency;
-    // "1.0 exalted" beside "1 × Exalted Orb" would say the same thing twice.
-    const converted = !price.currency.toLowerCase().startsWith(price.text.split(" ").pop());
-    if (price.worth !== null && converted) node.append(el("span", "market-converted muted small", el("span", "", "≈"), el("span", "", price.text)));
+    const unit = Object.keys(ORBS).find((one) => ORBS[one] === price.currency);
+    // Apart, so that the game can name the other currencies in the language of the player.
+    const written = unit ? money(`${price.amount} ${unit}`) : [picture([price.currency], "inline"), el("span", "", el("span", "", amount.format(price.amount)), " ", el("span", "", price.currency))];
+    const node = el("span", "market-price", ...written);
+    // "5 exalted" twice would say nothing more.
+    if (price.worth !== null && split(price.text)[1] !== unit) node.append(el("span", "market-converted muted small", el("span", "", "≈"), el("span", "", split(price.text).join(" "))));
     return node;
   }
 
@@ -344,45 +345,59 @@ export function createMarket(invoke, onOption) {
     return effect ? gain(effect.damage_percent, effect.survival_percent) : tip(gain(null, null), "Not measured on your character");
   }
 
-  /** A line of the player's item against the same one of `offer`: better, equal, lower or missing. */
-  function markOf(offer, index, isMissing) {
-    const { text, value } = card.data.criteria[index];
+  /** A line of the player's item against the same one of `offer`: a kind of `MARKS`, null when equal. */
+  function against(offer, index) {
+    const { value } = card.data.criteria[index];
     const theirs = offer.values[index];
-    const make = (kind, sign, says) => tip(el("span", `market-mark ${kind}`, el("span", "sr-only", text), sign), `${text}\n${says}`);
-    if (theirs === null) return make("missing", "✕", "Missing");
-    if (value === null) return make("", "=", "same as yours");
-    const more = theirs - value;
-    if (Math.abs(more) < 0.005) return make("", "=", "same as yours");
-    const kind = `${more > 0 ? "up" : "down"}${isMissing ? " missing" : ""}`;
-    return make(kind, `${more > 0 ? "+" : ""}${amount.format(more)}`, `${amount.format(value)} → ${amount.format(theirs)}`);
+    if (theirs === null) return "missing";
+    if (value === null || Math.abs(theirs - value) < 0.005) return null;
+    return theirs > value ? "up" : "down";
+  }
+
+  /** How many of the ticked lines are better, lower and missing; which ones is in the tooltip. */
+  function countsOf(offer) {
+    const kinds = card.data.criteria.map((_, index) => (choice.ticked[index].on ? against(offer, index) : null));
+    return Object.keys(MARKS).flatMap((kind) => {
+      const texts = card.data.criteria.filter((_, index) => kinds[index] === kind).map(({ text }) => text);
+      return texts.length ? [tip(mark(kind, el("span", "", String(texts.length)), el("span", "sr-only", MARKS[kind][1])), texts.join("\n"))] : [];
+    });
+  }
+
+  /** The same, for one line of the unfolded listing: both values. */
+  function valuesOf(offer, index) {
+    const kind = against(offer, index);
+    if (!kind) return el("span", "market-mark", "same as yours");
+    if (kind === "missing") return mark(kind, el("span", "", "missing"));
+    return mark(kind, el("span", "", "your item"), el("span", "", `${amount.format(card.data.criteria[index].value)} → ${amount.format(offer.values[index])}`));
   }
 
   /** Everything the listing says, once unfolded. */
-  function moreOf({ offer, missing }) {
+  function moreOf(offer) {
     const { criteria } = card.data;
-    const mark = (index) => (choice.ticked[index].on ? [markOf(offer, index, missing.includes(index))] : []);
+    const values = (index) => (choice.ticked[index].on ? [valuesOf(offer, index)] : []);
     const shown = new Set();
     const totals = criteria.flatMap((one, index) => (one.total && offer.values[index] !== null
-      ? [el("li", "", el("span", "raw-line", one.text), el("b", "", amount.format(offer.values[index])), ...mark(index))]
+      ? [el("li", "", el("span", "raw-line", one.text), el("b", "", amount.format(offer.values[index])), ...values(index))]
       : []));
     const mods = offer.mods.map((mod) => {
       const counts = mod.criterion !== null && choice.ticked[mod.criterion].on;
       const line = el("li", "", el("span", `raw-line mod${counts ? "" : " weak"}`, mod.text));
       if (mod.tier) line.append(el("span", "muted small", mod.tier));
-      if (counts && !shown.has(mod.criterion)) line.append(...mark(mod.criterion));
+      if (counts && !shown.has(mod.criterion)) line.append(...values(mod.criterion));
       shown.add(mod.criterion);
       return line;
     });
-    const absent = missing.filter((index) => offer.values[index] === null && !shown.has(index)).map((index) => el("li", "", el("span", "raw-line weak", criteria[index].text), ...mark(index)));
+    // Every line counted above the fold is here, even without a mod of its own.
+    const left = criteria.flatMap(({ text, total }, index) => (choice.ticked[index].on && !shown.has(index) && !(total && offer.values[index] !== null)
+      ? [el("li", "", el("span", "raw-line weak", text), ...values(index))]
+      : []));
     const effect = effects.get(offer.id);
     const facts = [offer.base, offer.item_level ? `Item level ${offer.item_level}` : null, effect?.best_of_several ? `Against your ${effect.slot}` : null].filter(Boolean).join(" · ");
-    return el("div", "market-more", el("div", "muted small", facts), el("ul", "market-mods", ...totals, ...mods, ...absent));
+    return el("div", "market-more", el("div", "muted small", facts), el("ul", "market-mods", ...totals, ...mods, ...left));
   }
 
-  function offerNode(entry) {
-    const { offer, missing } = entry;
+  function offerNode({ offer }) {
     const age = ago(offer.listed);
-    const marks = choice.ticked.flatMap(({ on }, index) => (on ? [markOf(offer, index, missing.includes(index))] : []));
     const name = el("div", `market-name ${offer.rarity}`, el("span", "slot-item", offer.name));
     if (offer.corrupted) name.append(el("span", "tag negative", "Corrupted"));
     if (age) name.append(el("span", "muted small", age));
@@ -391,66 +406,64 @@ export function createMarket(invoke, onOption) {
     const head = el(
       "summary", "market-head",
       priceNode(offer.price),
-      el("div", "market-what", name, el("div", "market-marks", ...marks)),
+      el("div", "market-what", name, el("div", "market-marks", ...countsOf(offer))),
       brings,
       icon("next", "muted"),
     );
     head.dataset.keep = offer.id;
-    const node = el("details", "panel market-offer", head, moreOf(entry));
+    const node = el("details", "panel market-offer", head, moreOf(offer));
     node.open = opened.has(offer.id);
     node.addEventListener("toggle", () => (node.open ? opened.add(offer.id) : opened.delete(offer.id)));
     return el("li", "", node);
   }
 
-  /** The option is off: its risk in sight, its switch, and the way without it. */
+  /** The option is off: its whole notice, the button that accepts it, and the way without it. */
   function consent() {
-    const problem = el("p", "negative");
-    const turnOn = button("action primary", "Turn on", async () => {
+    const refusal = el("p", "negative");
+    const turnOn = button("action primary", "Turn on and search", async () => {
+      const current = run;
       turnOn.disabled = true;
       try {
         const { league } = await invoke("get_price_settings");
-        await invoke("set_price_settings", { league, tradeSearch: true });
+        problem = await invoke("set_price_settings", { league, tradeSearch: true });
       } catch (error) {
-        problem.textContent = String(error).slice(0, 200);
+        refusal.textContent = String(error).slice(0, 200);
         turnOn.disabled = false;
         return;
       }
       onOption();
       await readOption();
-      start.focus();
+      // The one search this click is for, unless another item was picked meanwhile.
+      if (!allowed || current !== run || Date.now() < freeAt) return;
+      offers.focus({ preventScroll: true });
+      await search(false);
     });
-    const risk = SENTENCES.filter(saysRisk);
-    const rest = SENTENCES.filter((sentence) => !saysRisk(sentence));
     return el(
       "section", "panel market-consent",
       el("h2", "panel-title", icon("prices"), PRICE_SEARCH),
-      ...(risk.length ? [el("p", "", risk.join(" ")), fold("Read more", el("p", "muted", rest.join(" ")))] : [el("p", "", NOTICE)]),
+      ...NOTICE.split(/(?<=\.) /).map((sentence) => el("p", "", sentence)),
       el("div", "row", turnOn, button("action", "Open on the trade site", openSite)),
-      problem,
+      refusal,
     );
   }
 
   function listParts() {
     const { offers: read, unread } = board.data;
     if (!read.length) return [el("section", "panel", empty("search", "Nobody sells such an item. Untick a line or lower a value, then search again."))];
-    const { fits, others } = sorted();
+    const { fits, unpriced, others } = sorted();
     const parts = [];
     if (fits.length) {
       const nodes = fits.map(offerNode);
-      const range = sort === "price" ? askedFor(pricesOf(fits)) : null;
-      if (range) {
-        // Where the price given above stops.
-        const last = fits.findIndex(({ offer }) => offer.price === range[1]);
-        const next = fits.findIndex(({ offer }, place) => place > last && offer.price?.worth !== range[1].worth);
-        if (next > 0) nodes.splice(next, 0, el("li", "market-rule", el("span", "", "Dearer")));
-      }
+      // Where the price given above stops.
+      const { count } = askedFor(fits);
+      if (sort === "price" && count < fits.length) nodes.splice(count, 0, el("li", "market-rule", el("span", "", "More expensive")));
       const order = segments("Sort", SORTS, sort, (id) => {
         sort = id;
         drawOffers();
         offers.querySelector(".switcher .active")?.focus();
       });
       parts.push(el("div", "row market-sort", order, ...(choice.ticked.some(({ on }) => on) ? [legend()] : [])), el("ul", "market-list", ...nodes));
-    } else parts.push(el("section", "panel", empty("search", "None like yours. Untick a line or lower a value.")));
+    } else if (!unpriced.length) parts.push(el("section", "panel", empty("search", "None like yours. Untick a line or lower a value.")));
     if (board.error) parts.push(el("p", "negative", board.error));
     if (unread) {
       const more = button("action", searching ? "Asking the trade site…" : "Read ten more", () => search(true));
@@ -458,11 +471,13 @@ export function createMarket(invoke, onOption) {
       more.dataset.keep = "more";
       parts.push(more);
     }
-    if (others.length) {
-      const rest = fold(`Less like yours: ${others.length}`, el("ul", "market-list", ...others.map(offerNode)));
+    const aside = [...others, ...unpriced];
+    if (aside.length) {
+      const rest = fold(`Less like yours, or no price: ${aside.length}`, el("ul", "market-list", ...aside.map(offerNode)));
       rest.firstChild.dataset.keep = "others";
-      rest.open = othersOpen;
-      rest.addEventListener("toggle", () => { othersOpen = rest.open; });
+      // Nothing else to see when all those like yours lack a price.
+      rest.open = othersOpen ?? (!fits.length && unpriced.length > 0);
+      rest.firstChild.addEventListener("click", () => { othersOpen = !rest.open; });
       parts.push(rest);
     }
     return parts;
@@ -483,15 +498,18 @@ export function createMarket(invoke, onOption) {
     redraw(offers, () => offers.replaceChildren(...offerParts()));
   }
 
+  /** Where an item can come from, before there is one. */
+  const ways = () => el(
+    "div", "market-ways",
+    el("div", "market-way", icon("gear"), el("h2", "", "Something you wear"), el("p", "", "Pick it above")),
+    el("div", "market-way", icon("bag"), el("h2", "", "Something in your stash"), el("p", "", el("span", "", "In the game, hover it and press"), " ", keyCap("check"))),
+  );
+
   function draw() {
     picker.draw(sheet.items, source);
     const panel = (...nodes) => swap(root, picker.node, el("section", "panel", ...nodes));
-    if (!source) {
-      panel(
-        empty("prices", "Pick an item above"),
-        el("div", "row market-in-game muted", el("span", "", "In game: hover an item, press"), keyCap("check"), icon("next"), button("action", "Price it", () => open({ last: true }))),
-      );
-    } else if (!card) panel(loading("Reading this item…"));
+    if (!source) panel(ways());
+    else if (!card) panel(loading("Reading this item…"));
     else if (card.error) panel(failed(card.error, button("action", "Try again", () => open(source))));
     else {
       drawFace();
