@@ -41,12 +41,34 @@ The rail won. It takes one idea from the third: from any item, one click to *Fin
 Words written by us, without the names of items, mods and areas; the frame is what surrounds every page. English, 1200 x 800,
 same character, nothing opened.
 
-<!-- measures -->
+| Page | Before | After | Less |
+|---|---|---|---|
+| Home | 220 | 57 | 74 % |
+| Compare › Differences ¹ | 299 | 214 | 28 % |
+| Compare › Passive tree | 150 | 24 | 84 % |
+| Compare › Gear | 98 | 24 | 76 % |
+| Compare › Skills | 128 | 24 | 81 % |
+| Upgrade › Find better | 277 | 52 | 81 % |
+| Upgrade › Craft | 512 | 42 | 92 % |
+| Prices › Price check | 318 | 67 | 79 % |
+| Prices › Checked in game | 255 | 59 | 77 % |
+| More › Campaign | 419 | 65 | 84 % |
+| More › Loot filter | 264 | 58 | 78 % |
+| More › Army ¹ | 163 | 86 | 47 % |
+| More › Ask AI | 189 | 33 | 83 % |
+| Settings ¹ | 534 | 266 | 50 % |
+| **The eleven pages done here** | **2830** | **505** | **82 %** |
+| All fourteen | 3826 | 1071 | 72 % |
+
+¹ The content of these pages, or most of it (keys, source of the character), was being rewritten on other branches on the same day:
+only the frame around it changed here. Measure them again once everything is merged.
+
+Before the first character is loaded, Home holds 34 words and two buttons.
 
 ## Left to do
 
 - Rank the differences by what each item of the target would bring (finding 6): the engine can already measure an item
-  from its text.
+  from its text, and the branch that reworks the import of builds adds the command that gives it.
 - Players other than the owner have not used it. Watch two of them do the three tasks: compare with a build, find what to
   replace first, find the price of an item.
 - Translations had no native reader.
