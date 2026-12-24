@@ -13,7 +13,7 @@ const NOTHING = { state: "unknown" }; // a currency without a known price
 const NO_UNIQUE = "Uniques cannot be crafted";
 
 /** Creates the page. `invoke` calls a Tauri command. */
-export function createCraft(invoke) {
+export function createCraft(invoke, { go }) {
   let sheet = null;
   let goal = "balanced";
   let source = null; // see item-picker.js
@@ -310,7 +310,8 @@ export function createCraft(invoke) {
     if (!first) {
       // This sentence names a place of the old page: it is said shorter. The others show as they come.
       if (!summary.includes("keep it as it is")) return [empty("close", summary)];
-      return [empty("check", "Keep it as it is", ...(ways.length ? [button("action", "Other ways", () => see("ways"))] : []))];
+      const better = button("action", "Find better", () => go("upgrades", { slot }));
+      return [empty("check", "Keep it as it is", ...(ways.length ? [button("action", "Other ways", () => see("ways"))] : []), ...(slot ? [better] : []))];
     }
     const parts = [
       titled("h2", "craft-title", first),
@@ -472,8 +473,7 @@ export function createCraft(invoke) {
   }
 
   function draw() {
-    const words = GOALS.map(({ id, label }) => ({ id, label, icon: id === "balanced" ? "compare" : id }));
-    renew(goals, segments("What matters most", words, goal, (id) => {
+    renew(goals, segments("What matters most", GOALS, goal, (id) => {
       goal = id;
       if (source) load();
       else draw();

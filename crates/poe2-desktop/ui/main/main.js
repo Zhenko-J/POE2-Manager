@@ -106,7 +106,7 @@ const settings = createSettings(invoke, {
 });
 
 const upgrades = createUpgrades(invoke, { go, onNews: () => home.changed() });
-const craft = createCraft(invoke);
+const craft = createCraft(invoke, { go });
 const stash = createStash(invoke, go);
 const market = createMarket(invoke, () => settings.readPrices());
 const guide = createGuide(invoke);

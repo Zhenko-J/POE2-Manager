@@ -298,4 +298,10 @@ button.cmp-row:hover, button.cmp-row:focus-visible, .cmp-row.selected { border-c
   .rail { width: 80px; padding-inline: var(--s1); }
   .tab { font-size: 11px; }
   .cols, .split, .gear-layout, .army-columns { grid-template-columns: minmax(0, 1fr); }
+  /* The strip of items stays on one line. */
+  .item-picker { flex-wrap: nowrap; padding-inline: var(--s2); gap: var(--s2); }
+  .picker-list { flex-wrap: nowrap; }
+  .item-picker .picker-item, .item-picker .picker-last { width: 34px; height: 34px; }
+  .item-picker .picker-other { flex: 1 1 0; min-width: 0; }
+  .item-picker .picker-paste { min-width: 0; }
 }
