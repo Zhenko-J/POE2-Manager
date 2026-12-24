@@ -16,8 +16,9 @@ const DRAWN: (f32, f32) = (104.0, 4.0);
 const STEPS: [usize; 4] = [3, 6, 12, 24];
 /// Alikeness from which a place is looked at more closely, at each step.
 const PROMISING: [f32; 3] = [0.55, 0.62, 0.0];
-/// Pictures still in the race after the first and the second step.
-const KEPT: [usize; 2] = [40, 8];
+/// Pictures still in the race after the first and the second step. The first tells little of a thin item:
+/// a few pixels a case, and up to half a pixel off, put a hundred others before it.
+const KEPT: [usize; 2] = [300, 8];
 /// Pictures placed to a part of a pixel, after the last step.
 const FINALISTS: usize = 3;
 /// Alikeness from which a picture is said to be there.
@@ -30,8 +31,9 @@ const UNDER_NUMBER: f32 = 0.05;
 const AROUND: f32 = 0.15;
 /// What the game draws under an item, about.
 const GROUND: [f32; 3] = [10.0, 10.0, 30.0];
-/// Under this spread of colours, there is no item at all.
-const FLAT: f32 = 12.0;
+/// Under this spread of colours, there is no item at all, at each step. A thin dark item nearly fades away in the
+/// few pixels of the first.
+const FLAT: [f32; 3] = [10.0, 12.0, 12.0];
 
 /// A picture to look for.
 #[derive(Debug, Clone)]
@@ -73,6 +75,7 @@ struct Template {
     shape: Vec<f32>,
     weights: Vec<f32>,
     total: f32,
+    flat: f32,
 }
 
 struct Pattern {
@@ -125,7 +128,10 @@ impl Finder {
                     first,
                     templates: STEPS[first..first + 3]
                         .iter()
-                        .map(|step| Template::new(&one.picture, cases, *step, &hidden))
+                        .zip(FLAT)
+                        .map(|(step, flat)| {
+                            Template::new(&one.picture, cases, *step, flat, &hidden)
+                        })
                         .collect(),
                 }
             })
@@ -298,6 +304,7 @@ impl Template {
         picture: &Picture,
         cases: (usize, usize),
         step: usize,
+        flat: f32,
         hidden: &impl Fn(f32, f32) -> bool,
     ) -> Self {
         let (width, height) = (cases.0 * step, cases.1 * step);
@@ -369,6 +376,7 @@ impl Template {
             shape,
             weights,
             total,
+            flat,
         }
     }
 
@@ -395,7 +403,7 @@ impl Template {
         }
         let spread = square - sum * sum / self.total;
         // Nearly one colour: anything would look alike.
-        if spread < self.total * FLAT * FLAT {
+        if spread < self.total * self.flat * self.flat {
             return Some(0.0);
         }
         Some(product / spread.sqrt())
@@ -643,6 +651,49 @@ mod tests {
         let found = Finder::new(&[tall]).find(&screen, 1.0);
 
         assert_eq!(found.iter().map(|one| one.id).collect::<Vec<_>>(), [40]);
+    }
+
+    /// Two thin dark strokes that cross: next to nothing in the few pixels of the first step.
+    fn thin(id: usize) -> Known {
+        let mut picture = drawn(id, (1, 1));
+        for y in 0..picture.height {
+            for x in 0..picture.width {
+                let near = |a: usize, b: usize| a.abs_diff(b) < 6;
+                let stroke = (20..88).contains(&x) && (near(x, y) || near(x + y, 108));
+                let pixel = if stroke { [70, 62, 58, 255] } else { [0; 4] };
+                picture.rgba[(y * picture.width + x) * 4..][..4].copy_from_slice(&pixel);
+            }
+        }
+        Known {
+            id,
+            cases: (1, 1),
+            picture,
+        }
+    }
+
+    #[test]
+    fn find_does_not_lose_a_thin_dark_item_among_many() {
+        let mut known = known(200);
+        known.push(thin(200));
+        let finder = Finder::new(&known);
+        let case = Finder::case(1080);
+        for step in 0..6 {
+            let mut screen = dark(400, 1080);
+            put(
+                &mut screen,
+                &known[200].picture,
+                (100 + step * 3, 400 + step * 5),
+                case,
+            );
+
+            let found = finder.find(&screen, 1.0);
+
+            assert_eq!(
+                found.iter().map(|one| one.id).collect::<Vec<_>>(),
+                [200],
+                "{step}"
+            );
+        }
     }
 
     #[test]
