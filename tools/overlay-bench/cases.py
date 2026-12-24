@@ -698,10 +698,13 @@ def compare(placed, labels, values, divine, case_side):
             missed.append(one.name)
             continue
         left_over.remove(near[0])
+        if "×?" in near[0]["text"]:  # the price of one, and that their number was not read
+            missed.append(f"{one.name} ×{one.count}: {near[0]['text']}")
+            continue
         truth = values[one.name] * one.count
         said = amounts(near[0]["text"], divine)
         # Two readings of the prices can be a few minutes apart, and a label is rounded.
-        good = said and min(said) * 0.9 - 0.06 <= truth <= max(said) * 1.1 + 0.06 and "×?" not in near[0]["text"]
+        good = said and min(said) * 0.9 - 0.06 <= truth <= max(said) * 1.1 + 0.06
         (right if good else wrong).append(f"{one.name} ×{one.count}: {near[0]['text']} for {truth:.2f} ex")
     return right, wrong, missed, [label["text"] for label in left_over]
 
