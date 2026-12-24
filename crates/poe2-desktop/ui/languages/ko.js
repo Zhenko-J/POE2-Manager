@@ -1143,7 +1143,7 @@ export default {
   "Reading this item…": "이 아이템을 읽는 중…",
   "What matters": "중요한 항목",
   "Tick what matters, then search": "중요한 항목을 체크한 뒤 검색하세요",
-  "Also those that miss one": "하나가 없는 것도 포함",
+  "Also those missing one mod": "속성 하나가 없는 것도 포함",
   "The {0#} cheapest of {1#} like yours": "비슷한 매물 {1}개 중 최저가 {0}개",
   "1 offer like yours": "비슷한 매물 1개",
   "{0#} offers like yours": "비슷한 매물 {0}개",
@@ -1223,5 +1223,7 @@ export default {
   "Close the game first": "먼저 게임을 종료하세요",
   "Come back here": "여기로 돌아오세요",
   "No passive tree to compare": "비교할 패시브 트리가 없습니다",
-  "failed": "실패"
+  "failed": "실패",
+  "The price shows over the game": "가격은 게임 위에 표시됩니다",
+  "Total": "합계"
 };

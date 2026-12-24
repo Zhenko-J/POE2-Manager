@@ -1143,7 +1143,7 @@ export default {
   "Reading this item…": "جارٍ قراءة هذا العنصر…",
   "What matters": "ما يهمك",
   "Tick what matters, then search": "حدّد ما يهمك ثم ابحث",
-  "Also those that miss one": "وما تنقصه خاصية واحدة أيضًا",
+  "Also those missing one mod": "وما تنقصه خاصية واحدة أيضًا",
   "The {0#} cheapest of {1#} like yours": "الأرخص مما يشبه عنصرك: {0} من {1}",
   "1 offer like yours": "عرض واحد يشبه عنصرك",
   "{0#} offers like yours": "العروض التي تشبه عنصرك: {0}",
@@ -1223,5 +1223,7 @@ export default {
   "Close the game first": "أغلق اللعبة أولًا",
   "Come back here": "عُد إلى هنا",
   "No passive tree to compare": "لا توجد شجرة مهارات سلبية للمقارنة",
-  "failed": "فشل"
+  "failed": "فشل",
+  "The price shows over the game": "يظهر السعر فوق اللعبة",
+  "Total": "الإجمالي"
 };

@@ -1143,7 +1143,7 @@ export default {
   "Reading this item…": "กำลังอ่านไอเทมนี้…",
   "What matters": "สิ่งที่สำคัญ",
   "Tick what matters, then search": "ทำเครื่องหมายสิ่งที่สำคัญ แล้วค้นหา",
-  "Also those that miss one": "รวมชิ้นที่ขาดหนึ่งอย่างด้วย",
+  "Also those missing one mod": "รวมชิ้นที่ขาดม็อดหนึ่งตัวด้วย",
   "The {0#} cheapest of {1#} like yours": "ถูกที่สุด {0} จาก {1} ชิ้นที่คล้ายของคุณ",
   "1 offer like yours": "มีของคล้ายกันวางขาย 1 ชิ้น",
   "{0#} offers like yours": "มีของคล้ายกันวางขาย {0} ชิ้น",
@@ -1223,5 +1223,7 @@ export default {
   "Close the game first": "ปิดเกมก่อน",
   "Come back here": "กลับมาที่นี่",
   "No passive tree to compare": "ไม่มีผังพาสซีฟให้เปรียบเทียบ",
-  "failed": "ล้มเหลว"
+  "failed": "ล้มเหลว",
+  "The price shows over the game": "ราคาจะแสดงเหนือเกม",
+  "Total": "รวม"
 };

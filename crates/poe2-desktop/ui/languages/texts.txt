@@ -1142,7 +1142,7 @@ In the game: hover the item and press Ctrl+Alt+C. Here: Ctrl+V.
 Reading this item…
 What matters
 Tick what matters, then search
-Also those that miss one
+Also those missing one mod
 The {0#} cheapest of {1#} like yours
 1 offer like yours
 {0#} offers like yours
@@ -1223,3 +1223,5 @@ Close the game first
 Come back here
 No passive tree to compare
 failed
+The price shows over the game
+Total

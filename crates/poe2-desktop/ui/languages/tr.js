@@ -1143,7 +1143,7 @@ export default {
   "Reading this item…": "Bu eşya okunuyor…",
   "What matters": "Önemli olanlar",
   "Tick what matters, then search": "Önemli olanı işaretle, sonra ara",
-  "Also those that miss one": "Biri eksik olanlar da",
+  "Also those missing one mod": "Bir değiştiricisi eksik olanlar da",
   "The {0#} cheapest of {1#} like yours": "{1} benzer ilandan en ucuz {0} tanesi",
   "1 offer like yours": "1 benzer ilan",
   "{0#} offers like yours": "{0} benzer ilan",
@@ -1223,5 +1223,7 @@ export default {
   "Close the game first": "Önce oyunu kapat",
   "Come back here": "Buraya geri dön",
   "No passive tree to compare": "Karşılaştırılacak pasif ağacı yok",
-  "failed": "başarısız"
+  "failed": "başarısız",
+  "The price shows over the game": "Fiyat oyunun üzerinde görünür",
+  "Total": "Toplam"
 };

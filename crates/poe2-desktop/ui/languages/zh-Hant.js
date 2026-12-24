@@ -1143,7 +1143,7 @@ export default {
   "Reading this item…": "正在讀取這件物品…",
   "What matters": "重視什麼",
   "Tick what matters, then search": "勾選重要的詞綴，再搜尋",
-  "Also those that miss one": "也顯示缺一條的",
+  "Also those missing one mod": "也顯示缺一條詞綴的",
   "The {0#} cheapest of {1#} like yours": "{1} 件類似物品中最便宜的 {0} 件",
   "1 offer like yours": "1 件類似物品在售",
   "{0#} offers like yours": "{0} 件類似物品在售",
@@ -1223,5 +1223,7 @@ export default {
   "Close the game first": "請先關閉遊戲",
   "Come back here": "回到這裡",
   "No passive tree to compare": "沒有可比較的天賦樹",
-  "failed": "失敗"
+  "failed": "失敗",
+  "The price shows over the game": "價格會顯示在遊戲上方",
+  "Total": "總計"
 };

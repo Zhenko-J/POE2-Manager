@@ -315,7 +315,7 @@ export function createMarket(invoke, onOption) {
       choice.mayMiss = on;
       choiceChanged();
     });
-    spare.replaceChildren(box, el("span", "", "Also those that miss one"));
+    spare.replaceChildren(box, el("span", "", "Also those missing one mod"));
     parts.push(spare);
     if (unmatched) parts.push(el("p", "muted small", `Mods the trade site cannot search: ${unmatched}`));
     lines.replaceChildren(...parts);
@@ -509,7 +509,7 @@ export function createMarket(invoke, onOption) {
   const ways = () => el(
     "div", "market-ways",
     el("div", "market-way", icon("gear"), el("h2", "", "Something you wear"), el("p", "", "Pick it above")),
-    el("div", "market-way", icon("bag"), el("h2", "", "Something in your stash"), el("p", "", el("span", "", "In the game, hover it and press"), " ", keyCap("check"))),
+    el("div", "market-way", icon("bag"), el("h2", "", "Something in your stash"), el("p", "", el("span", "", "In the game, hover it and press"), " ", keyCap("check")), el("p", "muted small", "The price shows over the game")),
   );
 
   function draw() {

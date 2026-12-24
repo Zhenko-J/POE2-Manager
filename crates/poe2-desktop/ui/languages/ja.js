@@ -1143,7 +1143,7 @@ export default {
   "Reading this item…": "このアイテムを読み込み中…",
   "What matters": "重要な項目",
   "Tick what matters, then search": "重要な項目にチェックを入れて検索してください",
-  "Also those that miss one": "1つ欠けているものも含める",
+  "Also those missing one mod": "モッドが1つ欠けているものも含める",
   "The {0#} cheapest of {1#} like yours": "似た出品{1}件のうち最安の{0}件",
   "1 offer like yours": "似た出品1件",
   "{0#} offers like yours": "似た出品{0}件",
@@ -1223,5 +1223,7 @@ export default {
   "Close the game first": "先にゲームを閉じてください",
   "Come back here": "ここに戻る",
   "No passive tree to compare": "比較できるパッシブツリーがありません",
-  "failed": "失敗"
+  "failed": "失敗",
+  "The price shows over the game": "価格はゲームの上に表示されます",
+  "Total": "合計"
 };

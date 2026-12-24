@@ -167,7 +167,7 @@ export function createStash(invoke, go) {
     toggle.checked = saving;
     const sum = total(entries);
     const parts = [];
-    if (sum) parts.push(el("strong", "stash-value", ...money(sum)));
+    if (sum) parts.push(el("span", "muted small", "Total"), el("strong", "stash-value", ...money(sum)));
     const known = entries.filter((item) => item.price).length;
     const all = entries.length === 1 ? "1 item" : `${entries.length} items`;
     // The sum leaves out the items without a price: never said to be the worth of all of them.

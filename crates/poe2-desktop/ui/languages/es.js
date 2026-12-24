@@ -1143,7 +1143,7 @@ export default {
   "Reading this item…": "Leyendo este objeto…",
   "What matters": "Lo que importa",
   "Tick what matters, then search": "Marca lo que importa y busca",
-  "Also those that miss one": "También si falta una",
+  "Also those missing one mod": "También los que no tienen uno de los mods",
   "The {0#} cheapest of {1#} like yours": "Los {0} más baratos de {1} similares",
   "1 offer like yours": "1 anuncio similar",
   "{0#} offers like yours": "{0} anuncios similares",
@@ -1223,5 +1223,7 @@ export default {
   "Close the game first": "Cierra antes el juego",
   "Come back here": "Vuelve aquí",
   "No passive tree to compare": "No hay árbol de pasivas que comparar",
-  "failed": "fallo"
+  "failed": "fallo",
+  "The price shows over the game": "El precio aparece sobre el juego",
+  "Total": "Total"
 };

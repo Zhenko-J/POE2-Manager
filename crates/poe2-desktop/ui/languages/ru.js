@@ -1143,7 +1143,7 @@ export default {
   "Reading this item…": "Чтение предмета…",
   "What matters": "Что важно",
   "Tick what matters, then search": "Отметьте важное, затем ищите",
-  "Also those that miss one": "И те, где одного не хватает",
+  "Also those missing one mod": "И те, где не хватает одного свойства",
   "The {0#} cheapest of {1#} like yours": "Самые дешёвые: {0} из {1} похожих",
   "1 offer like yours": "1 похожее предложение",
   "{0#} offers like yours": "Похожих предложений: {0}",
@@ -1223,5 +1223,7 @@ export default {
   "Close the game first": "Сначала закройте игру",
   "Come back here": "Вернитесь сюда",
   "No passive tree to compare": "Нет дерева пассивных умений для сравнения",
-  "failed": "не удалось"
+  "failed": "не удалось",
+  "The price shows over the game": "Цена появится поверх игры",
+  "Total": "Всего"
 };
