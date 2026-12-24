@@ -74,7 +74,8 @@ export function rawText(item) {
 /** What PoB2 writes about an item; its `Unique ID` only names one copy of it. */
 const said = (item) => item.raw.split("\n").map((line) => line.trim()).filter((line) => line && !line.startsWith("Unique ID:")).join("\n");
 
-const isSame = (one, other) => one.name === other.name && one.base_name === other.base_name && said(one) === said(other);
+/** Whether two items are the same, down to their numbers. */
+export const isSame = (one, other) => one.name === other.name && one.base_name === other.base_name && said(one) === said(other);
 
 /** What the player still has to do in a slot, as on the page of the differences (compare.rs). */
 function markOf({ mine, theirs }) {

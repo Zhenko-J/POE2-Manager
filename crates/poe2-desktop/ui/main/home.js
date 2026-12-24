@@ -4,6 +4,7 @@
 
 import { button, el, empty, failed, gain, loading, note, renew, swap } from "./dom.js";
 import { icon } from "./icons.js";
+import { isSame } from "./items.js";
 import { itemNames, picture } from "./pictures.js";
 import { renderVersus } from "./versus.js";
 
@@ -38,7 +39,7 @@ export function createHome(invoke, { go, openSource, openTarget, targetItem, upg
   function targetLine(slot, item) {
     const wanted = targetItem(slot);
     if (!wanted) return [];
-    if (wanted.name === item?.name) return [el("span", "next-target muted small", icon("target"), el("span", "", "Same as the target"))];
+    if (item && isSame(item, wanted)) return [el("span", "next-target muted small", icon("target"), el("span", "", "Same as the target"))];
     return [el("span", "next-target small", icon("target"), el("span", "muted", "Target:"), el("span", wanted.rarity, el("span", "slot-item", shortName(wanted))))];
   }
 

@@ -5,6 +5,7 @@
 
 import { button, change, el, empty, failed, gain, help, loading, modCell, segments, swap, tip } from "./dom.js";
 import { icon } from "./icons.js";
+import { isSame } from "./items.js";
 import { itemNames, picture } from "./pictures.js";
 
 /** What the player can want most, for every tab that ranks by it. */
@@ -176,7 +177,7 @@ export function createUpgrades(invoke, { go, targetItem, onNews }) {
   function targetOf(slot, item) {
     const wanted = targetItem(slot);
     if (!wanted) return [];
-    if (wanted.name === item?.name) return [el("span", "upgrades-target muted small", icon("target"), el("span", "", "Same as the target"))];
+    if (item && isSame(item, wanted)) return [el("span", "upgrades-target muted small", icon("target"), el("span", "", "Same as the target"))];
     return [el("span", "upgrades-target small", icon("target"), el("span", "muted", "Target:"), el("span", wanted.rarity, el("span", "slot-item", wanted.name.split(",")[0])))];
   }
 
