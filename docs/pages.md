@@ -37,7 +37,10 @@ in the game: press the key of the prices, move the mouse over your items.
 - *All* is one list of everything: what beats what you wear first, then by price.
 - The filter looks into every tab at once: each tab says how many items match, the others fade in the grid.
 - *Place unknown* holds the items checked with the key, and those of a list made before the tabs were known.
-- The sums only count the items with a price, and these are asking prices, not sales.
+- The sums only count the items with a price, and these are asking prices, not sales. "…" on an item: its price is on its way.
+- *Price rare items* turns on *Price on hover*, off until you accept its notice: in the stash mode, resting the mouse on an item
+  then searches its price on the trade site by itself, never with your account. Grinding Gear Games has not approved it: the
+  site can block you for a while, and your account could be sanctioned.
 - Under the grid: the text for the search box of the game's stash.
 - At the bottom: take one tab out of the list, or empty it. Nothing moves in the game.
 

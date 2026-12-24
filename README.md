@@ -72,7 +72,8 @@ could be, with its effect and its price. [What each page does](docs/pages.md).
 - **No telemetry**, no account, no access to the memory of the game.
 - **Prices** come from [poe.ninja](https://poe.ninja). *Price search on the trade site*, for magic and rare items, is off
   until you turn it on: the site has no official price service and Grinding Gear Games has not approved this access. One
-  search per key press or click, never by itself.
+  search per key press or click. *Price on hover, in the stash mode* is a second option, off too: it searches by itself when
+  the mouse rests on an item, and could get an account sanctioned. Neither uses your account.
 - **AI**: nothing is sent before you press *Ask*.
 
 ## Develop

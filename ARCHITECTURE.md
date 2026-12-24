@@ -367,8 +367,9 @@ A tab without a grid (`columns` 0) is drawn from the data alone, no tab is known
 null, and an item whose middle is in a slot takes its place; `pages` (`id, name, read`) are the parts the game shows one at a
 time, `page` saying which one a place is in. Everything is optional: an item without a place goes in a row under the drawing.
 Many `stash-updated` in a row make one reading, and a node is made again only when its item changed. A list without any tab, as
-saved before them, is drawn as one list. `prices.js` and `stash.js` are ready for a price searched on hover, with a notice of its own; the app
-does not do it, and the page says nothing of it while `get_price_settings` has no `hover_search`.
+saved before them, is drawn as one list. *Price on hover* (`hover_search`, ADR-0022) is an option of its own beside
+`trade_search`: `prices.js` and `stash.js` show its notice before it is turned on, and an item whose price is being searched
+is `waiting`.
 
 **Upgrades (R2).** `upgrades.js` asks for one slot at a time (`get_slot_upgrades`, `Request::Upgrades`), so a copied
 item never waits for the whole gear (under a second per slot). `poe2_slot_upgrades` in `helpers.lua` drives PoB2's own
