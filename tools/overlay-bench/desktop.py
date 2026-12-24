@@ -154,6 +154,8 @@ declare(
     ("EnumWindows", w.BOOL, ENUMPROC, w.LPARAM),
     ("MonitorFromPoint", w.HMONITOR, w.POINT, w.DWORD),
     ("GetMonitorInfoW", w.BOOL, w.HMONITOR, ctypes.POINTER(MONITORINFO)),
+    ("CreateWindowExW", w.HWND, w.DWORD, w.LPCWSTR, w.LPCWSTR, w.DWORD, *[ctypes.c_int] * 4, w.HWND, w.HMENU, w.HINSTANCE, w.LPVOID),
+    ("DestroyWindow", w.BOOL, w.HWND),
     ("OpenClipboard", w.BOOL, w.HWND),
     ("CloseClipboard", w.BOOL),
     ("EmptyClipboard", w.BOOL),
@@ -462,6 +464,8 @@ def screenshot(rect, path=None):
 NOT_MEMORY = {2, 3, 9, 14, 0x80, 0x82, 0x83, 0x8E}
 # They point to a program that may be gone: nothing could be read through them.
 NOT_KEPT = {"DataObject", "Ole Private Data"}
+# Parent of the windows that only receive messages.
+ONLY_FOR_MESSAGES = w.HWND(-3)
 
 
 @contextmanager
@@ -476,6 +480,22 @@ def open_clipboard(owner=None, tries=20):
         yield
     finally:
         user32.CloseClipboard()
+
+
+@contextmanager
+def own_clipboard():
+    """The clipboard, opened for a window of ours that nobody sees.
+
+    Opened for no window, Windows lets another program open it meanwhile, and nothing can be put on it.
+    """
+    window = user32.CreateWindowExW(0, "STATIC", None, 0, 0, 0, 0, 0, ONLY_FOR_MESSAGES, None, None, None)
+    if not window:
+        raise windows_error()
+    try:
+        with open_clipboard(window, tries=100):
+            yield
+    finally:
+        user32.DestroyWindow(window)  # what it put on the clipboard stays
 
 
 def put_on_clipboard(kind, data):
@@ -500,7 +520,7 @@ class ClipboardCopy:
 
     def __init__(self):
         self._formats = []
-        with open_clipboard():
+        with own_clipboard():
             kind = user32.EnumClipboardFormats(0)
             while kind:
                 self._keep(kind)
@@ -522,7 +542,7 @@ class ClipboardCopy:
     def restore(self):
         if clipboard_sequence() == self._sequence:
             return
-        with open_clipboard():
+        with own_clipboard():
             user32.EmptyClipboard()
             for kind, data in self._formats:
                 put_on_clipboard(kind, data)
