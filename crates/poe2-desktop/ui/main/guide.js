@@ -12,7 +12,7 @@ const GIVES = [
 /** All of it is shown before the player agrees: what is read, kept, ignored and sent. */
 const CONSENT = [
   ["search", "Reads the game's log on this computer: logs\\Client.txt"],
-  ["check", "Keeps areas entered, logins and bonuses received, with dates"],
+  ["check", "Keeps areas entered, connections to the game and bonuses received, with dates"],
   ["close", "Ignores chat and character names, in the same file"],
   ["survival", "Sends nothing, online or to the game"],
 ];
@@ -111,7 +111,8 @@ export function createGuide(invoke) {
   let latest = 0;
   let shownAct = null; // the act whose areas are listed
   let settingsOpen = false;
-  let olderOpen = false;
+  let olderOpen = null; // null: the player did not choose
+  let doubts = new Set(); // bonuses that may be the ones already taken
   const ticked = new Set(); // ticked in the list during this visit: a wrong click can be undone there
 
   // --- Log of the game: one field for good, so that nothing interrupts who types in it ---
@@ -163,6 +164,21 @@ export function createGuide(invoke) {
 
   // --- A bonus ---
 
+  /**
+   * Where the points of unknown origin can come from: the areas visited, and those from before the
+   * log when that is not enough. The player ticks: a box ticked by hand before the points were
+   * used leaves `unplaced` too high, and a wrong tick would hide a bonus that is really missed.
+   */
+  function doubtful() {
+    const { here, left, unplaced, acts } = answer.guide;
+    if (!unplaced) return new Set();
+    const open = (bonuses) => bonuses.filter((bonus) => bonus.points && !bonus.taken).map((bonus) => bonus.id);
+    const been = new Set(open([...left, ...(here?.bonuses ?? [])]));
+    if (been.size > unplaced) return been;
+    const before = acts.flatMap((one) => one.areas).filter((area) => area.reach === "unknown");
+    return new Set([...been, ...open(before.flatMap((area) => area.bonuses))]);
+  }
+
   /** A bonus with its box. `list`: where it is shown; `where`: the words after what it gives. */
   function bonusRow(bonus, list, where) {
     const box = el("input");
@@ -175,7 +191,12 @@ export function createGuide(invoke) {
     });
     const words = [...where];
     if (bonus.in_town) words.push(el("span", "", "reward in town"));
-    return el("label", bonus.taken ? "guide-bonus taken" : "guide-bonus", box, kindIcon(bonus), el("span", "", gives(bonus), line("muted small", words)));
+    const node = el("label", bonus.taken ? "guide-bonus taken" : "guide-bonus", box, kindIcon(bonus), el("span", "", gives(bonus), ...(words.length ? [line("muted small", words)] : [])));
+    if (list !== "act" && doubts.has(bonus.id)) {
+      node.classList.add("guide-doubt");
+      node.append(el("span", "tag gap", "taken?"));
+    }
+    return node;
   }
 
   const who = (bonus) => game("span", "", bonus.who);
@@ -198,7 +219,7 @@ export function createGuide(invoke) {
   }
 
   function step(quest) {
-    return el("div", "guide-step", icon("target"), el("span", "", game("span", "", quest.step), " ", game("span", "muted small", quest.name)));
+    return el("div", "guide-step", icon("target"), el("span", "", game("span", "", quest.step), " ", el("span", "muted small", "Quest:", " ", game("span", "", quest.name))));
   }
 
   function hereStop() {
@@ -208,8 +229,12 @@ export function createGuide(invoke) {
     const bonuses = here.town ? left.filter((bonus) => bonus.in_town && names.has(bonus.area)) : here.bonuses;
     const about = [el("span", "guide-act-now", `Act ${act}`)];
     if (!here.town) about.push(el("span", "", `Area level ${here.level}`));
-    if (here.optional) about.push(el("span", "", "optional"));
-    return el("div", "guide-stop here", line("muted", about), game("h2", "guide-name", here.name), ...here.quests.map(step), ...bonuses.map((bonus) => bonusRow(bonus, "here", [who(bonus)])));
+    const name = el("div", "row", game("h2", "guide-name", here.name));
+    if (here.optional) name.append(el("span", "tag muted", "optional"));
+    // The name of a quest is already said just above.
+    const quests = new Set(here.quests.map((quest) => quest.name));
+    const rows = bonuses.map((bonus) => bonusRow(bonus, "here", quests.has(bonus.who) ? [] : [who(bonus)]));
+    return el("div", "guide-stop here", line("muted", about), name, ...here.quests.map(step), ...rows);
   }
 
   /** An area to go to: what to do there, and what it gives. */
@@ -268,8 +293,9 @@ export function createGuide(invoke) {
     });
     if (!reasons.size) return [];
     const node = fold(`${reasons.size} more to check`, actLists(groups, "older", (bonus) => [...areaAndWho(bonus), el("span", "gap", reasons.get(bonus.id))]));
-    node.open = olderOpen;
-    node.addEventListener("toggle", () => { olderOpen = node.open; });
+    const asked = [...reasons.keys()].some((id) => doubts.has(id));
+    node.open = olderOpen ?? asked;
+    node.addEventListener("toggle", () => { if (olderOpen !== null || node.open !== asked) olderOpen = node.open; });
     return [node];
   }
 
@@ -282,9 +308,10 @@ export function createGuide(invoke) {
       ? el("h2", "panel-title", el("span", "", "Missed bonuses"), el("span", "guide-count", String(left.length)), about)
       : el("h2", "panel-title guide-none", icon("check"), el("span", "", "No bonus missed"), about);
     const head = el("div", "guide-head", title);
-    if (unplaced) {
-      const text = unplaced === 1 ? "Tick the weapon set bonus you already took" : `Tick the ${unplaced} weapon set bonuses you already took`;
-      head.append(el("div", "gap row", icon("warning"), el("span", "", text), help("The game's log says that you received these points, not where.")));
+    if (doubts.size) {
+      const some = unplaced === 1 ? `1 of these ${doubts.size} is taken: tick which` : `${unplaced} of these ${doubts.size} are taken: tick which`;
+      const text = doubts.size > unplaced ? some : "Tick those you already took";
+      head.append(el("div", "guide-doubt gap row", icon("warning"), el("span", "", text), help("The game's log says that you received these points, not where.")));
     }
     const node = el("section", "panel", head);
     if (groups.length) node.append(actLists(groups, "missed", areaAndWho));
@@ -414,6 +441,7 @@ export function createGuide(invoke) {
     const scroller = root.parentElement;
     const top = scroller?.scrollTop;
     const { on, found, guide, panel, place } = answer;
+    doubts = doubtful();
     const lost = on && (!found || Boolean(answer.problem));
     const known = on && guide.runs.length > 0;
     fill("alert", [problem, lost, answer.problem], () => [...(problem ? [el("p", "status error", problem)] : []), ...(lost ? [el("section", "panel", lostLog())] : [])]);

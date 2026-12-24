@@ -26,7 +26,8 @@
 .guide-next + .guide-next { margin-top: var(--s1); padding-top: var(--s2); border-top: 1px solid var(--border); }
 .guide-main { font-size: 18px; font-weight: 600; }
 .guide-side { font-weight: 600; }
-.guide-who { position: absolute; top: var(--s1); inset-inline-end: var(--s2); font-size: 12px; background: var(--panel); }
+.guide-who { position: absolute; top: var(--s1); inset-inline-end: var(--s2); font-size: 12px; }
+.guide-way > .action.guide-who { background: var(--panel); } /* over the dotted line */
 .guide-away { position: relative; display: flex; align-items: center; gap: var(--s3); }
 .guide-away > .icon { width: 22px; height: 22px; color: var(--accent); }
 .guide-away > .row { flex: 1; gap: var(--s1) var(--s3); }
@@ -37,6 +38,11 @@
 .guide-bonus:hover { background: var(--panel-2); }
 .guide-bonus > input { flex: none; width: 16px; height: 16px; margin: 2px 0 0; }
 .guide-bonus.taken { opacity: 0.6; }
+/* The question and the bonuses it is about: the same amber mark. */
+.guide-doubt { padding: var(--s1) var(--s2); border-inline-start: 3px solid var(--warning); border-radius: var(--r-small); background: #2a2210; }
+.guide-bonus.guide-doubt { margin-bottom: 2px; padding-inline-start: calc(var(--s2) - 3px); }
+.guide-bonus.guide-doubt:hover { background: #3a2c12; }
+.guide-bonus > .tag { flex: none; margin-inline-start: auto; }
 .guide-kind { margin-top: 1px; }
 .guide-gives { display: block; color: var(--positive); font-weight: 600; }
 .guide-gives .muted { font-weight: 400; }
