@@ -11,7 +11,6 @@
 )]
 
 use std::{
-    collections::HashSet,
     sync::{
         Arc, Mutex, PoisonError,
         atomic::{AtomicBool, AtomicU64, Ordering},
@@ -22,7 +21,7 @@ use std::{
 };
 
 use poe2_assistant::market::{PriceLine, PriceState};
-use poe2_screen::{Area, Picture, StashGrid, same_look};
+use poe2_screen::{Area, Picture, StashGrid, is_on_grey, same_look};
 use tauri::{AppHandle, Emitter as _, Manager as _};
 
 use crate::{
@@ -38,10 +37,11 @@ use crate::{
     slot::Slot,
     stash::{SavedPrice, Source, StashItem, StashStore, Under, unix_now},
     stash_look::{
-        Look, NamedTab, PanelAnswer, Sight, Target, cut, item_from, read_target, stash_side,
+        Look, NamedTab, PanelAnswer, Places, Sight, Target, cut, item_from, read_target, stash_side,
     },
     stash_tabs::{SeenPlace, SeenTab, Spot},
     stash_watch::{Heading, Read, TabWatch},
+    tab_layouts::Form,
     win::{self, Frame, Moves},
 };
 
@@ -216,23 +216,26 @@ struct Tab {
     id: Option<String>,
     /// Something changed since it was recorded.
     to_record: bool,
+    /// The names of the tabs were in plain sight, as they were, since the last click or key.
+    is_settled: bool,
     /// Items read while nothing said which tab was in front, with their drawing: they are recorded
-    /// once the same drawing is seen at the same place.
-    waiting: Vec<(Spot, Vec<u8>, StashItem)>,
+    /// once the same drawing is seen at the same place. `None`: nothing says where the places of the tab are.
+    waiting: Vec<(Option<Spot>, Vec<u8>, StashItem)>,
     /// What the app has of it, and where something unknown stands.
     saved: Vec<StashItem>,
     unknown: Vec<Spot>,
 }
 
 impl Tab {
-    fn new(side: usize) -> Self {
+    fn new(form: Form) -> Self {
         Self {
-            watch: TabWatch::new(side),
+            watch: TabWatch::new(form),
             heading: None,
             unclear: None,
             name: None,
             id: None,
             to_record: true,
+            is_settled: false,
             waiting: Vec::new(),
             saved: Vec::new(),
             unknown: Vec::new(),
@@ -249,6 +252,8 @@ impl Tab {
     fn is_surely(&self, now: &Look) -> bool {
         let is_hidden = |known: &Heading| !known.differs(&now.heading);
         self.is_in_front(now)
+            // Nothing else tells one of these tabs from another.
+            || self.watch.form().is_free() && self.is_settled
             || self.heading.is_some()
                 && now.hovered.is_some()
                 && self.unclear.as_ref().is_some_and(is_hidden)
@@ -264,11 +269,11 @@ impl Tab {
     }
 
     /// Another tab came in front.
-    fn next(&mut self, side: usize) {
+    fn next(&mut self, form: Form) {
         let waiting = std::mem::take(&mut self.waiting);
         *self = Self {
             waiting,
-            ..Self::new(side)
+            ..Self::new(form)
         };
     }
 
@@ -458,7 +463,7 @@ impl Eyes {
             }
         };
         if self.picture.as_ref() != Some(&picture) {
-            self.whole = Look::of(&picture);
+            self.whole = Look::of(&picture, self.whole.as_ref());
         }
         let now = self.whole.clone().map(|look| look.without_held(cursor));
         self.follow_tab(now.as_ref(), cursor);
@@ -494,11 +499,12 @@ impl Eyes {
         // The next tab can have the same drawing at the same place.
         tab.waiting.clear();
         tab.to_record = true;
+        tab.is_settled = false;
         self.others_moved = true;
         if let Some(cursor) = cursor {
             // It is in the hand of the player, or on its way.
             self.others.retain(|item| !item.label.holds(cursor));
-            if tab.watch.side() == 0 {
+            if tab.watch.form().is_free() {
                 let is_there = |item: &Priced| item.label.holds(cursor);
                 tab.watch.items.retain(|(_, item)| !is_there(item));
             }
@@ -523,21 +529,22 @@ impl Eyes {
         let is_calm = self
             .look
             .as_ref()
-            .is_some_and(|before| before.side == now.side && !before.heading.differs(&now.heading));
+            .is_some_and(|before| before.form == now.form && !before.heading.differs(&now.heading));
         let is_other = self
             .tab
             .as_ref()
-            .is_none_or(|tab| tab.watch.side() != now.side);
+            .is_none_or(|tab| tab.watch.form() != now.form);
         // A panel can hide the grid for a moment: a tab without a grid is one only when nothing is
         // under the mouse.
-        let is_hidden = now.side == 0 && self.is_over_stash(cursor) && self.tab.is_some();
+        let is_hidden = now.form.is_free() && self.is_over_stash(cursor) && self.tab.is_some();
         if is_other && is_calm && !is_hidden {
-            self.tab = Some(Tab::new(now.side));
+            self.tab = Some(Tab::new(now.form));
             self.hover = None;
         }
         if let Some(tab) = &mut self.tab
-            && tab.watch.side() == now.side
+            && tab.watch.form() == now.form
         {
+            tab.is_settled |= is_calm && tab.is_in_front(now);
             tab.to_record |= tab.watch.look(&now.cells);
         }
     }
@@ -595,7 +602,7 @@ impl Eyes {
                         None => tab.unclear.is_none(),
                     };
                     if !is_same || tab.watch.changes > 0 {
-                        tab.next(now.side);
+                        tab.next(now.form);
                         self.hover = None;
                     }
                     tab.watch.named();
@@ -653,18 +660,26 @@ impl Eyes {
             return;
         };
         // The player went to another tab meanwhile.
-        if look.side != tab.watch.side() || look.heading_is_other(now) || !tab.owns(&look, now) {
+        if look.form != tab.watch.form() || look.heading_is_other(now) || !tab.owns(&look, now) {
             tab.watch.refuse();
             return;
         }
         let panel = StashGrid::part(size.0, size.1);
         let panel = panel.top as f32..(panel.top + panel.height) as f32;
+        // What a tab shown part after part holds has no price there: a picture found in it is a mistake.
+        let is_in_parts = look
+            .known
+            .is_some_and(|(layout, _)| !layout.pages.is_empty());
         let items: Vec<Read> = tab_items
             .into_iter()
             .map(|item| (look.spot(&item.label), item))
-            // Below the tab are the flasks of the player.
-            .filter(|(spot, item)| {
-                spot.is_some() || look.side == 0 && panel.contains(&item.label.middle().1)
+            .filter(|(spot, item)| match spot {
+                Some(spot) => look.takes(*spot, item.name.as_deref()),
+                // Below the tab are the flasks of the player.
+                None => {
+                    let is_in_tab = panel.contains(&item.label.middle().1);
+                    look.form.is_free() && !is_in_parts && is_in_tab
+                }
             })
             .collect();
         tab.watch.priced(&look.cells, items, !covered);
@@ -691,8 +706,8 @@ impl Eyes {
                 let is_time = self.touched.elapsed() > QUIET
                     && self.read_at.is_none_or(|at| at.elapsed() > REST);
                 // Without a grid, nothing tells what a panel covers: once the mouse is away.
-                let is_clear = tab.watch.side() > 0 || is_new || !covered;
-                now.side == tab.watch.side()
+                let is_clear = !tab.watch.form().is_free() || is_new || !covered;
+                now.form == tab.watch.form()
                     // Otherwise what is read is not taken.
                     && (tab.heading.is_none() || tab.is_surely(now))
                     && tab.watch.wants_prices()
@@ -706,7 +721,7 @@ impl Eyes {
         if !is_wanted && !beside {
             return;
         }
-        let tools = Arc::clone(tools);
+        let (tools, before) = (Arc::clone(tools), now.cloned());
         self.prices.start(move || {
             let at = Instant::now();
             let size = size_of(frame);
@@ -729,10 +744,22 @@ impl Eyes {
                 });
             }
             let picture = win::picture_of(frame).ok()?;
-            let look = Look::of(&cut(&picture, stash_side(size))?);
-            let side = look.as_ref().map(|look| look.side).filter(|side| *side > 0);
+            let look = Look::of(&cut(&picture, stash_side(size))?, before.as_ref());
+            let side = look.as_ref().and_then(|look| look.form.sized_as());
+            let mut items = screen::read(&tools, &picture, side);
+            if let Some(look) = &look {
+                if look.form.is_free() {
+                    // What the game draws in an empty slot looks like the item that goes there.
+                    items.retain(|item| {
+                        item.about
+                            || !look.holds(item.label.middle())
+                            || !is_on_grey(&picture, item.label.place())
+                    });
+                }
+                told_by_place(&tools, &picture, look, &mut items);
+            }
             Some(Prices {
-                items: screen::read(&tools, &picture, side),
+                items,
                 size,
                 look,
                 covered,
@@ -756,7 +783,7 @@ impl Eyes {
         let is_calm = self.touched.elapsed() > QUIET;
         let covered =
             self.look.as_ref().zip(now).is_none_or(|(before, now)| {
-                before.side != now.side || before.heading_is_other(now)
+                before.form != now.form || before.heading_is_other(now)
             });
         if let (Some(tab), Some(now)) = (&mut self.tab, now)
             && tab.to_record
@@ -765,22 +792,29 @@ impl Eyes {
             && is_calm
             && !covered
             && tab.is_in_front(now)
-            && tab.watch.side() == now.side
+            && tab.watch.form() == now.form
             && (tab.watch.is_ready() || without_prices)
         {
-            let before = self.picture.as_ref().and_then(StashGrid::find);
-            let grid = StashGrid::find(picture);
+            let before = self.picture.as_ref();
+            let before = before.and_then(|before| Places::of(before, now.known));
+            let places = Places::of(picture, now.known);
             // Two pictures in a row must show the same drawing.
             let look = |spot: Spot| {
-                let look = |grid: &Option<StashGrid>| grid.as_ref()?.look(spot.into());
-                let (now, before) = (look(&grid)?, look(&before)?);
+                let look = |places: &Option<Places>| places.as_ref()?.look(spot);
+                let (now, before) = (look(&places)?, look(&before)?);
                 same_look(&now, &before).then_some(now)
             };
-            let seen = seen_tab(tab, now, grid.as_ref(), picture.height);
+            let seen = seen_tab(tab, now, places.as_ref(), picture.height);
             match store.see(seen, &look) {
                 Ok(id) => {
                     let mut waiting = std::mem::take(&mut tab.waiting);
                     waiting.retain(|(spot, known, item)| {
+                        let Some(spot) = spot else {
+                            if let Err(error) = store.hover_anywhere(&id, item.clone()) {
+                                eprintln!("an item was not recorded: {error:#}");
+                            }
+                            return false;
+                        };
                         let Some(now) = look(*spot) else {
                             return true; // covered: at the next record
                         };
@@ -828,14 +862,19 @@ impl Eyes {
         picture: &Picture,
     ) {
         let height = picture.height as f32;
+        // Between the stash and the inventory is only the scenery, and the list of the tabs.
+        let inventory = screen::inventory_at(size_of(frame)) as f32;
+        let is_beside = |x: f32| x >= inventory;
         let target = now
             .and_then(|now| now.hovered.as_ref())
             .map(|(spot, _)| Target::Item(*spot))
             .or_else(|| {
                 let (x, y) = cursor?;
                 // In the grid, only a lit item is one.
-                let is_grid = now.is_some_and(|now| now.side > 0) && self.is_over_stash(cursor);
-                (!is_grid && self.tab.is_some()).then_some(Target::Point(x, y))
+                let is_grid =
+                    now.is_some_and(|now| !now.form.is_free()) && self.is_over_stash(cursor);
+                let is_somewhere = self.is_over_stash(cursor) || is_beside(x);
+                (!is_grid && is_somewhere && self.tab.is_some()).then_some(Target::Point(x, y))
             });
         let is_same = |old: Target, new: Target| match (old, new) {
             (Target::Item(old), Target::Item(new)) => old == new,
@@ -880,9 +919,11 @@ impl Eyes {
             return;
         }
         let (sight, code, target) = (Arc::clone(&self.sight), self.code, hover.target);
+        let before = now.cloned();
         self.panel.start(move || {
             let at = Instant::now();
-            (at, target, read_target(&sight, code, frame, target))
+            let answer = read_target(&sight, code, frame, target, before.as_ref());
+            (at, target, answer)
         });
     }
 
@@ -958,15 +999,29 @@ impl Eyes {
             let known = store.same_as(&item).filter(is_as_good);
             item.price = known.and_then(|known| known.price);
         }
-        if let (Target::Item(spot), Some(tab)) = (target, &mut self.tab) {
+        let spot = match target {
+            Target::Item(spot) => Some(Some(spot)),
+            // In the tab, and not in the bag of the player.
+            Target::Point(x, y) => {
+                let is_there = |now: &Look| now.form.is_free() && now.holds((x, y));
+                now.is_some_and(is_there).then_some(None)
+            }
+        };
+        if let (Some(spot), Some(tab)) = (spot, &mut self.tab) {
             let is_surely = now.is_some_and(|now| tab.is_surely(now));
             if let (Some(id), true) = (&tab.id, tab.is_own() && is_surely) {
-                let under = Under {
-                    tab: id.clone(),
-                    spot,
-                    look,
+                let known = match spot {
+                    Some(spot) => {
+                        let under = Under {
+                            tab: id.clone(),
+                            spot,
+                            look,
+                        };
+                        store.hover(&under, item.clone())
+                    }
+                    None => store.hover_anywhere(id, item.clone()),
                 };
-                match store.hover(&under, item.clone()) {
+                match known {
                     Ok(known) => {
                         item = known;
                         tell_page(app);
@@ -974,7 +1029,10 @@ impl Eyes {
                     Err(error) => eprintln!("an item was not recorded: {error:#}"),
                 }
             } else {
-                tab.waiting.retain(|(at, ..)| !at.meets(spot));
+                tab.waiting.retain(|(at, ..)| {
+                    let both = at.zip(spot);
+                    both.is_none_or(|(at, spot)| !at.meets(spot))
+                });
                 tab.waiting.push((spot, look, item.clone()));
                 tab.to_record = true;
             }
@@ -1107,16 +1165,16 @@ impl Eyes {
     /// Whether another tab is being opened: the prices of the last one would be on the wrong items.
     fn is_changing(&self, tab: &Tab, look: &Look, cursor: Option<(f32, f32)>) -> bool {
         let Some(known) = &tab.heading else {
-            return tab.watch.side() != look.side;
+            return tab.watch.form() != look.form;
         };
-        if tab.watch.side() != look.side {
+        if tab.watch.form() != look.form {
             // A panel can hide the grid.
             return !self.is_over_stash(cursor);
         }
         if !known.differs(&look.heading) {
             return false;
         }
-        if look.side > 0 {
+        if !look.form.is_free() {
             // The names changed, and no panel stands over them.
             return look.hovered.is_none() || tab.watch.contradicts(&look.cells);
         }
@@ -1290,6 +1348,22 @@ fn source_of(tools: &Tools) -> String {
     format!("poe.ninja · {}", tools.league)
 }
 
+/// Adds to `items` those whose place says what they are: a picture can miss them, and is looked for only when
+/// the item has a price.
+fn told_by_place(tools: &Tools, picture: &Picture, look: &Look, items: &mut Vec<Priced>) {
+    for (spot, name) in look.told_by_place() {
+        let is_there = |item: &Priced| look.spot(&item.label) == Some(spot);
+        let is_it = |item: &Priced| item.name.as_deref() == Some(name) && item.count.is_some();
+        if items.iter().any(|item| is_there(item) && is_it(item)) {
+            continue;
+        }
+        if let Some(item) = screen::read_slot(tools, picture, look.area(spot), name) {
+            items.retain(|item| !is_there(item));
+            items.push(item);
+        }
+    }
+}
+
 /// The item a price was read on, when its picture says which one it is.
 fn item_of(read: &Priced) -> Option<StashItem> {
     let (name, count) = (read.name.as_ref()?, read.count?);
@@ -1312,41 +1386,46 @@ fn item_of(read: &Priced) -> Option<StashItem> {
 }
 
 /// What a tab holds, for the app's stash.
-fn seen_tab(tab: &Tab, now: &Look, grid: Option<&StashGrid>, height: usize) -> SeenTab {
+fn seen_tab(tab: &Tab, now: &Look, places_now: Option<&Places>, height: usize) -> SeenTab {
     let name = tab.name.as_ref().map(|(name, _)| name);
     let mut places: Vec<SeenPlace> = Vec::new();
     for (spot, read) in &tab.watch.items {
+        // The tab of the uniques scrolls: what is there now says nothing of a place.
+        let is_fixed = spot.is_none() && !read.about;
         places.push(SeenPlace {
             spot: spot.unwrap_or_default(),
             item: item_of(read),
+            area: now.share(&read.label).filter(|_| is_fixed),
         });
     }
-    if now.side == 0 {
+    if now.form.is_free() {
         places.retain(|place| place.item.is_some());
-    } else if let Some(grid) = grid {
-        for place in grid.places().into_iter().map(Spot::from) {
+    } else if let Some(places_now) = places_now {
+        for place in places_now.taken() {
             if !places.iter().any(|known| known.spot.meets(place)) {
                 places.push(SeenPlace {
                     spot: place,
                     item: None,
+                    area: None,
                 });
             }
         }
     }
+    let side = match now.form {
+        Form::Grid(side) => side,
+        Form::Free | Form::Slots(_) => 0,
+    };
     SeenTab {
         id: tab.id.clone(),
         name: name.map(|name| name.name.clone()).unwrap_or_default(),
         color: name.map(|name| name.color).unwrap_or_default(),
-        columns: now.side,
-        rows: now.side,
+        columns: side,
+        rows: side,
         height,
-        empty: if now.side > 0 {
-            tab.watch.empty()
-        } else {
-            HashSet::new()
-        },
+        empty: tab.watch.empty(),
         places,
         whole: tab.watch.is_whole(),
+        layout: now.known.map(|(layout, _)| layout),
     }
 }
 
@@ -1354,7 +1433,7 @@ fn seen_tab(tab: &Tab, now: &Look, grid: Option<&StashGrid>, height: usize) -> S
 /// mouse went over have the price found on a key press, or a small mark; it is never made up.
 fn tab_labels(tab: &Tab, look: &Look, tools: &Tools) -> (Vec<Read>, usize) {
     let mut labels: Vec<Read> = tab.watch.items.clone();
-    if look.side == 0 {
+    if look.form.is_free() {
         return (labels, 0);
     }
     let empty = tab.watch.empty();
@@ -1389,7 +1468,7 @@ fn tab_labels(tab: &Tab, look: &Look, tools: &Tools) -> (Vec<Read>, usize) {
                 about: true,
                 ..mark(spot, "some")
             },
-            None => mark(spot, "unpriced"),
+            None => mark(spot, screen::UNPRICED),
         };
         labels.push((Some(spot), priced));
     }

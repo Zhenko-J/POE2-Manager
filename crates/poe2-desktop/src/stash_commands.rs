@@ -18,7 +18,8 @@ use crate::{
     settings::SettingsStore,
     slot::Slot,
     stash::{StashItem, StashStore},
-    stash_tabs::StashTab,
+    stash_tabs::{Spot, StashTab},
+    tab_layouts::{Share, Slot as TabSlot},
     win,
 };
 
@@ -34,13 +35,94 @@ pub struct ShownItem {
     waiting: bool,
 }
 
+/// A tab as the page draws it.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct ShownTab {
+    id: String,
+    name: String,
+    color: [u8; 3],
+    /// Cells in a row; 0: the tab has a drawing of its own.
+    columns: usize,
+    rows: usize,
+    /// Unix time it was last seen, in seconds.
+    read: u64,
+    /// Places that hold something the app does not know.
+    unknown: Vec<ShownPlace>,
+    /// Width of such a drawing for a height of 1.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    ratio: Option<f32>,
+    /// Its places for items, when the app knows this tab.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    slots: Vec<TabSlot>,
+    /// Its parts, when the game shows one at a time.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pages: Vec<ShownPage>,
+}
+
+/// Cells of a grid, or a place of another drawing.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize)]
+#[serde(untagged)]
+enum ShownPlace {
+    Cells(Spot),
+    Area(Share),
+}
+
+/// A part of a tab.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+struct ShownPage {
+    id: String,
+    name: String,
+    /// Unix time an item was last seen there; 0: never.
+    read: u64,
+}
+
+impl ShownTab {
+    fn new(tab: StashTab, items: &[StashItem]) -> Self {
+        let layout = tab.layout();
+        let last = |page: &str| {
+            let there = items.iter().filter(|item| {
+                let place = item.place.as_ref().filter(|place| place.tab == tab.id);
+                place.is_some_and(|place| place.page.as_deref() == Some(page))
+            });
+            there.map(|item| item.seen).max().unwrap_or(0)
+        };
+        let pages = layout.iter().flat_map(|layout| &layout.pages);
+        let unknown = tab.unknown.iter().map(|spot| {
+            let area = tab.area(*spot).map(ShownPlace::Area);
+            area.unwrap_or(ShownPlace::Cells(*spot))
+        });
+        Self {
+            pages: pages
+                .map(|page| ShownPage {
+                    id: page.id.clone(),
+                    name: page.name.clone(),
+                    read: last(&page.id),
+                })
+                .collect(),
+            unknown: unknown.collect(),
+            ratio: layout.map(|layout| layout.ratio),
+            // Those of one part would be taken for those of all of them.
+            slots: layout
+                .filter(|layout| layout.pages.is_empty())
+                .map(|layout| layout.slots.clone())
+                .unwrap_or_default(),
+            id: tab.id,
+            name: tab.name,
+            color: tab.color,
+            columns: tab.columns,
+            rows: tab.rows,
+            read: tab.read,
+        }
+    }
+}
+
 /// The list as the page shows it.
 #[derive(serde::Serialize)]
 pub struct StashView {
     /// The items, the last added first.
     items: Vec<ShownItem>,
     /// The tabs seen in the game, the first seen first.
-    tabs: Vec<StashTab>,
+    tabs: Vec<ShownTab>,
     /// Whether checked items are added.
     saving: bool,
 }
@@ -60,9 +142,11 @@ pub fn get_stash(
             item,
         }
     };
+    let items = stash.items();
+    let tabs = stash.tabs().into_iter();
     StashView {
-        items: stash.items().into_iter().map(shown).collect(),
-        tabs: stash.tabs(),
+        tabs: tabs.map(|tab| ShownTab::new(tab, &items)).collect(),
+        items: items.into_iter().map(shown).collect(),
         saving: store.save_items(),
     }
 }
@@ -185,4 +269,71 @@ pub async fn open_search(
     })
     .await
     .map_err(|error| format!("search request failed: {error}"))?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::stash_tabs::ItemPlace;
+
+    fn tab(layout: Option<&str>, unknown: usize) -> StashTab {
+        StashTab {
+            id: "t1".to_owned(),
+            name: "Mine".to_owned(),
+            read: 7,
+            unknown: vec![Spot {
+                column: unknown,
+                row: 0,
+                width: 1,
+                height: 1,
+            }],
+            layout: layout.map(str::to_owned),
+            ..StashTab::default()
+        }
+    }
+
+    #[test]
+    fn the_page_gets_what_it_needs_to_draw_a_tab() {
+        let grid = StashTab {
+            columns: 12,
+            rows: 12,
+            ..tab(None, 3)
+        };
+        let grid = serde_json::to_value(ShownTab::new(grid, &[])).expect("written");
+        assert_eq!(grid["unknown"][0]["column"], 3);
+        assert!(grid.get("slots").is_none() && grid.get("ratio").is_none());
+
+        let currency = ShownTab::new(tab(Some("currency"), 40), &[]);
+        let currency = serde_json::to_value(currency).expect("written");
+        assert_eq!(
+            (&currency["columns"], &currency["ratio"]),
+            (&0.into(), &1.0.into())
+        );
+        let slots = currency["slots"].as_array().expect("its slots");
+        assert_eq!((slots.len(), &slots[12]["item"]), (52, &"Chaos Orb".into()));
+        assert_eq!(currency["unknown"][0]["x"], slots[40]["x"]);
+        assert!(currency["unknown"][0].get("column").is_none());
+
+        let waystone = StashItem {
+            seen: 5,
+            place: Some(ItemPlace {
+                tab: "t1".to_owned(),
+                page: Some("15".to_owned()),
+                ..ItemPlace::default()
+            }),
+            ..StashItem::default()
+        };
+        let mut map = tab(Some("map"), 0);
+        map.unknown.clear();
+        let map = serde_json::to_value(ShownTab::new(map, &[waystone])).expect("written");
+        assert!(
+            map.get("slots").is_none(),
+            "nothing says which part they are of"
+        );
+        assert_eq!(
+            (&map["pages"][14]["name"], &map["pages"][14]["read"]),
+            (&"XV".into(), &5.into())
+        );
+        assert_eq!(map["pages"][0]["read"], 0, "never opened");
+    }
 }

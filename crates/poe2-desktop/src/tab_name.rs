@@ -34,6 +34,8 @@ const NEAR: (f32, f32) = (10.0, 0.25);
 const SEEN: f32 = 0.3;
 /// Narrowest tab: one letter makes it 48 wide.
 const NARROW: f32 = 40.0;
+/// The square a tab is drawn in, below the middle of the top of its frame.
+const BELOW: f32 = 1.5;
 /// Top border of a tab, above the frame: seen at 26.5.
 const BORDER: (f32, f32) = (24.5, 29.0);
 /// The text of a tab: its top and its bottom, above the frame.
@@ -592,6 +594,12 @@ fn coarse(share: f32) -> u8 {
     const STEP: f32 = 22.0;
     const START: f32 = 9.0;
     (((share - START) / STEP).floor() * STEP + START + STEP / 2.0) as u8
+}
+
+/// How low the square of the tab is, for a window 1080 pixels high, when the top of its frame is in sight.
+pub fn square_top(picture: &Picture) -> Option<f32> {
+    let view = View::of(picture);
+    Some(frame_top(&view, frame_color(&view)?)? + BELOW)
 }
 
 /// Whether the panel of a stash is open, even partly covered by the panel of an item. Reads no text.

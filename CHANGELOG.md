@@ -32,6 +32,8 @@ versions [Semantic Versioning](https://semver.org).
   Move the mouse over an item: a small card says what similar ones are usually asked for, and the item goes in the list of
   the app, at its place in its tab. Orange dots show what you did not look at yet. A magic or rare item needs one press of the
   key that checks it before it has a price; the app remembers it.
+- The tabs with a drawing of their own are kept as they are in the game: the currency and the ritual with all their slots,
+  empty ones too; the maps by tier; any other with its items where they were seen.
 - *Price on hover*, an option of its own, off until you accept its notice: in the stash mode, resting the mouse one second on a
   magic or rare item searches its price, once per item. Grinding Gear Games has not approved it.
 - The price of a magic or rare item is now the middle of what is asked, the absurd offers left out, not the cheapest one.

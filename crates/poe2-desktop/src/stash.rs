@@ -365,6 +365,20 @@ impl StashStore {
         })
     }
 
+    /// Records an item whose panel was read in a tab nothing says the places of. Answers it as it is known now.
+    ///
+    /// # Errors
+    ///
+    /// The list is full, or the file cannot be written.
+    pub fn hover_anywhere(&self, tab: &str, item: StashItem) -> Result<StashItem> {
+        self.update(|stash| {
+            let id = stash.put_anywhere(tab, item, unix_now());
+            has_room(stash)?;
+            let known = stash.items.iter().find(|item| item.id == id);
+            known.cloned().context("the item was not recorded")
+        })
+    }
+
     /// Records a price for one item. A failed lookup keeps the price known before.
     ///
     /// # Errors

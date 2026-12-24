@@ -8,7 +8,7 @@ use std::collections::HashSet;
 
 use poe2_screen::Cell;
 
-use crate::{screen::Priced, stash_tabs::Spot};
+use crate::{screen::Priced, stash_tabs::Spot, tab_layouts::Form};
 
 /// Readings of the prices for one tab, until the player does something: a cell that keeps changing
 /// must not have the whole screen read without end.
@@ -31,14 +31,13 @@ impl Heading {
     }
 }
 
-/// An item whose price was read, and its cells. `None`: the tab has no grid.
+/// An item whose price was read, and its cells. `None`: nothing says where the places of the tab are.
 pub type Read = (Option<Spot>, Priced);
 
 /// The tab in front.
 #[derive(Debug, Default)]
 pub struct TabWatch {
-    /// Cells in a row; 0: no grid.
-    side: usize,
+    form: Form,
     /// The last look.
     before: Vec<Cell>,
     /// Whether each cell holds something; `None`: never seen twice in a row.
@@ -68,10 +67,10 @@ fn holds(cell: Cell) -> Option<bool> {
 
 impl TabWatch {
     /// A tab nothing is known of.
-    pub fn new(side: usize) -> Self {
-        let cells = side * side;
+    pub fn new(form: Form) -> Self {
+        let cells = form.cells();
         Self {
-            side,
+            form,
             before: vec![Cell::Unknown; cells],
             sure: vec![None; cells],
             read: vec![false; cells],
@@ -81,9 +80,9 @@ impl TabWatch {
         }
     }
 
-    /// Cells in a row; 0: no grid.
-    pub fn side(&self) -> usize {
-        self.side
+    /// How its places are laid out.
+    pub fn form(&self) -> Form {
+        self.form
     }
 
     /// Looks at the cells once more; `true`: something left its place.
@@ -104,7 +103,7 @@ impl TabWatch {
         }
         self.before = cells.to_vec();
         if has_left {
-            let (side, sure) = (self.side, &self.sure);
+            let (side, sure) = (self.form.columns(), &self.sure);
             let is_empty = |(column, row): (usize, usize)| sure[row * side + column] == Some(false);
             self.items
                 .retain(|(spot, _)| spot.is_none_or(|spot| !spot.cells().any(is_empty)));
@@ -132,7 +131,7 @@ impl TabWatch {
 
     /// Whether there is nothing more to read before the tab is recorded.
     pub fn is_ready(&self) -> bool {
-        if self.side == 0 {
+        if self.form.is_free() {
             self.is_fresh
         } else {
             self.is_known() && !self.wants_prices()
@@ -141,7 +140,7 @@ impl TabWatch {
 
     /// Whether nothing covered the tab: what is not in `items` is not there.
     pub fn is_whole(&self) -> bool {
-        self.side > 0 || !self.stale
+        !self.form.is_free() || !self.stale
     }
 
     /// Whether the prices have to be read.
@@ -149,7 +148,7 @@ impl TabWatch {
         if self.readings == 0 {
             return false;
         }
-        if self.side == 0 {
+        if self.form.is_free() {
             return self.stale;
         }
         let new = self.sure.iter().zip(&self.read);
@@ -183,21 +182,21 @@ impl TabWatch {
     pub fn priced(&mut self, cells: &[Cell], items: Vec<Read>, whole: bool) {
         self.readings = self.readings.saturating_sub(1);
         self.is_refused = false;
-        self.stale = !whole && self.side == 0;
+        self.stale = !whole && self.form.is_free();
         self.is_fresh = true;
         // What left meanwhile is not there any more.
         let there = self.read.iter_mut().zip(cells).zip(&self.sure);
         for ((read, cell), sure) in there {
             *read |= holds(*cell) == Some(true) && *sure != Some(false);
         }
-        let (side, sure) = (self.side, &self.sure);
+        let (side, sure) = (self.form.columns(), &self.sure);
         let is_gone = |spot: Spot| {
             let mut cells = spot.cells();
             cells.any(|(column, row)| sure.get(row * side + column) == Some(&Some(false)))
         };
         let mut items = items;
         items.retain(|(spot, _)| spot.is_none_or(|spot| !is_gone(spot)));
-        if whole && self.side == 0 {
+        if whole && self.form.is_free() {
             self.items = items;
             return;
         }
@@ -219,9 +218,10 @@ impl TabWatch {
 
     /// The cells that hold nothing, for sure.
     pub fn empty(&self) -> HashSet<(usize, usize)> {
+        let side = self.form.columns();
         let all = self.sure.iter().enumerate();
         all.filter(|(_, sure)| **sure == Some(false))
-            .map(|(at, _)| (at % self.side, at / self.side))
+            .map(|(at, _)| (at % side, at / side))
             .collect()
     }
 
@@ -267,7 +267,7 @@ mod tests {
 
     #[test]
     fn a_cell_counts_once_two_looks_agree() {
-        let mut tab = TabWatch::new(2);
+        let mut tab = TabWatch::new(Form::Grid(2));
         tab.look(&[ITEM, EMPTY, EMPTY, EMPTY]);
         assert!(tab.empty().is_empty());
         tab.look(&[ITEM, EMPTY, EMPTY, COVERED]);
@@ -277,7 +277,7 @@ mod tests {
 
     #[test]
     fn a_panel_over_the_tab_takes_no_price_away() {
-        let mut tab = TabWatch::new(2);
+        let mut tab = TabWatch::new(Form::Grid(2));
         let cells = [ITEM, ITEM, EMPTY, EMPTY];
         tab.look(&cells);
         tab.look(&cells);
@@ -304,7 +304,7 @@ mod tests {
 
     #[test]
     fn an_item_that_was_covered_is_read_once_it_shows() {
-        let mut tab = TabWatch::new(2);
+        let mut tab = TabWatch::new(Form::Grid(2));
         let cells = [ITEM, COVERED, EMPTY, EMPTY];
         tab.look(&cells);
         tab.look(&cells);
@@ -323,7 +323,7 @@ mod tests {
 
     #[test]
     fn the_screen_is_not_read_without_end() {
-        let mut tab = TabWatch::new(2);
+        let mut tab = TabWatch::new(Form::Grid(2));
         let read = [COVERED; 4];
         let all = [ITEM; 4];
         tab.look(&all);
@@ -340,7 +340,7 @@ mod tests {
 
     #[test]
     fn after_a_click_the_tab_is_read_once_more() {
-        let mut tab = TabWatch::new(2);
+        let mut tab = TabWatch::new(Form::Grid(2));
         let cells = [ITEM, ITEM, ITEM, EMPTY];
         tab.look(&cells);
         tab.look(&cells);
@@ -375,7 +375,7 @@ mod tests {
 
     #[test]
     fn a_tab_without_a_grid_is_read_again_after_a_click() {
-        let mut tab = TabWatch::new(0);
+        let mut tab = TabWatch::new(Form::Free);
         assert!(tab.wants_prices());
         tab.priced(&[], vec![priced("Chaos Orb", None)], true);
         assert!(!tab.wants_prices());
@@ -387,7 +387,7 @@ mod tests {
 
     #[test]
     fn another_tab_is_seen_at_once_and_a_panel_is_not_one() {
-        let mut tab = TabWatch::new(2);
+        let mut tab = TabWatch::new(Form::Grid(2));
         let cells = [ITEM, ITEM, EMPTY, EMPTY];
         tab.look(&cells);
         tab.look(&cells);

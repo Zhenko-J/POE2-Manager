@@ -62,6 +62,7 @@ mod stash_look;
 mod stash_mode;
 mod stash_tabs;
 mod stash_watch;
+mod tab_layouts;
 mod tab_name;
 mod upgrade_commands;
 mod win;

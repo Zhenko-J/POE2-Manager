@@ -7,7 +7,10 @@ use std::collections::HashSet;
 
 use serde::{Deserialize, Serialize};
 
-use crate::stash::{Source, StashItem};
+use crate::{
+    stash::{Source, StashItem},
+    tab_layouts::{self, Layout, Share},
+};
 
 /// Items that left their place, kept while the app runs: seen again elsewhere, they have their price.
 const GONE: usize = 300;
@@ -71,17 +74,23 @@ impl Spot {
 }
 
 /// Where an item is.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct ItemPlace {
     /// Id of its tab.
     pub tab: String,
-    /// Its cells; four zeros in a tab without a grid.
+    /// Its cells; in a known tab without a grid, its slot as a column; four zeros in the others.
     #[serde(flatten)]
     pub spot: Spot,
+    /// Where it is in a tab without a grid, when that was seen.
+    #[serde(flatten, default, skip_serializing_if = "Option::is_none")]
+    pub area: Option<Share>,
+    /// The part of its tab, when the game shows one at a time.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page: Option<String>,
 }
 
 /// A tab of the stash.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct StashTab {
     /// Identifies it.
     pub id: String,
@@ -102,6 +111,32 @@ pub struct StashTab {
     /// Places that hold something the app does not know.
     #[serde(default)]
     pub unknown: Vec<Spot>,
+    /// Which of the known tabs without a grid it is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layout: Option<String>,
+}
+
+impl StashTab {
+    /// What is known of its drawing.
+    pub fn layout(&self) -> Option<&'static Layout> {
+        self.layout.as_deref().and_then(tab_layouts::layout)
+    }
+
+    /// Whether its places are cells, or slots, that can be told apart.
+    fn has_cells(&self) -> bool {
+        self.columns > 0 || has_slots(self.layout())
+    }
+
+    /// Where these cells are, in a tab without a grid.
+    pub fn area(&self, spot: Spot) -> Option<Share> {
+        let slot = self.layout()?.slots.get(spot.column)?;
+        (spot.width > 0).then_some(slot.place)
+    }
+}
+
+/// Whether the slots of this tab are always in sight together.
+fn has_slots(layout: Option<&Layout>) -> bool {
+    layout.is_some_and(|layout| layout.pages.is_empty())
 }
 
 /// What a tab looks like now.
@@ -125,6 +160,14 @@ pub struct SeenTab {
     pub places: Vec<SeenPlace>,
     /// Nothing covers a part of the tab: in one without a grid, what is not seen is gone.
     pub whole: bool,
+    /// See [`StashTab`].
+    pub layout: Option<&'static Layout>,
+}
+
+impl SeenTab {
+    fn has_cells(&self) -> bool {
+        self.columns > 0 || has_slots(self.layout)
+    }
 }
 
 /// An item of the tab.
@@ -134,6 +177,8 @@ pub struct SeenPlace {
     pub spot: Spot,
     /// The item, when its picture says which one it is.
     pub item: Option<StashItem>,
+    /// See [`ItemPlace`].
+    pub area: Option<Share>,
 }
 
 /// The items and the tabs, as the file keeps them.
@@ -198,6 +243,12 @@ impl Stash {
             let last = self.tabs.iter().filter_map(number).max().unwrap_or(0);
             format!("t{}", last + 1)
         });
+        let known = self.tabs.iter().find(|tab| tab.id == id);
+        let was_known = known.is_some_and(|tab| tab.layout.is_some());
+        if was_known && seen.columns == 0 && seen.layout.is_none() && !seen.whole {
+            return id; // a panel hides what it is known by
+        }
+        let has_cells = seen.has_cells();
         let mut tab = StashTab {
             id: id.clone(),
             name: seen.name,
@@ -207,11 +258,12 @@ impl Stash {
             read: now,
             height: seen.height,
             unknown: Vec::new(),
+            layout: seen.layout.map(|layout| layout.id.to_owned()),
         };
-        if seen.columns == 0 {
-            self.see_without_grid(&id, seen.places, seen.whole, now);
-        } else {
+        if has_cells {
             tab.unknown = self.see_grid(&id, &seen.empty, seen.places, look, now);
+        } else {
+            self.see_without_grid(&id, seen.places, seen.whole, now);
         }
         match self.tabs.iter_mut().find(|one| one.id == id) {
             Some(known) => {
@@ -236,7 +288,19 @@ impl Stash {
             }
             None => self.tabs.push(tab),
         }
+        self.place_in_slots(&id);
         id
+    }
+
+    /// Says where in the drawing of the tab each of its slots is.
+    fn place_in_slots(&mut self, id: &str) {
+        let Some(tab) = self.tabs.iter().find(|tab| tab.id == id) else {
+            return;
+        };
+        let places = self.items.iter_mut().filter_map(|item| item.place.as_mut());
+        for place in places.filter(|place| place.tab == id) {
+            place.area = tab.area(place.spot).or(place.area);
+        }
     }
 
     /// The same item has another look in a window of another size: only that something is still at
@@ -351,13 +415,17 @@ impl Stash {
             !is_there(item)
         });
         let mut seen: Vec<StashItem> = Vec::new();
-        for mut item in places.into_iter().filter_map(|place| place.item) {
+        let items = places
+            .into_iter()
+            .filter_map(|place| Some((place.item?, place.area)));
+        for (mut item, area) in items {
             let twins = seen.iter().filter(|one| one.title == item.title).count();
             item.id = format!("{tab}/{}/{twins}", item.title);
             item.seen = now;
             item.place = Some(ItemPlace {
                 tab: tab.to_owned(),
-                spot: Spot::default(),
+                area,
+                ..ItemPlace::default()
             });
             seen.push(item);
         }
@@ -402,11 +470,54 @@ impl Stash {
         item.place = Some(ItemPlace {
             tab: tab.to_owned(),
             spot,
+            ..ItemPlace::default()
         });
         self.items.push(item);
+        self.place_in_slots(tab);
         if let Some(tab) = self.tabs.iter_mut().find(|one| one.id == tab) {
             tab.unknown.retain(|one| !one.meets(spot));
         }
+        id
+    }
+
+    /// Keeps an item of a tab nothing says the places of. Answers its id.
+    pub fn put_anywhere(&mut self, tab: &str, mut item: StashItem, now: u64) -> String {
+        let is_here = |one: &StashItem| one.place.as_ref().is_none_or(|place| place.tab == tab);
+        let known = self
+            .items
+            .iter()
+            .position(|one| is_here(one) && is_same(one, &item))
+            .map(|at| self.items.remove(at))
+            .or_else(|| {
+                let at = self.gone.iter().rposition(|one| is_same(one, &item))?;
+                Some(self.gone.remove(at))
+            });
+        let before = known.as_ref().and_then(|known| known.place.clone());
+        let before = before.filter(|place| place.tab == tab);
+        let id = known.as_ref().filter(|_| before.is_some());
+        let id = id.map(|known| known.id.clone()).unwrap_or_else(|| {
+            let id = |number: usize| format!("{tab}/{}/{number}", item.title);
+            let is_free = |id: &String| self.items.iter().all(|one| one.id != *id);
+            (0..).map(id).find(is_free).unwrap_or_default()
+        });
+        if let Some(known) = known {
+            item = known.with(item);
+        }
+        let layout = self.tabs.iter().find(|one| one.id == tab);
+        let layout = layout.and_then(StashTab::layout);
+        let names = [Some(item.title.as_str()), item.base.as_deref()];
+        let names: Vec<&str> = names.into_iter().flatten().collect();
+        let page = layout.and_then(|layout| layout.page_of(&names));
+        item.place = Some(ItemPlace {
+            page: page.map(str::to_owned),
+            ..before.unwrap_or_else(|| ItemPlace {
+                tab: tab.to_owned(),
+                ..ItemPlace::default()
+            })
+        });
+        item.id.clone_from(&id);
+        item.seen = now;
+        self.items.push(item);
         id
     }
 
@@ -435,8 +546,13 @@ impl Stash {
             .filter(|tab| (tab.columns, tab.rows) == (seen.columns, seen.rows))
             .filter(|tab| is_same_name(tab, seen) || tab.name.is_empty() || seen.name.is_empty())
             .filter(|tab| near(tab.color, seen.color))
+            // Two known tabs are never each other.
+            .filter(|tab| {
+                let both = tab.layout().zip(seen.layout);
+                both.is_none_or(|(known, now)| known == now)
+            })
             .map(|tab| {
-                let (same, other) = self.agreement(&tab.id, seen, look);
+                let (same, other) = self.agreement(tab, seen, look);
                 (tab, same, other)
             })
             .collect();
@@ -481,7 +597,7 @@ impl Stash {
             let is_empty = spot.cells().any(|cell| seen.empty.contains(&cell));
             !is_empty && compare(item, *spot, &seen.empty, look) == Now::Other
         };
-        seen.columns == 0 || places.filter(is_other).count() >= KNOWN_BY
+        !seen.has_cells() || places.filter(is_other).count() >= KNOWN_BY
     }
 
     /// Of the cells taken before or now, the share of those taken both times.
@@ -506,10 +622,10 @@ impl Stash {
     }
 
     /// How many items of a tab are still at their place, and how many are not.
-    fn agreement(&self, tab: &str, seen: &SeenTab, look: LookAt<'_>) -> (usize, usize) {
-        let there = |item: &&StashItem| item.place.as_ref().is_some_and(|at| at.tab == tab);
+    fn agreement(&self, tab: &StashTab, seen: &SeenTab, look: LookAt<'_>) -> (usize, usize) {
+        let there = |item: &&StashItem| item.place.as_ref().is_some_and(|at| at.tab == tab.id);
         let known = self.items.iter().filter(there);
-        if seen.columns == 0 {
+        if !seen.has_cells() || !tab.has_cells() {
             let is_seen = |item: &StashItem| {
                 let mut names = seen.places.iter().filter_map(|place| place.item.as_ref());
                 names.any(|one| one.title == item.title)
@@ -668,7 +784,11 @@ mod tests {
             empty,
             places: places
                 .into_iter()
-                .map(|(spot, item)| SeenPlace { spot, item })
+                .map(|(spot, item)| SeenPlace {
+                    spot,
+                    item,
+                    area: None,
+                })
                 .collect(),
             whole: true,
             ..SeenTab::default()
@@ -914,6 +1034,7 @@ mod tests {
                 .map(|item| SeenPlace {
                     spot: Spot::default(),
                     item: Some(item),
+                    area: None,
                 })
                 .collect(),
             whole,
@@ -929,6 +1050,157 @@ mod tests {
 
         stash.see(currency(vec![orb("Chaos Orb", 5)], true), NOTHING, 3);
         assert_eq!((stash.items.len(), stash.items[0].count), (1, 5));
+    }
+
+    #[test]
+    fn a_known_tab_without_a_grid_has_its_items_in_their_slots() {
+        let mut stash = Stash::default();
+        let here = |_: Spot| Some(vec![7; LOOK]);
+        // Seen before the app knew this tab: an item without its place.
+        let old = SeenTab {
+            name: "$".to_owned(),
+            places: vec![SeenPlace {
+                spot: Spot::default(),
+                item: Some(StashItem {
+                    price: Some(price("180 ex")),
+                    ..orb("Divine Orb", 2)
+                }),
+                area: None,
+            }],
+            whole: true,
+            ..SeenTab::default()
+        };
+        let id = stash.see(old, NOTHING, 1);
+
+        let layout = tab_layouts::layout("currency").expect("the tab");
+        let currency = |taken: Vec<(usize, Option<StashItem>)>| SeenTab {
+            name: "$".to_owned(),
+            empty: (0..layout.slots.len())
+                .filter(|slot| taken.iter().all(|(at, _)| at != slot))
+                .map(|slot| (slot, 0))
+                .collect(),
+            places: taken
+                .into_iter()
+                .map(|(slot, item)| SeenPlace {
+                    spot: spot(slot, 0),
+                    item,
+                    area: None,
+                })
+                .collect(),
+            whole: true,
+            layout: Some(layout),
+            ..SeenTab::default()
+        };
+        let taken = vec![
+            (12, Some(orb("Chaos Orb", 5))),
+            (20, Some(orb("Divine Orb", 2))),
+            (40, None),
+        ];
+        assert_eq!(stash.see(currency(taken), &here, 2), id);
+        assert_eq!(titles(&stash), ["Chaos Orb", "Divine Orb"]);
+        assert_eq!(stash.items[1].price, Some(price("180 ex")), "as before");
+        assert_eq!(stash.tabs[0].unknown, [spot(40, 0)]);
+        let place = |stash: &Stash, at: usize| stash.items[at].place.clone().expect("a place");
+        assert_eq!(place(&stash, 0).area, Some(layout.slots[12].place));
+
+        // The mouse goes over the unknown one.
+        let ring = StashItem {
+            look: vec![7; LOOK],
+            ..rare("Dread Loop")
+        };
+        stash.put(&id, spot(40, 0), ring, 3);
+        assert_eq!(place(&stash, 2).area, Some(layout.slots[40].place));
+        assert!(stash.tabs[0].unknown.is_empty());
+
+        // A panel hides what the tab is known by: nothing changes.
+        let hidden = SeenTab {
+            name: "$".to_owned(),
+            ..SeenTab::default()
+        };
+        assert_eq!(stash.see(hidden, NOTHING, 4), id);
+        assert_eq!((stash.items.len(), stash.tabs.len()), (3, 1));
+        assert_eq!(stash.tabs[0].read, 2);
+
+        // The chaos orbs are gone, the others are still there.
+        let left = vec![(20, Some(orb("Divine Orb", 1))), (40, None)];
+        stash.see(currency(left), &here, 5);
+        assert_eq!(titles(&stash), ["Divine Orb", "Dread Loop"]);
+        assert_eq!(stash.items[0].count, 1);
+
+        let text = serde_json::to_string(&stash).expect("written");
+        assert!(text.contains(r#""layout":"currency""#));
+        let read: Stash = serde_json::from_str(&text).expect("read");
+        assert_eq!((&read.items, &read.tabs), (&stash.items, &stash.tabs));
+    }
+
+    #[test]
+    fn a_waystone_is_kept_with_its_part_of_the_tab() {
+        let mut stash = Stash::default();
+        let map = || SeenTab {
+            name: "Maps".to_owned(),
+            whole: true,
+            layout: tab_layouts::layout("map"),
+            ..SeenTab::default()
+        };
+        let id = stash.see(map(), NOTHING, 1);
+        let waystone = |title: &str, tier: u8| StashItem {
+            base: Some(format!("Waystone (Tier {tier})")),
+            ..rare(title)
+        };
+        let first = stash.put_anywhere(&id, waystone("Dread Route", 15), 2);
+        let second = stash.put_anywhere(&id, waystone("Grim Path", 3), 3);
+        assert_ne!(first, second);
+        // The mouse goes over the first one again.
+        assert_eq!(
+            stash.put_anywhere(&id, waystone("Dread Route", 15), 4),
+            first
+        );
+        assert_eq!(titles(&stash), ["Grim Path", "Dread Route"]);
+        let place = stash.items[1].place.as_ref().expect("a place");
+        assert_eq!((place.page.as_deref(), place.area), (Some("15"), None));
+
+        // Another part is open: nothing says that they left.
+        assert_eq!(stash.see(map(), NOTHING, 5), id);
+        assert_eq!(stash.items.len(), 2);
+    }
+
+    #[test]
+    fn an_item_of_an_unknown_tab_is_where_it_was_seen() {
+        let mut stash = Stash::default();
+        let area = Share {
+            x: 0.25,
+            y: 0.5,
+            w: 0.08,
+            h: 0.08,
+        };
+        let essence = |area| SeenTab {
+            name: "Essences".to_owned(),
+            places: vec![SeenPlace {
+                spot: Spot::default(),
+                item: Some(orb("Essence of the Body", 4)),
+                area,
+            }],
+            whole: true,
+            ..SeenTab::default()
+        };
+        let id = stash.see(essence(Some(area)), NOTHING, 1);
+        let place = stash.items[0].place.clone().expect("a place");
+        assert_eq!((place.tab.as_str(), place.area), (id.as_str(), Some(area)));
+
+        // The mouse over another one, that no picture tells.
+        let other = StashItem {
+            source: Source::Hovered,
+            ..orb("Essence of Horror", 1)
+        };
+        let other = stash.put_anywhere(&id, other, 2);
+        // The mouse over the first one: it stays where it was seen.
+        stash.put_anywhere(&id, orb("Essence of the Body", 4), 3);
+        assert_eq!(stash.items.len(), 2);
+        let known = stash.items.iter().find(|item| item.id != other);
+        let place = known.and_then(|item| item.place.clone());
+        assert_eq!(place.and_then(|place| place.area), Some(area));
+        stash.see(essence(Some(area)), NOTHING, 4);
+        assert_eq!(stash.items.len(), 2, "only its panel names the other one");
     }
 
     #[test]

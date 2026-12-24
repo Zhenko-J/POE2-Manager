@@ -157,7 +157,10 @@ impl Label {
     }
 }
 
-/// An item whose price is known.
+/// Written on an item without a known price.
+pub const UNPRICED: &str = "unpriced";
+
+/// An item whose price is known, or whose place says what it is.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Priced {
     /// What is written on it.
@@ -599,8 +602,8 @@ fn left_of(picture: &Picture, edge: f32) -> Option<Picture> {
     Picture::new(width, picture.height, part).ok()
 }
 
-/// The items on `picture`, one of the whole window, whose price is known. `side` is how many cells
-/// the grid of the open tab has in a row, when it has one: the size of its items comes with it.
+/// The items on `picture`, one of the whole window, whose price is known. `side`: the items of the open tab have
+/// the size of those of a grid with so many cells in a row, when that is known.
 pub fn read(tools: &Tools, picture: &Picture, side: Option<usize>) -> Vec<Priced> {
     let inventory = picture.width as f32 - INVENTORY * picture.height as f32 / 1080.0;
     let mut seen = items(tools, picture, 1.0, 1.0);
@@ -632,6 +635,42 @@ pub fn read_beside(tools: &Tools, part: &Picture, left: usize) -> Vec<Priced> {
         item.found.left += left as f32;
     }
     items.iter().filter_map(|item| price(tools, item)).collect()
+}
+
+/// The item called `name`, the only one that goes in this place of the window (left, top, width and height),
+/// where something is. Without a price, it is told all the same. `None`: its number is not clear.
+pub fn read_slot(tools: &Tools, picture: &Picture, place: [f32; 4], name: &str) -> Option<Priced> {
+    /// A number is sure when it is the same one read from there too, in pixels of a window 1080 high.
+    const BESIDE: f32 = 2.0;
+    let case = Finder::case(picture.height);
+    let [left, top, width, height] = place;
+    let (left_side, top_side) = (left + (width - case) / 2.0, top + (height - case) / 2.0);
+    let read = |right: f32| {
+        let right = right * picture.height as f32 / 1080.0;
+        match read_count(picture, (left_side + right, top_side), case) {
+            Written::Count(count) => Some(count),
+            Written::Nothing | Written::Unclear => None,
+        }
+    };
+    let count = read(0.0).filter(|count| read(BESIDE) == Some(*count))?;
+    let known = tools.prices.named(name).map(|known| known.span);
+    let value = known.map_or(0.0, |span| span.low * f64::from(count));
+    let (text, worth) = known.map_or((String::new(), UNPRICED), |span| {
+        let text = tools.prices.short_span(span, f64::from(count), false);
+        (text, worth(value, tools.prices.large))
+    });
+    Some(Priced {
+        label: Label::at(place, text, worth),
+        name: Some(name.to_owned()),
+        count: Some(count),
+        value,
+        at_least: known.is_none_or(|span| !span.is_exact()),
+        about: false,
+        price: known.map(|_| {
+            let detail = format!("poe.ninja · {}", tools.league);
+            SavedPrice::now(&tools.prices.line(value, &detail))
+        }),
+    })
 }
 
 /// Where the inventory starts in a window of this size.
@@ -707,7 +746,8 @@ pub fn totals(tools: &Tools, size: (f32, f32), items: &[Priced]) -> Vec<Total> {
     ["tab", "inventory"]
         .into_iter()
         .filter_map(|place| {
-            let sum = sums.get(place)?;
+            // Nothing there has a price.
+            let sum = sums.get(place).filter(|sum| sum.value > 0.0)?;
             Some(Total {
                 place,
                 text: format!("{}{}", sum.sign(), tools.prices.short(sum.value)),

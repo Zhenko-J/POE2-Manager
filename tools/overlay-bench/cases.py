@@ -991,12 +991,13 @@ TRADE_SITE = "www.pathofexile.com"
 @contextmanager
 def price_search(stage, on_hover):
     """The search on the trade site, accepted; `on_hover`: the one the mouse starts too."""
-    choose = lambda search, hover: stage.app.main("set_price_settings", league="Standard", tradeSearch=search, hoverSearch=hover)
-    choose(True, on_hover)
+    league = stage.app.main("get_price_settings")["league"]
+    choose = lambda search, hover, league: stage.app.main("set_price_settings", league=league, tradeSearch=search, hoverSearch=hover)
+    choose(True, on_hover, league or "Standard")
     try:
         yield
     finally:
-        choose(False, False)
+        choose(False, False, league)
 
 
 @case("stash/price-on-hover", "one search once the mouse rests on a rare item: none in passing, none again, none without the option", app="offline")
@@ -1099,6 +1100,49 @@ def stash_mouse_stays(stage):
         stage.pause(0.5)
         stage.proof_with(page)
         return f"{turn['name']}: {len(kept())} items, {len(written(page))} prices over the game"
+
+
+@case("stash/own-drawing", "each item in the slot that is for it, or where it was seen in a tab the app does not know", app="prices")
+def stash_own_drawing(stage):
+    """The tabs without a grid: the app knows the drawing of some of them."""
+    with open_stash(stage) as (page, tabs):
+        if not any("slots" in tab for tab in tabs):
+            raise NotRun("no tab with `slots` in the pictures")
+        seen = []
+        for turn in tabs:
+            if turn["name"] is None:
+                continue
+            tab = stage.wait_for(f"the tab {turn['name']} in the list", lambda turn=turn: tab_of(stage, turn["name"]), 12)
+            stage.pause(2)
+            tab = tab_of(stage, turn["name"])
+            slots, pages = tab.get("slots", []), tab.get("pages", [])
+            stage.expect((len(slots), len(pages)) == (turn.get("slots", 0), turn.get("pages", 0)), f"{turn['name']}: {len(slots)} slots, {len(pages)} pages")
+            held = [one for one in stage.app.main("get_stash")["items"] if (one["place"] or {}).get("tab") == tab["id"]]
+            for one in held:
+                there = tuple(one["place"].get(side) for side in "xywh")
+                if slots:
+                    fit = [slot for slot in slots if tuple(slot[side] for side in "xywh") == there and slot["item"] in (None, one["title"])]
+                    stage.expect(len(fit) == 1, f"{one['title']} is not in a slot for it: {there}")
+                else:
+                    stage.expect(None not in there and all(0 <= side <= 1 for side in there), f"{one['title']} is at {there}")
+            ghosts = {one["title"] for one in held} & set(turn.get("absent", []))
+            stage.expect(not ghosts, f"{turn['name']}: {ghosts} only drawn in an empty slot")
+            stage.proof_with(page, f"-{turn['name']}")
+            stage.measure(**{turn["name"]: sorted(f"{one['title']} ×{one['count']}" for one in held)})
+            seen.append(f"{turn['name']}: {len(held)} items, {len(tab['unknown'])} to look at")
+            for item in turn["hovered"]:
+                game, (left, top, width, height) = stage.windows[0].client, item["rect"]
+                stage.aim(game.left + left + width / 2, game.top + top + height / 2)
+                stage.wait_for(f"the card of {item['title']}", lambda item=item: item["title"].lower() in page.evaluate(CARD_TEXT).lower(), 6)
+                stage.wait_for(f"{item['title']} in its slot", lambda item=item: item_at(stage, item["place"], item["title"]), 3)
+                stage.proof_with(page, f"-{turn['name']}-card")
+                away(stage)
+                stage.pause(1.5)
+                after = [one for one in stage.app.main("get_stash")["items"] if (one["place"] or {}).get("tab") == tab["id"]]
+                lost = {one["id"] for one in held} - {one["id"] for one in after}
+                stage.expect(not lost, f"behind the panel of {item['title']}, the app lost {lost}")
+            next_tab(stage)
+    return "; ".join(seen)
 
 
 @case("stash/cost", "less than a tenth of the processor at rest, less than a quarter while hovering", app="prices")

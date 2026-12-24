@@ -49,5 +49,13 @@ in *Windowed Fullscreen*. The keys below are those the app starts with.
     are the places right? With two tabs of the same name and colour, does the list keep both? Hover an item with a
     rune, then press the key of the card on it: does its price search ask for the same lines? If you turned *Price on
     hover* on: does the price come on a rare item after a second, and does the site still open in your browser after an evening?
+21. *Your stash*, the tabs with a drawing of their own: with `F2` on, open the one of the currency, then the ritual, then the
+    maps. Is each item in its slot, with its number? Do the empty slots stay empty? Move the mouse over a waystone of two
+    tiers: is each one listed in its tier?
+
+**Pictures that are missing.** The app draws a tab right once somebody measured it. Send one whole picture of the game (`Print
+Screen`) with the tab open, and the mouse outside of the stash: *Augment*, *Essence*, *Fragment*, *Breach*, *Expedition*,
+*Delirium*, *Abyss*, *Gem*, *Flask*. A second one of *Ritual* and of *Map* is useful too: the first ones came from one picture
+each. Hide the chat and the names of other players.
 
 When an item is misread, add its text (Ctrl+C on the item).

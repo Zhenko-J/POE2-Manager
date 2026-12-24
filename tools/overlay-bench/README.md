@@ -32,6 +32,9 @@ with its `panel`. Rectangles are left, top, width, height. `text` is what the ga
               {"name": null, "columns": 0, "picture": "closed.png", "hovered": []}]}
 
 `columns` is 0 for a tab without a grid, `name` is null for a picture without a stash, `place` is null outside the grid.
+In a tab without a grid that the app knows, `slots` is how many places it has (`pages`, how many parts), and `column` is the
+number of one of them in its file of `crates/poe2-desktop/data/tabs`; without `slots`, it is a tab the app does not know.
+`absent` names the items the game only draws in an empty slot. The case `stash/own-drawing` needs such a tab.
 While this mode is on, the windows of the app are on no picture of the screen: the pictures of these cases are put together
 from the game and from what the page draws.
 

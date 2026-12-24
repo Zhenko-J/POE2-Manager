@@ -195,6 +195,7 @@ class Stage:
 
     def keys_taken(self):
         """Waits until the app holds the keys, as it does while the game is in front."""
+        self.pause(0.3)  # looking at a key takes it for an instant: not while the app takes it
         for action, key in self.app.keys.items():
             if key:
                 self.wait_for(f"the key {key} ({action}) held by the app", lambda key=key: not desktop.hotkey_is_free(key), 3)

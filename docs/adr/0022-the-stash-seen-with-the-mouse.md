@@ -31,6 +31,13 @@ stash API for PoE 2. Until now a press gave the prices once, for 20 s, and the l
 - **The average**: refused, one absurd price moves it.
 - **The middle of the similar offers, the absurd ones left out**: chosen.
 
+**A tab with a drawing of its own (currency, ritual, maps…)**
+
+- **Its items in a list, without a place**: refused, the player asked for the tab as it is in the game.
+- **A drawing written in code for each tab**: refused, the game has about a dozen of them and changes them: the tab of the
+  currency already had another drawing in the first version of the game.
+- **Each item where it was seen, and one data file for each tab somebody measured**: chosen.
+
 **The price of a rare item hovered**
 
 - **A key press on each**: what ADR-0005 and ADR-0011 allow, and what stays without the option below. It makes the player
@@ -55,6 +62,22 @@ stash API for PoE 2. Until now a press gave the prices once, for 20 s, and the l
   earlier check of the same item, at its place, when its drawing is still the same. Otherwise a mark: a dot for an item
   never looked at, a ring for one without a known price. Never a guess. After a click or a turn of the wheel, a price
   leaves as soon as its place changes, and the tab is read again.
+- **A tab with a drawing of its own.** An item is kept where it was seen, as shares of the square of the tab: a tab the app
+  does not know is drawn right too, with what was recognised in it. Three tabs are known: `data/tabs/currency.json` (52 slots,
+  37 for one item alone), `ritual.json` (33 and 29) and `map.json`. Each is a file with the place of its slots and the name of
+  what goes there; none has code of its own. Then:
+  - the tab is told by its slots, never by its name: the game draws a light outline around each one, taken or not. Three slots
+    in four must be seen; with less, it is a tab the app does not know, never a wrong drawing;
+  - the ground of a slot says whether it is empty (grey, with a faint drawing of what goes there), taken (dark blue) or under
+    the mouse (green). Behind a panel it is unknown, and keeps what was known;
+  - in a slot for one item alone, the slot says which one it is, even without a price for it, and a picture that says
+    otherwise is not believed. Its number is taken when it is read twice the same, or the place stays to look at;
+  - the rest is as in a grid: the mark on what is not known, the card, the place kept.
+
+  In the tab of the maps, one picture does not say which tier and which small tab are open. Its slots are not drawn: a
+  waystone the mouse goes over is kept with its tier, and a tier without any is said never opened. In a tab nobody measured,
+  what stands on grey is the drawing of an empty slot, not an item, and an item only its panel names is kept with its tab,
+  without a place.
 - **The item under the mouse.** Its place is the lit cells; its panel stands right above, or right beside near the top
   of the window. The text is read several times at different sizes. A line counts only when it is one of the texts of
   the game, but for a letter or two, and its numbers only when two readings agree. The item is kept with its tab and its
@@ -107,7 +130,18 @@ stash API for PoE 2. Until now a press gave the prices once, for 20 s, and the l
 - Tabs with the same name and colour are told apart by what they hold. One emptied while the mode was off, then filled with
   other things, is added as a new tab: the old one is taken away in the app.
 - Two items with the same drawing that change places keep the wrong price until the mouse goes over them.
-- The tabs with a drawing of their own (currency, runes…) are listed without a grid. Their slots are for later.
+- Tabs with a drawing of their own, on 115 public pictures from 900 to 2160 pixels high: the 35 of the tab of the currency are
+  known, its one picture for the ritual and for the maps too, and nothing else is taken for them (old drawing of the currency,
+  uniques, grids, scenery). Of 1,258 taken slots, 1,184 had their item recognised, and the 919 of them in a named slot were
+  all what its file says. The number read at the place of the slot was the one read on the picture of the item 1,158 times in
+  1,190, unclear in most of the others. The slot under the mouse is found on the 9 pictures that show one; no stack in plain
+  sight is taken for an empty slot. Of 285 items recognised in tabs the app does not know, two stood on grey: both were the
+  drawing of an empty slot.
+- Never seen, for want of a picture: the tabs of the augments, essences, fragments, breach, expedition, delirium, abyss, gems
+  and flasks. Their items are where they were seen, without the empty slots, until somebody sends a picture. The drawings of
+  the ritual and of the maps come from one picture each.
+- An item kept without its place (a waystone, or in a tab nobody measured) leaves the list only when the player takes it away:
+  nothing shows that it left. The tab of the uniques scrolls: its items have no place.
 - The search by the mouse was tried with fake sites in the tests, and on the bench with a proxy that refuses everything
   and counts: one request asked for one rest, none in passing. The real site was never asked by it.
 - What only the game can say is in `docs/in-game-checks.md`.

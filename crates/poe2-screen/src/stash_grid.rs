@@ -7,13 +7,13 @@
 use crate::picture::Picture;
 
 /// Sizes below are in pixels of a window this high.
-const SCREEN: f32 = 1080.0;
+pub(crate) const SCREEN: f32 = 1080.0;
 /// First upright line of the grid, from the left of the window.
-const LEFT: f32 = 16.8;
+pub(crate) const LEFT: f32 = 16.8;
 /// From the first line to the last one.
-const SIDE: f32 = 630.2;
+pub(crate) const SIDE: f32 = 630.2;
 /// How low the first level line can be: seen at 119, 126, 161 and 170.
-const TOPS: (f32, f32) = (112.0, 212.0);
+pub(crate) const TOPS: (f32, f32) = (112.0, 212.0);
 /// The frame, outside of the first line.
 const FRAME: f32 = 2.0;
 /// A row of tab names, above the frame.
@@ -111,12 +111,12 @@ const PARTS: usize = 8;
 
 /// The pixels, and the size of things in them.
 #[derive(Debug, Clone, Copy)]
-struct View<'a> {
-    picture: &'a Picture,
+pub(crate) struct View<'a> {
+    pub picture: &'a Picture,
     /// Where the picture starts in the window.
-    corner: (usize, usize),
+    pub corner: (usize, usize),
     /// Pixels here for one of a window [`SCREEN`] high.
-    unit: f32,
+    pub unit: f32,
 }
 
 /// The square, in pixels of the picture.
@@ -301,7 +301,7 @@ impl Place {
 
 type Pixel = [i32; 3];
 
-fn lightness([red, green, blue]: Pixel) -> i32 {
+pub(crate) fn lightness([red, green, blue]: Pixel) -> i32 {
     (red * 77 + green * 151 + blue * 28) >> 8
 }
 
@@ -339,7 +339,7 @@ impl Tint {
 
 impl View<'_> {
     /// Black outside of the picture.
-    fn pixel(&self, x: i32, y: i32) -> Pixel {
+    pub fn pixel(&self, x: i32, y: i32) -> Pixel {
         let (width, height) = (self.picture.width as i32, self.picture.height as i32);
         if x < 0 || y < 0 || x >= width || y >= height {
             return [0; 3];
@@ -708,6 +708,78 @@ impl View<'_> {
         let [before, middle, after] = parts.map(|(sum, count)| sum / count.max(1));
         let sides = (before + after) / 2;
         before.min(after) > DARK && (middle - sides).abs() < (sides * 7 / 20).max(8)
+    }
+}
+
+impl View<'_> {
+    /// What is drawn there (left, top, width, height), in [`LOOK`] bytes. `cells`: how many it takes.
+    pub fn drawing(
+        &self,
+        [left, top, width, height]: [f32; 4],
+        (wide, high): (usize, usize),
+    ) -> Vec<u8> {
+        let mut lights = [0.0_f32; BLOCKS * BLOCKS];
+        let mut hues = [0_i32; 8];
+        let (mut sum, mut drawn, mut all) = (0_i32, 0_usize, 0_usize);
+        let step = (self.unit.floor() as usize).max(1);
+        for y in (0..height as usize).step_by(step) {
+            for x in (0..width as usize).step_by(step) {
+                let (across, down) = ((x as f32 + 0.5) / width, (y as f32 + 0.5) / height);
+                // The number of a stack.
+                if wide * high == 1 && across < 0.75 && down < 0.32 {
+                    continue;
+                }
+                all += 1;
+                let pixel = self.pixel(
+                    (left + x as f32).round() as i32,
+                    (top + y as f32).round() as i32,
+                );
+                let light = lightness(pixel) - 24;
+                if light <= 0 || Tint::of(pixel).is_some() {
+                    continue;
+                }
+                drawn += 1;
+                sum += light;
+                let quarter = usize::from(across >= 0.5) + 2 * usize::from(down >= 0.5);
+                let [red, green, blue] = pixel;
+                // Colour as a part of the light, so that it does not depend on it.
+                hues[quarter * 2] += (red - green) * light / strongest(pixel);
+                hues[quarter * 2 + 1] += (green - blue) * light / strongest(pixel);
+                let (across, down) = (
+                    (across * BLOCKS as f32 - 0.5).max(0.0),
+                    (down * BLOCKS as f32 - 0.5).max(0.0),
+                );
+                let (column, row) = (across as usize, down as usize);
+                let (right, below) = (across.fract(), down.fract());
+                let next = |at: usize| (at + 1).min(BLOCKS - 1);
+                let light = light as f32;
+                lights[row * BLOCKS + column] += light * (1.0 - right) * (1.0 - below);
+                lights[row * BLOCKS + next(column)] += light * right * (1.0 - below);
+                lights[next(row) * BLOCKS + column] += light * (1.0 - right) * below;
+                lights[next(row) * BLOCKS + next(column)] += light * right * below;
+            }
+        }
+        let mut look = vec![0_u8; LOOK];
+        look[0] = (wide * 16 + high) as u8;
+        look[1] = (drawn * 255 / all.max(1)) as u8;
+        if drawn * 50 < all {
+            return look;
+        }
+        let usual = lights.iter().sum::<f32>() / lights.len() as f32;
+        for (pair, (a, b)) in pairs().enumerate() {
+            let more = lights[a] - lights[b];
+            let bit = 1 << (pair % 8);
+            if more > 0.0 {
+                look[LIGHTER + pair / 8] |= bit;
+            }
+            if more.abs() > usual * 0.4 {
+                look[PLAIN + pair / 8] |= bit;
+            }
+        }
+        for (byte, hue) in look[HUES..].iter_mut().zip(hues) {
+            *byte = (hue * 254 / sum.max(1)).clamp(-127, 127).to_le_bytes()[0];
+        }
+        look
     }
 }
 
@@ -1365,68 +1437,10 @@ impl StashGrid<'_> {
         );
         let width = line(place.column + place.width, true) - 2.0 * unit - left;
         let height = line(place.row + place.height, false) - 2.0 * unit - top;
-        let mut lights = [0.0_f32; BLOCKS * BLOCKS];
-        let mut hues = [0_i32; 8];
-        let (mut sum, mut drawn, mut all) = (0_i32, 0_usize, 0_usize);
-        let step = (unit.floor() as usize).max(1);
-        for y in (0..height as usize).step_by(step) {
-            for x in (0..width as usize).step_by(step) {
-                let (across, down) = ((x as f32 + 0.5) / width, (y as f32 + 0.5) / height);
-                // The number of a stack.
-                if place.width * place.height == 1 && across < 0.75 && down < 0.32 {
-                    continue;
-                }
-                all += 1;
-                let pixel = self.view.pixel(
-                    (left + x as f32).round() as i32,
-                    (top + y as f32).round() as i32,
-                );
-                let light = lightness(pixel) - 24;
-                if light <= 0 || Tint::of(pixel).is_some() {
-                    continue;
-                }
-                drawn += 1;
-                sum += light;
-                let quarter = usize::from(across >= 0.5) + 2 * usize::from(down >= 0.5);
-                let [red, green, blue] = pixel;
-                // Colour as a part of the light, so that it does not depend on it.
-                hues[quarter * 2] += (red - green) * light / strongest(pixel);
-                hues[quarter * 2 + 1] += (green - blue) * light / strongest(pixel);
-                let (across, down) = (
-                    (across * BLOCKS as f32 - 0.5).max(0.0),
-                    (down * BLOCKS as f32 - 0.5).max(0.0),
-                );
-                let (column, row) = (across as usize, down as usize);
-                let (right, below) = (across.fract(), down.fract());
-                let next = |at: usize| (at + 1).min(BLOCKS - 1);
-                let light = light as f32;
-                lights[row * BLOCKS + column] += light * (1.0 - right) * (1.0 - below);
-                lights[row * BLOCKS + next(column)] += light * right * (1.0 - below);
-                lights[next(row) * BLOCKS + column] += light * (1.0 - right) * below;
-                lights[next(row) * BLOCKS + next(column)] += light * right * below;
-            }
-        }
-        let mut look = vec![0_u8; LOOK];
-        look[0] = (place.width * 16 + place.height) as u8;
-        look[1] = (drawn * 255 / all.max(1)) as u8;
-        if drawn * 50 < all {
-            return Some(look);
-        }
-        let usual = lights.iter().sum::<f32>() / lights.len() as f32;
-        for (pair, (a, b)) in pairs().enumerate() {
-            let more = lights[a] - lights[b];
-            let bit = 1 << (pair % 8);
-            if more > 0.0 {
-                look[LIGHTER + pair / 8] |= bit;
-            }
-            if more.abs() > usual * 0.4 {
-                look[PLAIN + pair / 8] |= bit;
-            }
-        }
-        for (byte, hue) in look[HUES..].iter_mut().zip(hues) {
-            *byte = (hue * 254 / sum.max(1)).clamp(-127, 127).to_le_bytes()[0];
-        }
-        Some(look)
+        Some(
+            self.view
+                .drawing([left, top, width, height], (place.width, place.height)),
+        )
     }
 
     /// The left, right, top and bottom of a cell.
