@@ -61,8 +61,9 @@ a mode, move the mouse over the troops as over an inventory, see them recorded, 
 ## Consequences
 
 - Measured on 23 public screenshots, 720p to 1080p, seven languages: of the 198 cards that can be seen whole, 194 are
-  found, all with the right troop, side and rank; 156 numbers are right, one is wrong, 38 are not read. The numbers
-  that fail are those of small cards in blurred videos; the sheet corrects them where it opens.
+  found, all with the right troop, side and rank. With the mouse at three places of each card, and the screenshots at
+  three sizes, 80 to 84 % of the numbers are right, those of one card are wrong, and the others are not read. The
+  numbers that fail are those of small cards in blurred videos; the sheet corrects them where it opens.
 - Measured with a window that shows these screenshots while the mouse moves over them, at 1920x1080, 1600x900 (with its
   title bar) and 1280x720: a troop is recorded and framed a quarter of a second after the mouse is on it, half a core to
   one is used while the mouse moves, 2 to 5 % of one when it rests, and the window receives neither a key nor a click.

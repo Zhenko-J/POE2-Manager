@@ -44,10 +44,17 @@ const CLEAR: [f32; 2] = [0.80, 0.88];
 const AHEAD: f32 = 0.015;
 const AHEAD_SMALL: f32 = 0.02;
 const SMALL: f32 = 48.0;
+/// How many times further ahead when it took several places to read it: with less, two numbers of
+/// the public screenshots were wrong.
+const AHEAD_BETWEEN: f32 = 1.4;
 /// How much each column away from the middle of the box counts against a number.
 const OFF_CENTRE: f32 = 0.012;
 /// Under this difference between the lightest and the darkest, nothing is written.
 const FAINT: f32 = 45.0;
+
+/// Other places to read a number that is not clear, in pixels of the shapes: the card is found to a
+/// pixel of the screen, and the digits can be between two.
+const BETWEEN: [(f32, f32); 3] = [(0.5, 0.0), (0.0, 0.5), (0.5, 0.5)];
 
 /// The number of the portrait at `(left, top, width, height)`.
 #[must_use]
@@ -63,23 +70,50 @@ pub(crate) fn read_number(
     };
     let mut best = Written::Nothing;
     for (high, clear) in place.high.into_iter().zip(CLEAR) {
-        let readings = readings(screen, portrait, place.middle, high);
-        let Some((number, alike)) = readings.first().copied() else {
-            continue;
-        };
-        let second = readings.get(1).map_or(0.0, |other| other.1);
-        if alike >= clear {
-            return if alike - second >= ahead && number > 0 {
-                Written::Count(number)
-            } else {
-                Written::Unclear
-            };
+        let mut readings = readings(screen, portrait, place.middle, high);
+        if let Some(number) = clear_one(&readings, clear, ahead) {
+            return Written::Count(number);
         }
-        if alike >= THERE {
-            best = Written::Unclear;
+        if readings.first().is_none_or(|first| first.1 < THERE) {
+            continue;
+        }
+        // All of them before an answer: another number can be clearer at the next place.
+        let pixel = portrait.3 / high;
+        for (across, down) in BETWEEN {
+            let (left, top, width, height) = portrait;
+            let shifted = (left + across * pixel, top + down * pixel, width, height);
+            merge(
+                &mut readings,
+                self::readings(screen, shifted, place.middle, high),
+            );
+        }
+        if let Some(number) = clear_one(&readings, clear, AHEAD_BETWEEN * ahead) {
+            return Written::Count(number);
+        }
+        best = Written::Unclear;
+        if readings[0].1 >= clear {
+            break;
         }
     }
     best
+}
+
+/// The best number, when it is alike enough and far enough ahead of the next one.
+fn clear_one(readings: &[(u32, f32)], clear: f32, ahead: f32) -> Option<u32> {
+    let (number, alike) = readings.first().copied()?;
+    let second = readings.get(1).map_or(0.0, |other| other.1);
+    (alike >= clear && alike - second >= ahead && number > 0).then_some(number)
+}
+
+/// Adds what was read elsewhere: each number keeps its best alikeness, the best one first.
+fn merge(readings: &mut Vec<(u32, f32)>, others: Vec<(u32, f32)>) {
+    for (number, alike) in others {
+        match readings.iter_mut().find(|one| one.0 == number) {
+            Some(one) => one.1 = one.1.max(alike),
+            None => readings.push((number, alike)),
+        }
+    }
+    readings.sort_by(|a, b| b.1.total_cmp(&a.1));
 }
 
 /// The numbers that could be there and how alike they are, best first.
@@ -430,4 +464,26 @@ fn cost_of(ink: &[f32], shape: &Shape, at: usize, over: isize) -> f32 {
         }
     }
     cost
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_number_is_read_only_far_enough_ahead_of_the_next_one() {
+        let ahead = |second: f32| clear_one(&[(247, 0.90), (241, second)], 0.80, 0.015);
+        assert_eq!(ahead(0.88), Some(247));
+        assert_eq!(ahead(0.89), None);
+        assert_eq!(clear_one(&[(247, 0.79)], 0.80, 0.015), None);
+        assert_eq!(clear_one(&[(0, 0.95)], 0.80, 0.015), None);
+        assert_eq!(clear_one(&[], 0.80, 0.015), None);
+    }
+
+    #[test]
+    fn a_number_keeps_its_best_place() {
+        let mut readings = vec![(126, 0.86), (128, 0.85)];
+        merge(&mut readings, vec![(128, 0.90), (126, 0.80), (120, 0.70)]);
+        assert_eq!(readings, [(128, 0.90), (126, 0.86), (120, 0.70)]);
+    }
 }
