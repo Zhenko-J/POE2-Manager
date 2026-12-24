@@ -3,6 +3,12 @@
 What changes for the player, the newest first. The format follows [Keep a Changelog](https://keepachangelog.com), the
 versions [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+- *Army* is done in the game: a key starts the mode, the mouse goes over your troops, then over the enemy's, and each one
+  is recognised with its number and its rank. The advice comes by itself over the game. The page has no list to fill in
+  any more: it shows what was recognised, and corrects a number, a rank, or a troop in excess.
+
 ## 0.1.0 — 2026-12-23
 
 First public version. Almost nothing was tried in the real game yet:

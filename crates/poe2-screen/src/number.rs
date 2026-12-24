@@ -99,6 +99,41 @@ fn digits() -> &'static [Digit] {
     })
 }
 
+/// A digit as it was drawn, from 0 to 1.
+pub(crate) struct DigitShape {
+    pub advance: usize,
+    pub width: usize,
+    pub rows: Vec<f32>,
+}
+
+/// The ten digits, 0 first.
+pub(crate) fn digit_shapes() -> &'static [DigitShape] {
+    static READY: OnceLock<Vec<DigitShape>> = OnceLock::new();
+    READY.get_or_init(|| {
+        let mut shapes: Vec<DigitShape> = Vec::new();
+        for line in DIGITS.lines() {
+            if let Some(row) = line.strip_prefix('|') {
+                let Some(shape) = shapes.last_mut() else {
+                    continue;
+                };
+                let row = row.trim_end_matches('|').bytes();
+                shape.width = row.len();
+                shape.rows.extend(row.map(|shade| {
+                    let shade = SHADES.iter().position(|one| *one == shade).unwrap_or(0);
+                    shade as f32 / (SHADES.len() - 1) as f32
+                }));
+            } else if let Some((_, advance)) = line.split_once(' ') {
+                shapes.push(DigitShape {
+                    advance: advance.parse().unwrap_or(0),
+                    width: 0,
+                    rows: Vec::new(),
+                });
+            }
+        }
+        shapes
+    })
+}
+
 /// How white each pixel is: the art under the number has colours, the number has none.
 struct White {
     width: usize,
@@ -217,48 +252,6 @@ pub fn read_count(screen: &Picture, (left, top): (f32, f32), case: f32) -> Writt
         .filter_map(|row| white.number_at(row, START.0))
         .max_by(|a, b| a.0.total_cmp(&b.0));
     written(best)
-}
-
-/// The number written in the middle of the lower part of a troop's card.
-#[must_use]
-pub(crate) fn read_card_count(screen: &Picture, card: (f32, f32, f32, f32)) -> Written {
-    /// Fine pixels a card is high, about: the same digits as on an item, in another place.
-    const HIGH: [f32; 3] = [92.0, 98.0, 105.0];
-    /// Middle of the number, from the top of the card.
-    const MIDDLE: f32 = 0.827;
-    /// Fine pixels read on the left of the middle and above it, and columns a number starts in.
-    const ROOM: (f32, f32) = (26.0, 15.0);
-    const COLUMNS: usize = 26;
-    /// Readings this close to the best one have to say the same number.
-    const NEAR: f32 = 0.06;
-    let (left, top, width, height) = card;
-    let readings: Vec<(f32, Option<u32>)> = HIGH
-        .iter()
-        .flat_map(|high| {
-            let scale = height / high;
-            let corner = (
-                left + width / 2.0 - ROOM.0 * scale,
-                top + height * MIDDLE - ROOM.1 * scale,
-            );
-            let white = White::of(screen, corner, scale, 62, 34);
-            (0..START.1)
-                .filter_map(|row| white.number_at(row, COLUMNS))
-                .collect::<Vec<_>>()
-        })
-        .collect();
-    let Some(best) = readings.iter().map(|one| one.0).max_by(f32::total_cmp) else {
-        return Written::Nothing;
-    };
-    let mut numbers = readings
-        .iter()
-        .filter(|(alike, _)| *alike >= best - NEAR)
-        .filter_map(|(_, number)| *number);
-    match numbers.next() {
-        Some(number) if number > 0 && numbers.all(|other| other == number) => {
-            Written::Count(number)
-        }
-        _ => Written::Unclear,
-    }
 }
 
 fn written(best: Option<(f32, Option<u32>)>) -> Written {

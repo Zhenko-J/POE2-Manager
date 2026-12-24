@@ -1,0 +1,95 @@
+/* The army mode over the game. One rem is 16 px in a window 1080 px high: everything follows the
+   size of the game. */
+:root {
+  --gold: #d8b46a;
+  --text: #e9e4d8;
+  --muted: #a79f8f;
+  --good: #6fd08c;
+  --bad: #f0786c;
+  --warn: #f0ad4e;
+  --enemy: #a8483c;
+  --own: #8a7440;
+  --small: max(0.8125rem, 10px);
+}
+html { font-size: calc(100vh / 67.5); }
+html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; color: var(--text); user-select: none; }
+body { font: 0.9375rem/1.35 "Segoe UI", sans-serif; }
+[hidden] { display: none !important; }
+.positive { color: var(--good); } .negative { color: var(--bad); } .warn-text { color: var(--warn); }
+.muted { color: var(--muted); }
+
+/* The mark. The app reads the line around the card: nothing is drawn on it, nor closer than 0.06 of
+   its height, nor along its sides. Its height is the size of the text in #mark. */
+#mark { position: absolute; }
+#mark.known { color: var(--good); } #mark.unknown { color: var(--warn); }
+#mark canvas { position: absolute; }
+#mark b { position: absolute; left: calc(100% + 0.55em); bottom: calc(100% + 0.55em); width: 1.4em; border-radius: 50%; box-shadow: 0 0 0 0.08em #14100b; color: #14100b; font-size: 0.12em; line-height: 1.4em; text-align: center; }
+#mark.known b { background: var(--good); } #mark.unknown b { background: var(--warn); }
+
+/* The panel */
+#panel {
+  position: absolute; top: 1rem; left: 1rem; box-sizing: border-box; width: 18.75rem; padding: 0.5rem 0.75rem 0.625rem;
+  background: rgba(15, 13, 11, 0.93); border: 1px solid rgba(216, 180, 106, 0.45); border-radius: 0.5rem; box-shadow: 0 0.25rem 1rem rgba(0, 0, 0, 0.5);
+}
+#panel.right { left: auto; right: 1rem; }
+#panel:empty { display: none; }
+header { display: flex; align-items: center; gap: 0.5rem; font-size: var(--small); }
+.army-dot { flex: none; margin-top: 0.125rem; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--good); animation: watching 2.4s ease-in-out infinite; }
+.army-title { color: var(--gold); font-weight: 600; }
+.army-stop { display: flex; align-items: center; gap: 0.375rem; margin-inline-start: auto; color: var(--muted); }
+kbd { padding: 0 0.4375rem; border: 1px solid #5a4b37; border-bottom-width: 2px; border-radius: 0.25rem; background: #221d18; color: var(--gold); font: inherit; font-weight: 600; white-space: nowrap; }
+.army-hint { display: flex; align-items: center; gap: 0.25rem; margin-top: 0.375rem; }
+.army-hint > div:first-child { flex: 1; }
+.army-hint .army-face { flex: none; width: 2.75rem; }
+.army-hint.note { color: var(--warn); }
+
+.army-chance { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.5rem; margin-top: 0.125rem; }
+.army-percent { font-size: 1.875rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.army-words { font-size: 1.0625rem; font-weight: 600; }
+.army-bar { flex-basis: 100%; height: 0.25rem; border-radius: 0.125rem; background: #3a322a; overflow: hidden; }
+.army-bar i { display: block; height: 100%; background: currentColor; }
+.army-weak { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 0.5rem; margin-top: 0.25rem; font-size: 1.0625rem; font-weight: 600; }
+.army-figures { font-size: 1.25rem; }
+
+/* The battlefield keeps the order of the game in every language. */
+.army-field { direction: ltr; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) 0.875rem; gap: 0.25rem; margin-top: 0.5rem; }
+.army-row { align-self: center; text-align: center; color: var(--muted); font: 600 0.8125rem/1 Georgia, serif; }
+.army-line { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.army-line::before { content: ""; order: 1; flex: 1; height: 1px; background: rgba(216, 180, 106, 0.35); }
+.army-line .own { order: 2; }
+.army-side { font-size: var(--small); font-weight: 600; line-height: 1.2; }
+.army-side.enemy { color: var(--bad); } .army-side.own { color: var(--gold); }
+.army-line .enemy::before { content: "▲ "; } .army-line .own::after { content: " ▼"; }
+#panel > .army-side { margin: 0.5rem 0 -0.25rem; }
+.army-cell { --edge: var(--own); aspect-ratio: 139 / 108; }
+.army-cell.enemy { --edge: var(--enemy); }
+.army-cell.free { border-radius: 0.1875rem; background: rgba(255, 255, 255, 0.035); }
+.army-face { position: relative; box-sizing: border-box; aspect-ratio: 139 / 108; border: 1px solid var(--edge, var(--own)); border-radius: 0.1875rem; background: #221d18; }
+.picture { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; border-radius: inherit; }
+.army-no-picture { position: absolute; inset: 0.125rem 0 auto; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 0.5625rem; line-height: 1.15; text-align: center; overflow-wrap: break-word; }
+.picture.ready + .army-no-picture { display: none; }
+.army-number { position: absolute; bottom: 0.0625rem; left: 50%; transform: translateX(-50%); min-width: 1.25rem; padding: 0 0.25rem; border-radius: 0.125rem; background: rgba(8, 7, 6, 0.88); color: #fff; font-size: 0.875rem; line-height: 1.2; text-align: center; font-variant-numeric: tabular-nums; }
+.army-number.unread { background: var(--warn); color: #14100b; }
+.army-order { display: inline-block; flex: none; width: 1.125rem; height: 1.125rem; border-radius: 50%; background: #c0322a; box-shadow: 0 0 0 1px #14100b; color: #fff; font-size: 0.8125rem; font-weight: 700; line-height: 1.125rem; text-align: center; }
+.army-face .army-order { position: absolute; top: -0.1875rem; left: -0.1875rem; }
+.picture:not(.ready) ~ .army-order { top: auto; bottom: -0.1875rem; }
+.army-first { margin-top: 0.5rem; line-height: 1.25; }
+.army-first .army-order { margin-inline-end: 0.375rem; }
+.army-first .army-troop { font-weight: 600; }
+
+.army-seen { direction: ltr; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.25rem; margin-top: 0.5rem; padding-right: 1.125rem; }
+.army-seen.many { grid-template-columns: repeat(6, minmax(0, 1fr)); padding-right: 0; }
+.army-seen.many .army-number { font-size: 0.75rem; }
+.army-more { display: grid; place-items: center; color: var(--muted); font-weight: 600; }
+
+.army-short { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 0.375rem; }
+.army-short > div:first-child { flex: 1; min-width: 0; }
+.army-short .army-face { --edge: var(--enemy); flex: none; width: 3.75rem; }
+
+.flash::after { content: ""; position: absolute; inset: -0.125rem; border-radius: 0.25rem; box-shadow: 0 0 0 0.1875rem #ffe9b0, inset 0 0 1rem #ffe9b0; opacity: 0; animation: read 1.2s ease-out; animation-delay: inherit; }
+@keyframes read { 0%, 25% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes watching { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) {
+  .army-dot { animation: none; }
+  .flash::after { animation-timing-function: step-end; }
+}

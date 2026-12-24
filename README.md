@@ -47,10 +47,11 @@ Play windowed or in *Windowed Fullscreen*. These keys work only while the game i
 |---|---|
 | **Check the item under the cursor** (`Shift` + the key left of `1`, or `F6` on the keyboards that do not have it) | A card near the cursor: better or worse for your character, by how much, what it breaks (resistances, attributes, spirit), and its price. Press again on a magic or rare item to open its search on the trade site |
 | **Show prices on the screen** (no key at first) | The price on every item of the open stash tab and of your inventory, and the total |
-| **Read the battle on the screen** (no key at first) | Fills in the Army page from the mission or the battlefield, and says your chance to win |
+| **Turn the army mode on or off** (no key at first) | Move the mouse over your troops, then over the enemy's: each one is recognised at once, then your chance to win, whom to kill first and where to place your troops. Nothing to type |
 | **Go to your hideout** (no key at first) | Writes `/hideout` in the chat, nothing else |
 
-One key press is one copy or one picture of the game's window. On an unidentified unique, the card lists every unique it
+One key press is one copy or one picture of the game's window; only the army mode, while it is on, keeps looking around the
+mouse. On an unidentified unique, the card lists every unique it
 could be, with its effect and its price. [What each page does](docs/pages.md).
 
 ## Known limits
@@ -63,8 +64,9 @@ could be, with its effect and its price. [What each page does](docs/pages.md).
 
 ## Privacy
 
-- **On this computer only**: your character, the list of items, the game's log, the pictures of the screen (read, then
-  dropped), and the keys of the AI providers, encrypted by Windows for your account. Everything the app keeps is in
+- **On this computer only**: your character, the list of items, the game's log, the pictures of the screen (read in memory,
+  then dropped: one per press of the prices key, several a second of the troops near the mouse while the army mode is on
+  and the game in front), and the keys of the AI providers, encrypted by Windows for your account. Everything the app keeps is in
   `%APPDATA%\dev.poe2manager.desktop`.
 - **No telemetry**, no account, no access to the memory of the game.
 - **Prices** come from [poe.ninja](https://poe.ninja). *Price search on the trade site*, for magic and rare items, is off

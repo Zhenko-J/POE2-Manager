@@ -20,7 +20,8 @@ slot and trade searches ready to open.
 - performs no trade action (buying, whispering, listing for sale) — ADR-0002;
 - reimplements no game formula: that is PoB2's role — ADR-0001;
 - does not read the memory of the game, and reads its screen, its log and the clipboard only as the player
-  allows: one key press is one Ctrl+C and one reading (ADR-0003) or one picture of its window (ADR-0015); the log
+  allows: one key press is one Ctrl+C and one reading (ADR-0003) or one picture of its window (ADR-0015); the army
+  mode looks around the mouse while it is on (ADR-0019); the log
   is read once the guide is on (ADR-0013); the `.build` file is one the player names (P10d);
 - does not import the character from the account: stats come from the
   build PoB2 saves (GGG accepts no new OAuth apps).
@@ -220,13 +221,17 @@ its `Cargo.toml`; tests `a_player_cannot_write_a_line_of_the_game` and, in `guid
 
 The battles of Conquerors (ADR-0016). `book.rs` reads `data/troops.json`, made from the game's tables by `tools/army`:
 troops, traits, battles. `battle.rs` plays a battle with random draws, `advice.rs` looks for the best placement, the
-chance and the enemies to kill first. No internal dependency, no disk, no network. `examples/matrix.rs` sets every troop
+chance and the enemies to kill first. `watch.rs` (`Army`) turns what is seen under the mouse into the player's troops and
+the battle to come (ADR-0019): when a troop counts, when a number changes, when it is another battle. No internal
+dependency, no disk, no network. `examples/matrix.rs` sets every troop
 against the others at the same power, to see what the model favours.
 
 ### `crates/poe2-screen/`
 
 Known item pictures in one picture of the game (ADR-0015). `Finder::find` compares them at three sizes, `read_count`
 reads the number of a stack and says so when a digit is unclear, `read_version` counts the strokes of the better orbs.
+For the army mode (ADR-0019), `cards.rs` finds the cards of the troops and their sheet around the mouse, with the side and
+the rank; `card_number.rs` reads their number; `field.rs` knows the battlefield and what place the mouse is on.
 The example `read_screen` tries it on a BMP screenshot.
 
 **Invariant:** no internal dependency, no disk, no network, no capture; no picture of the game in the repository.
@@ -454,7 +459,10 @@ written over. A file of a newer version keeps what this one understands.
 **Setup and updates** (ADR-0017, `setup.rs`). The folder of PoB2 comes from the command line, the settings, the registry entry of
 its installer, then its usual place; without it the app starts and Home says what to do. The updater exists only in a copy
 built with `POE2_UPDATE_KEY`. A second start brings the first window back (`tauri-plugin-single-instance`).
-**Army** (ADR-0016). `army.rs` keeps the troops and the battle, and reads both from one picture with `poe2-screen`; `army.js`.
+**Army** (ADR-0016, ADR-0019). `army.rs` keeps the troops and the battle, the last advice, and the portraits to compare
+with. `army_overlay.rs` is the mode: a thread that, while it is on and the game in front, takes a small picture around the
+mouse (`win::picture_of`), has `poe2-screen` read it and gives the result to `poe2_army::Army`; it also makes the window
+`army` over the game (`ui/army.html`). `army.js` and `army-parts.js` are the page, `army-parts.js` shared with the window.
 `--demo-item <file>` measures an item without the game (no key,
 no clipboard). CI: built by a Windows job, left out of the Linux one.
 
@@ -509,8 +517,8 @@ What comes from outside is never trusted:
 | `poe2-pob` | `combined_dps` is the main skill only (player + minions), like PoB2's own comparisons. `FullDPS` (several skills added up, chosen by the player in PoB2) is not read | A build that relies on several damage skills is judged on one | Read `FullDPS` when the build defines it |
 | `poe2-pob` | A build that PoB2 refuses half-way leaves it in an unknown state. The helper goes back to an empty build; if that fails, `PobError::EngineCorrupted` is returned and the app asks to be started again. Invalid XML, a missing root and a passive tree newer than this PoB2 are refused before anything is touched | Engine unusable until the next start | Two such builds are covered (`awkward_builds_real`, `other_build_corrupt_real`); add any other one as a test |
 | `poe2-pob` | The process's current directory is changed for the life of the engine (restored when it is destroyed): any other code of the process that uses relative paths is affected | Files read from the wrong place (already happened in `poe2-app`, fixed by making paths absolute) | Always pass absolute paths; consider a child process dedicated to PoB2 if a case appears |
-| `poe2-army` | The way a battle goes is a model of ours, never compared with a real result; its unknown constants are named in `battle.rs`. Ranks and siege weapons are not read on the screen. `TODO(2026-12-23)` | A wrong chance, or a placement that is not the best | Write down the result of real battles beside the estimate (`docs/in-game-checks.md`, 25 and 26) |
-| `poe2-screen` | Measured on public screenshots only. Half-size tabs (24 columns), items darkened by a filter and lists of rewards written in words are not read. `TODO(2026-12-23)` | Items without a price on the screen | Try in the real game (`docs/in-game-checks.md`, 22 to 24), then a second pass at half size |
+| `poe2-army` | The way a battle goes is a model of ours, never compared with a real result; its unknown constants are named in `battle.rs`. A siege weapon only takes a place. `TODO(2026-12-23)` | A wrong chance, or a placement that is not the best | Write down the result of real battles beside the estimate (`docs/in-game-checks.md`, 25 and 26) |
+| `poe2-screen` | Measured on public screenshots only. Half-size tabs (24 columns), items darkened by a filter and lists of rewards written in words are not read. `TODO(2026-12-23)` Troops: no public screenshot above 1080p; the names of the ranks, the rank of an enemy and the time a sheet takes to open are not confirmed. `TODO(2026-12-24)` | Items without a price on the screen; a troop not recognised, or with a wrong rank | Try in the real game (`docs/in-game-checks.md`, 22 to 26), then a second pass at half size |
 | `poe2-guide` | The wording of the log comes from public reports, and the messages in other languages from the mod texts of the game: never seen in a real log. The places of the 28 permanent bonuses are written by hand. `TODO(2026-12-23)` | A bonus not ticked by itself, or shown in the wrong area | Check with a real campaign (`docs/in-game-checks.md`, 17 to 20) |
 | `poe2-app` (`watch`) | Polling every second. A build is never reloaded if its file stayed locked or partial when read and its date no longer changes (rare case: the write that finishes updates the date). If the most recent build is deleted, the previous one is shown as new (not tested). A non-UTF-8 file is refused on reading (not reproduced) | Stats not refreshed, or old build shown | Acceptable as long as no real case gets in the way; otherwise record `seen` only after a successful load |
 | P10d (`.build` import) | Validated on **one** real file (the user's Witch/Infernalist: 90 passives, 12 skill groups, 14 items, every id known to PoB2 0.27.0). Level is PoB2's automatic estimate from the points (55 for that file) and the main skill is PoB2's first group: the file holds neither, so Life/ES/DPS shown depend on those guesses. Gem levels come from the file's text (`Level N`); support gem levels are not in the file (PoB2 default 1). Item text lacks implicit markers and rolls: PoB2 parses mod lines as written. Guide builds in the planner folder carry `level_interval` entries (several versions of a skill by character level): they are all imported, not filtered by level (PoB2's own importer filters them; the parser ignores the field). The skill-group duplicate rule drops a genuine second identical group (never seen). Where the game writes the live file is not verified: PoB2 exports/reads `Documents\My Games\Path of Exile 2\BuildPlanner` | A character that differs from the game in level or main skill; guide builds with several intervals show too many gems | Add a level field in Settings; map `level_interval` like PoB2 does; confirm the live file's folder with the user |

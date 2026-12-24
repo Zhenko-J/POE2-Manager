@@ -19,6 +19,7 @@ compile_error!("poe2-desktop only works on Windows (ADR-0003): exclude the crate
 
 mod ai_commands;
 mod army;
+mod army_overlay;
 mod capture;
 mod chances;
 mod craft_commands;
@@ -606,7 +607,7 @@ fn on_key(app: &AppHandle, shared: &Arc<Shared>, shortcut: &Shortcut) {
     match app.state::<Arc<Keys>>().action(shortcut) {
         Some(Action::Check) => on_press(app, shared, Held::of(shortcut)),
         Some(Action::Prices) => screen::on_press(app),
-        Some(Action::Army) => army::on_press(app),
+        Some(Action::Army) => army_overlay::on_press(app),
         Some(Action::Hideout) => {
             if shared.leaving.swap(true, Ordering::SeqCst) {
                 return;
@@ -724,6 +725,7 @@ fn run() -> Result<()> {
         .manage(Arc::new(loot_commands::LootPrices::default()))
         .manage(Arc::new(Keys::default()))
         .manage(Arc::new(screen::Screen::default()))
+        .manage(Arc::new(army_overlay::Watch::default()))
         .invoke_handler(tauri::generate_handler![
             get_character_sheet,
             get_target_sheet,
@@ -744,8 +746,10 @@ fn run() -> Result<()> {
             craft_commands::get_material_prices,
             army::get_army_book,
             army::get_army,
-            army::set_army,
+            army::set_troop,
+            army::remove_troop,
             army::get_troop_picture,
+            army_overlay::get_army_overlay,
             setup::get_setup,
             setup::set_pob_folder,
             setup::open_pob_page,
@@ -905,9 +909,14 @@ fn run() -> Result<()> {
             app.manage(Arc::clone(&store));
             // Created here and not by Tauri before `setup`: a page that loads faster than the
             // lines above would call commands whose state does not exist yet.
-            // The panel of the guide and the prices are only made when the player wants them.
+            // The panel of the guide, the prices and the army are only made when the player wants
+            // them.
             let windows = app.config().app.windows.iter();
-            let later = [guide_commands::PANEL_LABEL, screen::WINDOW_LABEL];
+            let later = [
+                guide_commands::PANEL_LABEL,
+                screen::WINDOW_LABEL,
+                army_overlay::WINDOW_LABEL,
+            ];
             for window in windows.filter(|window| !later.contains(&window.label.as_str())) {
                 tauri::WebviewWindowBuilder::from_config(app.handle(), window)?.build()?;
             }
@@ -974,7 +983,6 @@ fn run() -> Result<()> {
                 let keys = Arc::clone(&app.state::<Arc<Keys>>());
                 keys.start(&handle, &shared.settings.keys(), hotkey.as_deref());
                 screen::keys_changed(&handle);
-                army::keys_changed(&handle);
             }
             Ok(())
         })

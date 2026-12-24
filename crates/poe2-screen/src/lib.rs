@@ -9,12 +9,15 @@
     reason = "pixels: sizes are far below 2^24, and sides are kept positive"
 )]
 
+mod card_number;
 mod cards;
+mod field;
 mod find;
 mod number;
 mod picture;
 
-pub use cards::{Card, Cards, View};
+pub use cards::{Card, Cards, Part, Side};
+pub use field::{FieldPlace, battle_bar, is_battlefield, place_on_field};
 pub use find::{Finder, Found, Known};
 pub use number::{Written, read_count, read_version};
 pub use picture::{Picture, ScreenError};

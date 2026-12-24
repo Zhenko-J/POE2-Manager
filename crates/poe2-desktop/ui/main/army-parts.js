@@ -1,62 +1,103 @@
 // Pieces shared by the Army page and the window over the game.
 
 import { el } from "./dom.js";
+import { troopPicture } from "./pictures.js";
 
-export const OUTLOOKS = {
-  very_likely: "Victory very likely",
-  likely: "Victory likely",
-  close: "Too close to call",
-  unlikely: "Defeat likely",
-  very_unlikely: "Defeat very likely",
+const OUTLOOKS = {
+  very_likely: ["Victory very likely", "positive"],
+  likely: ["Victory likely", "positive"],
+  close: ["Too close to call", "warn-text"],
+  unlikely: ["Defeat likely", "negative"],
+  very_unlikely: ["Defeat very likely", "negative"],
 };
-const GOOD = { very_likely: "positive", likely: "positive", close: "warn-text", unlikely: "negative", very_unlikely: "negative" };
-const ROWS = [
-  [true, "Back row (II)"],
-  [false, "Front row (I)"],
-];
 const COLUMNS = 4;
+// From top to bottom, as the game shows them: the two front rows face each other.
+const ENEMY_ROWS = [[true, "II"], [false, "I"]];
+const OWN_ROWS = [[false, "I"], [true, "II"]];
 
-/** The chance, in words and rounded. */
-export function outlook(advice) {
-  return el("div", "army-outlook", el("b", GOOD[advice.outlook], OUTLOOKS[advice.outlook]), el("span", "muted", `about ${advice.chance}%`));
+/** The name of a troop, as the book writes it. */
+export function troopName(name, className = "army-troop") {
+  return el("span", className, name);
 }
 
-/** The battlefield: `at(back, column)` gives what stands there, or null. */
-export function field(at, more = () => null, name = "Your placement") {
-  const grid = el("div", "army-field");
-  grid.setAttribute("role", "group");
-  grid.setAttribute("aria-label", name);
-  for (const [back, label] of ROWS) {
-    grid.append(el("span", "army-row-name muted small", label));
-    for (let column = 0; column < COLUMNS; column += 1) {
-      const one = at(back, column);
-      const cell = el("div", one ? "army-cell" : "army-cell free");
-      if (one) cell.append(el("b", "", String(one.count)), el("span", "army-troop", one.troop), ...[more(one)].filter(Boolean));
-      grid.append(cell);
-    }
-  }
-  return grid;
+/** Names each group from one reading to the next: a troop can come several times. */
+export function groupIds(groups) {
+  const met = new Map();
+  return groups.map(({ troop }) => {
+    met.set(troop, (met.get(troop) ?? 0) + 1);
+    return `${troop} ${met.get(troop)}`;
+  });
 }
 
-/** Where the advice puts each of `own`. */
-export function placement(answer, more) {
-  const at = (back, column) => {
-    const seat = answer.advice.placement.find((one) => one.place.back === back && one.place.column === column);
-    return seat ? { ...answer.own[seat.group], dead: seat.dead } : null;
-  };
-  return field(at, more);
+/** The number of a group, "?" while it is not read. */
+export function numberBox({ count }) {
+  return el("b", count ? "army-number" : "army-number unread", count ? String(count) : "?");
 }
 
-/** The enemies worth killing first, by name. */
-export function killFirst(answer) {
-  const names = [...new Set(answer.advice.first.map(([row]) => answer.enemies[row].troop))];
-  if (!names.length) return null;
-  const line = el("p", "army-first", el("span", "muted", "Kill first:"));
-  names.forEach((name, place) => line.append(place ? ", " : " ", el("b", "", name)));
-  return line;
+/** A portrait with `number` on it; `order`: its place among the enemies to kill first. */
+export function face(troop, number, order = 0) {
+  // The name shows only when there is no portrait: pictures can be turned off.
+  const node = el("div", "army-face", troopPicture(troop), troopName(troop, "army-no-picture"));
+  if (number) node.append(number);
+  if (order) node.append(el("span", "army-order", String(order)));
+  return node;
+}
+
+/** The chance to win, in percent and in words. */
+export function chance({ chance: percent, outlook }) {
+  const [words, tone] = OUTLOOKS[outlook];
+  const bar = el("span", "army-bar", el("i"));
+  bar.firstChild.style.width = `${percent}%`;
+  return el("div", `army-chance ${tone}`, el("b", "army-percent", `${percent}%`), el("span", "army-words", words), bar);
 }
 
 /** What keeps the battle from starting, or null. */
 export function tooWeak({ needed, power }) {
-  return needed > power ? el("p", "negative", `This battle asks for a power of ${needed}: you have ${Math.round(power)}.`) : null;
+  if (needed <= power) return null;
+  // Rounded down: 113.6 of 114 must not read "114 / 114".
+  const figures = el("b", "army-figures", `${Math.floor(power)} / ${needed}`);
+  figures.dir = "ltr";
+  return el("div", "army-weak negative", el("span", "", "Not enough power"), figures);
+}
+
+const orderOf = ({ advice }, row) => (advice?.first ?? []).findIndex(([enemy]) => enemy === row) + 1;
+
+/** The first of the enemies to kill, or null. */
+export function firstToKill({ advice, enemies }) {
+  return advice?.first.length ? enemies[advice.first[0][0]] : null;
+}
+
+/** The player's troops that count but have no place. */
+export function reserve({ own, advice }) {
+  const placed = new Set(advice.placement.map((one) => one.group));
+  return own.filter((one, row) => one.count && !one.away && !placed.has(row));
+}
+
+/**
+ * The battlefield: the enemy's rows, then the player's troops where the advice puts them.
+ * `cell(side, row, group)` answers the nodes of a place, `group` having `order` or `dead`.
+ */
+export function battlefield(army, cell) {
+  const grid = el("div", "army-field");
+  const place = (side, back, mark, at) => {
+    for (let column = 0; column < COLUMNS; column += 1) {
+      const found = at(back, column);
+      grid.append(found ? el("div", `army-cell ${side}`, ...cell(side, ...found)) : el("div", `army-cell ${side} free`));
+    }
+    grid.append(el("span", "army-row", mark));
+  };
+  const enemyAt = (back, column) => {
+    const row = army.enemies.findIndex((one) => one.back === back && one.column === column);
+    return row < 0 ? null : [row, { ...army.enemies[row], order: orderOf(army, row) }];
+  };
+  const ownAt = (back, column) => {
+    const seat = army.advice.placement.find(({ place: one }) => one.back === back && one.column === column);
+    return seat ? [seat.group, { ...army.own[seat.group], dead: seat.dead }] : null;
+  };
+  for (const [back, mark] of ENEMY_ROWS) place("enemy", back, mark, enemyAt);
+  if (army.advice) {
+    grid.append(el("div", "army-line", el("span", "army-side enemy", "Enemy"), el("span", "army-side own", "You")));
+    for (const [back, mark] of OWN_ROWS) place("own", back, mark, ownAt);
+  }
+  return grid;
 }

@@ -1,6 +1,6 @@
 # ADR-0016 — An estimate of the battles of Conquerors, by a model of our own
 
-- Status: accepted on 2026-12-23
+- Status: accepted on 2026-12-23; how troops are read is replaced by ADR-0019
 - Date: 2026-12-23
 
 ## Context

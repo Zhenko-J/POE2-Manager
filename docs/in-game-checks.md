@@ -49,8 +49,12 @@ read" note.
 22. Open a currency tab and press the prices key: are the prices on the right cases, at your resolution? Compare the total.
 23. Same with a unique tab, your inventory alone, a half-size (quad) tab. What is missing or wrong?
 24. In exclusive full screen the app must say to choose *Windowed Fullscreen*, not show nothing.
-25. Choose a key for the battles. On the battlefield, then on the page of a mission, press it: are the numbers right?
-26. *Army*: write down the chance the app gives and what happens, for a few battles, fighting as little as you can.
+25. Choose a key for the army mode. On the page of your army, press it and move the mouse over ten troops, without stopping:
+    is each one framed at once, with the right number and the right rank (one and two chevrons)?
+26. On the page of a mission, then on the battlefield, move the mouse over the enemy's troops: are they under *Enemy*,
+    never under *You*? Does the advice come without another gesture? Press the key again: does everything leave?
+    Does the panel hide something you need, does the game slow down?
+    Then write down the chance the app gives and what happens, for a few battles, fighting as little as you can.
 
 **Setup**
 27. On a PC that never had the sources: run the setup, start the app without Path of Building 2, follow what Home says.

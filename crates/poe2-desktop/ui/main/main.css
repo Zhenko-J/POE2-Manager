@@ -398,22 +398,84 @@ button.cmp-row:hover, button.cmp-row:focus-visible, .cmp-row.selected { border-c
 .tip { padding: 8px 12px; margin-bottom: 8px; border: 1px solid var(--border); border-inline-start: 3px solid var(--accent); border-radius: 6px; background: var(--panel); }
 kbd { padding: 1px 8px; border: 1px solid var(--border-strong); border-bottom-width: 2px; border-radius: 4px; background: var(--panel-2); color: var(--accent); font: inherit; font-size: 1.1em; font-weight: 600; white-space: nowrap; }
 .warn-text { color: var(--warning); }
-.army-columns { display: grid; grid-template-columns: minmax(360px, 1fr) minmax(360px, 1fr); gap: 8px; align-items: start; }
-.army-side { display: grid; gap: 8px; }
-.army-side > .panel > select { margin-block-start: 8px; margin-inline-end: 8px; }
-.army-own { display: grid; grid-template-columns: 56px minmax(0, 1fr) 84px auto auto; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border); }
-.army-name { display: grid; }
-.army-traits span[title] { border-bottom: 1px dotted var(--border-strong); cursor: help; }
-.army-count { min-width: 0; width: 100%; }
-.army-field { display: grid; grid-template-columns: auto repeat(4, minmax(0, 1fr)); gap: 6px; align-items: stretch; margin: 8px 0; }
-.army-row-name { align-self: center; }
-.army-cell { display: grid; align-content: start; gap: 1px; min-height: 62px; padding: 6px 8px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--panel-2); overflow-wrap: anywhere; }
-.army-cell.free { border-style: dashed; border-color: var(--border); background: none; }
-.army-cell b { color: var(--accent); }
-.army-outlook { display: flex; gap: 10px; align-items: baseline; font-size: 15px; }
-.army-outlook b { font-size: 20px; }
-.troop-picture { width: 56px; height: 48px; object-fit: cover; border-radius: 4px; background: var(--panel-2); }
-@media (max-width: 1100px) { .army-columns { grid-template-columns: minmax(0, 1fr); } }
+.army-tab { display: grid; gap: 10px; max-width: 1100px; --enemy: #a8483c; --own: #8a7440; }
+.army-tab > .tip, .army-tab > .notice { margin: 0; }
+.army-tab > .notice { position: sticky; top: 0; z-index: 1; } /* seen from the troops, further down */
+.army-tab .panel-title { font-size: 16px; }
+/* What to do in the game, step by step. */
+.army-what { margin: 2px 0 14px; font-size: 15px; }
+.army-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.army-steps li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 6px; background: var(--panel-2); }
+.army-step { flex: none; width: 26px; height: 26px; border: 1px solid var(--accent); border-radius: 50%; color: var(--accent); font-weight: 600; line-height: 24px; text-align: center; }
+.army-steps .done { color: var(--muted); }
+.army-steps .done .army-step { border-color: var(--positive); color: var(--positive); }
+/* The battle: the field, and what to know of it. */
+.army-battle { display: grid; grid-template-columns: minmax(0, 5fr) minmax(220px, 3fr); gap: 20px; align-items: start; }
+.army-advice { display: grid; gap: 10px; }
+.army-advice p, .army-advice .stat-group-title { margin: 0; }
+/* It keeps the order of the game in every language. */
+.army-field { direction: ltr; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) 16px; gap: 8px; }
+.army-row { padding-top: 26px; text-align: center; color: var(--muted); font: 600 15px/1 Georgia, serif; }
+.army-line { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.army-line::before { content: ""; order: 1; flex: 1; height: 1px; background: var(--border-strong); }
+.army-line .own { order: 2; }
+.army-side { font-weight: 600; }
+.army-side.enemy { color: var(--negative); } .army-side.own { color: var(--accent); }
+.army-line .enemy::before { content: "▲ "; } .army-line .own::after { content: " ▼"; }
+.army-cell { --edge: var(--own); position: relative; display: grid; align-content: start; gap: 2px; min-width: 0; font-size: 12px; line-height: 1.25; text-align: center; }
+.army-cell.enemy { --edge: var(--enemy); }
+.army-cell.free { min-height: 56px; border: 1px dashed var(--border); border-radius: 4px; }
+.army-troop { overflow-wrap: anywhere; }
+.army-lost { unicode-bidi: plaintext; }
+.army-face { position: relative; aspect-ratio: 139 / 88; border: 1px solid var(--edge, var(--border-strong)); border-radius: 4px; background: var(--panel-2); }
+.troop-picture { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; border-radius: 3px; }
+/* The name is always beside the portrait on this page, except in the reserve. */
+.army-no-picture { position: absolute; inset: 2px 0 auto; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 9px; line-height: 1.15; text-align: center; overflow-wrap: break-word; }
+.army-cell .army-no-picture, .army-card .army-no-picture, .troop-picture.ready + .army-no-picture { display: none; }
+.army-number { padding: 0 6px; border: 1px solid transparent; border-radius: 3px; background: rgba(8, 7, 6, 0.88); color: #fff; font: 600 14px/1.35 "Segoe UI", sans-serif; text-align: center; font-variant-numeric: tabular-nums; }
+.army-face .army-number { position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%); }
+.army-number.unread { background: var(--warning); color: #14100b; }
+button.army-number { cursor: text; border-color: var(--border-strong); }
+button.army-number:hover { border-color: var(--accent); }
+.army-number.army-typing { width: 64px; border-color: var(--accent); background: var(--bg); outline: none; box-shadow: 0 0 0 1px var(--accent); }
+.army-remove { position: absolute; top: 2px; right: 2px; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: rgba(8, 7, 6, 0.6); color: var(--muted); font: 15px/18px "Segoe UI", sans-serif; cursor: pointer; }
+.army-remove:hover { background: var(--negative); color: #14100b; }
+.army-order { display: inline-block; flex: none; width: 20px; height: 20px; border-radius: 50%; background: #c0322a; box-shadow: 0 0 0 1px #14100b; color: #fff; font-size: 13px; font-weight: 700; line-height: 20px; text-align: center; }
+.army-face .army-order { position: absolute; top: -4px; left: -4px; width: 24px; height: 24px; font-size: 15px; line-height: 24px; }
+.army-chance { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
+.army-percent { font-size: 40px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.army-words { font-size: 17px; font-weight: 600; }
+.army-bar { flex-basis: 100%; height: 5px; border-radius: 3px; background: var(--border); overflow: hidden; }
+.army-bar i { display: block; height: 100%; background: currentColor; }
+.army-weak { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 10px; padding: 8px 12px; border: 1px solid var(--negative); border-radius: 6px; font-size: 15px; font-weight: 600; }
+.army-figures { font-size: 18px; }
+.army-kills { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.army-kills li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.army-gain { color: var(--positive); font-variant-numeric: tabular-nums; }
+.army-reserve { direction: ltr; display: flex; flex-wrap: wrap; gap: 6px; }
+.army-reserve .army-face { width: 62px; }
+/* The player's troops. */
+.army-title { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.army-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(212px, 1fr)); gap: 8px; }
+.army-card .army-face { aspect-ratio: 139 / 104; }
+.army-card { position: relative; display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 10px; align-items: center; padding: 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel-2); }
+.army-about { display: grid; gap: 5px; }
+.army-about .army-troop { padding-inline-end: 20px; font-weight: 600; line-height: 1.25; }
+.army-card .army-remove { right: auto; inset-inline-end: 2px; background: none; }
+.army-card .army-remove:hover { background: var(--negative); }
+.army-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.army-edit .army-number { font-size: 16px; }
+.army-edit .army-number:not(.unread) { color: var(--accent); }
+.army-rank { display: inline-flex; align-items: center; gap: 5px; padding: 1px 6px; border: 1px solid var(--border-strong); border-radius: 4px; background: none; color: var(--text); font: 12px/1.5 "Segoe UI", sans-serif; cursor: pointer; }
+.army-rank:hover { border-color: var(--accent); }
+.army-pips { display: inline-flex; gap: 2px; }
+.army-pips i { width: 6px; height: 6px; border: 1px solid var(--accent); transform: rotate(45deg); }
+.army-pips .on { background: var(--accent); }
+.army-away-title { margin-top: 16px; color: var(--muted); }
+.away .army-card { background: none; border-style: dashed; color: var(--muted); }
+.away .army-face { filter: grayscale(1); opacity: 0.6; }
+.away .army-edit .army-number:not(.unread), .away .army-rank { color: var(--muted); }
+@media (max-width: 1150px) { .army-battle { gap: 14px; } .army-field { gap: 6px; } }
 
 /* Second row of the navigation: the pages of the open section. */
 .page-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 14px; border-bottom: 1px solid var(--border); }
