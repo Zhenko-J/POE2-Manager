@@ -4,7 +4,7 @@ members = [
     "crates/poe2-ai", "crates/poe2-army", "crates/poe2-art", "crates/poe2-lang", "crates/poe2-model", "crates/poe2-advisor", "crates/poe2-market", "crates/poe2-mcp", "crates/poe2-build-io", "crates/poe2-filter", "crates/poe2-guide", "crates/poe2-pob", "crates/poe2-screen", "crates/poe2-assistant", "crates/poe2-app", "crates/poe2-desktop"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.97"
 license = "MIT"

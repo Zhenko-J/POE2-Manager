@@ -2644,7 +2644,7 @@ dependencies = [
 
 [[package]]
 name = "poe2-advisor"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "poe2-model",
  "thiserror 2.0.21",
@@ -2652,7 +2652,7 @@ dependencies = [
 
 [[package]]
 name = "poe2-ai"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64 0.22.1",
  "ring",
@@ -2664,7 +2664,7 @@ dependencies = [
 
 [[package]]
 name = "poe2-app"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "poe2-advisor",
@@ -2680,7 +2680,7 @@ dependencies = [
 
 [[package]]
 name = "poe2-army"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -2688,7 +2688,7 @@ dependencies = [
 
 [[package]]
 name = "poe2-art"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bcdec_rs",
  "ruzstd",
@@ -2697,7 +2697,7 @@ dependencies = [
 
 [[package]]
 name = "poe2-assistant"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "poe2-advisor",
@@ -2712,7 +2712,7 @@ dependencies = [
 
 [[package]]
 name = "poe2-build-io"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "flate2",
  "serde",
@@ -2722,7 +2722,7 @@ dependencies = [
 
 [[package]]
 name = "poe2-desktop"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "poe2-advisor",
@@ -2751,14 +2751,14 @@ dependencies = [
 
 [[package]]
 name = "poe2-filter"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "poe2-guide"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -2766,14 +2766,14 @@ dependencies = [
 
 [[package]]
 name = "poe2-lang"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "flate2",
 ]
 
 [[package]]
 name = "poe2-market"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -2783,18 +2783,18 @@ dependencies = [
 
 [[package]]
 name = "poe2-mcp"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "poe2-model"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "poe2-pob"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "mlua",
  "poe2-build-io",
@@ -2804,7 +2804,7 @@ dependencies = [
 
 [[package]]
 name = "poe2-screen"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "image-webp",
  "thiserror 2.0.21",

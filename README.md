@@ -37,7 +37,7 @@ Windows 10 or 11.
 3. Open your character once in Path of Building 2 and save it: it appears by itself, and follows each new save. Or paste its
    code in the app, in *Compare*.
 
-This first version does not update itself: come back to that page for the next one. You can also
+This version does not update itself: come back to that page for the next one. You can also
 [run it from the sources](docs/development.md#run-from-the-sources).
 
 ## In the game
