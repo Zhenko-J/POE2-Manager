@@ -63,13 +63,13 @@ function modTable(mods) {
     cell.title = label;
     return cell;
   };
-  const head = el("tr", "", el("th", "", "Mod"), number("damage", "Damage"), number("survival", "Survival"));
+  const head = el("tr", "", el("th", "", "Each mod alone"), number("damage", "Damage"), number("survival", "Survival"));
   const rows = mods.map((mod) => el("tr", "", modCell(mod), el("td", "num", change(mod.damage)), el("td", "num", change(mod.survival))));
   return el("table", "stat-table upgrades-mods", el("thead", "", head), el("tbody", "", ...rows));
 }
 
 /** Creates the page. `go(page, source)` opens another one; `onNews()` runs at each new result. */
-export function createUpgrades(invoke, { go, onNews }) {
+export function createUpgrades(invoke, { go, targetItem, onNews }) {
   let sheet = null; // the sheet the results belong to
   let goal = "balanced";
   let selected = null; // slot name; null = the best one
@@ -171,6 +171,14 @@ export function createUpgrades(invoke, { go, onNews }) {
 
   // --- Right: the chosen slot ---
 
+  /** What the target wears there: the gain is measured on a rare, not on that item. */
+  function targetOf(slot, item) {
+    const wanted = targetItem(slot);
+    if (!wanted) return [];
+    if (wanted.name === item?.name) return [el("span", "upgrades-target muted small", icon("target"), el("span", "", "Same as the target"))];
+    return [el("span", "upgrades-target small", icon("target"), el("span", "muted", "Target:"), el("span", wanted.rarity, el("span", "slot-item", wanted.name.split(",")[0])))];
+  }
+
   function head(slot) {
     const item = itemIn(slot);
     const link = (name, label, page) => {
@@ -183,7 +191,7 @@ export function createUpgrades(invoke, { go, onNews }) {
     if (item) links.push(link("prices", "Price", "market"));
     // What the other tags say is written in full below.
     const tag = ["strong", "vacant"].includes(stateOf(slot)) ? tagOf(stateOf(slot)) : [];
-    const what = el("div", `upgrades-what ${item?.rarity ?? "vacant"}`, el("h2", "upgrades-title", slot, ...tag), ...nameOf(item));
+    const what = el("div", `upgrades-what ${item?.rarity ?? "vacant"}`, el("h2", "upgrades-title", slot, ...tag), ...nameOf(item), ...targetOf(slot, item));
     if (item) what.title = item.name;
     return el("div", "upgrades-head", tile(item, "upgrades-tile"), what, el("div", "row upgrades-links", ...links));
   }
@@ -193,7 +201,7 @@ export function createUpgrades(invoke, { go, onNews }) {
     const made = report[shown];
     const lines = [];
     if (shown === "mods") lines.push(el("div", "row upgrades-alone", el("span", "", "Each mod alone"), help("Measured on a blank item: the item you wear may already have the mod.")));
-    else lines.push(gain(made.damage, made.survival), el("span", "muted small", shown === "best" ? "The best you can wear" : "With a decent rare"));
+    else lines.push(gain(made.damage, made.survival), el("span", "muted small", shown === "best" ? "The best you can wear" : "A decent rare, like this one"));
     return el("div", "upgrades-answer", ...lines);
   }
 
@@ -348,6 +356,10 @@ export function createUpgrades(invoke, { go, onNews }) {
         sheet = live;
         rows.clear();
         start();
+      } else {
+        // The target can have changed since.
+        drawn = {};
+        draw();
       }
       return root;
     },

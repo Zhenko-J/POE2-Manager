@@ -3,11 +3,11 @@
 // the item (ADR-0005); the page asks poe.ninja again for the others, on a click.
 
 import { button, el, empty, failed, gain, iconButton, loading, swap, tip } from "./dom.js";
+import { ago } from "./format.js";
 import { icon } from "./icons.js";
 import { rawText } from "./items.js";
 import { keyCap } from "./keys.js";
 import { itemTile, money, redraw } from "./market.js";
-import { ageOf } from "./market-sort.js";
 import { createSearchText } from "./search-text.js";
 
 const amount = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
@@ -146,7 +146,7 @@ export function createStash(invoke, go) {
     if (item.base) header.append(el("div", "item-base", item.base));
     const { price, verdict } = item;
     const parts = [header, price ? el("strong", "stash-value", ...money(price.headline)) : el("strong", "stash-value muted", "No price")];
-    if (price) parts.push(el("p", "muted small", `${price.detail} · ${ageOf(price.checked * 1000, Date.now())}`));
+    if (price) parts.push(el("p", "muted small", `${price.detail} · ${ago(price.checked * 1000)}`));
     if (verdict) parts.push(el("div", "row", el("span", "", `Against your ${verdict.slot}`), ...gainOf(item)));
     parts.push(...item.notes.map((text) => el("p", "muted small", text)));
     const actions = el("div", "row stash-actions");

@@ -17,7 +17,7 @@
 .trouble .icon { width: 14px; height: 14px; }
 .versus-middle { display: grid; justify-items: center; gap: var(--s4); min-width: 0; }
 .versus-vs { font-size: 28px; font-weight: 600; }
-.versus-numbers { display: grid; grid-template-columns: 56px minmax(40px, 1fr) 110px minmax(40px, 1fr) 56px; gap: var(--s2) var(--s3); align-items: center; width: 100%; }
+.versus-numbers { display: grid; grid-template-columns: 56px minmax(40px, 1fr) 96px minmax(40px, 1fr) 56px; gap: var(--s2) var(--s3); align-items: center; width: 100%; }
 .versus-numbers.alone { grid-template-columns: 1fr 1fr; }
 .versus-numbers.alone > .versus-label { justify-self: start; }
 .versus-numbers.alone > .versus-resistances { grid-column: auto; }
@@ -31,8 +31,11 @@
 .fill-damage { color: var(--offence); } .fill-survival { color: var(--defence); } .fill-life { color: var(--str); }
 .fill-str { color: var(--str); } .fill-dex { color: var(--dex); } .fill-int, .fill-mana { color: var(--int); }
 .fill-es { color: var(--es); } .fill-spirit { color: var(--spirit); }
-.versus-resistances { grid-column: span 2; display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); font-weight: 600; font-variant-numeric: tabular-nums; }
+.versus-resistances { grid-column: span 2; display: flex; gap: 0; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .versus-resistances.mine { justify-content: flex-end; }
+.versus-resistances > span { display: inline-flex; align-items: center; gap: 1px; padding: 0 3px; border: 1px solid transparent; border-radius: 999px; }
+.versus-resistances .icon { width: 12px; height: 12px; stroke-width: 2; }
+.versus-resistances > .low { border-color: var(--warning); }
 
 /* The next thing to do. */
 .next { padding: var(--s4) var(--s5); border-color: var(--border-strong); }
@@ -53,7 +56,9 @@
 .next-picture { width: 100%; height: 100%; min-height: 0; }
 .next-item > .icon { width: 40px; height: 40px; color: var(--border-strong); stroke-width: 1.2; }
 .next-picture.ready + .icon { display: none; }
-.next-what { display: grid; gap: var(--s1); min-width: 160px; }
+.next-what { display: grid; gap: var(--s2); min-width: 160px; }
+.next-target { display: flex; align-items: center; gap: var(--s1); }
+.next-target > .icon { width: 16px; height: 16px; color: var(--gem); }
 .next-slot { font-size: 18px; }
 .next-what .gain { font-size: 16px; }
 .next-actions { margin-inline-start: auto; }
@@ -63,7 +68,6 @@
 .also > .icon { width: 22px; height: 22px; color: var(--accent); }
 .also-text { flex: 1; gap: var(--s1) var(--s3); }
 
-.setup-error { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 @media (max-width: 1000px) {
   .versus { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s4); padding: var(--s4); }

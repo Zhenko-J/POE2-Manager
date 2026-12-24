@@ -105,14 +105,16 @@ const settings = createSettings(invoke, {
   onKeys: setKeys,
 });
 
-const upgrades = createUpgrades(invoke, { go, onNews: () => home.changed() });
+/** What the target wears in a slot, for the pages that speak of the player's own item. */
+const targetItem = (slot) => state.target?.items.find((item) => item.slot === slot);
+const upgrades = createUpgrades(invoke, { go, targetItem, onNews: () => home.changed() });
 const craft = createCraft(invoke, { go });
 const stash = createStash(invoke, go);
 const market = createMarket(invoke, () => settings.readPrices());
 const guide = createGuide(invoke);
 const loot = createLoot(invoke);
 const army = createArmy(invoke, () => openSettings("keys"));
-const home = createHome(invoke, { go, openSource, openTarget, upgrades, setup });
+const home = createHome(invoke, { go, openSource, openTarget, targetItem, upgrades, setup });
 
 let liveSourceKnown = false;
 

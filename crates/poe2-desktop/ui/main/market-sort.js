@@ -58,11 +58,3 @@ export function loosened(asked, choice) {
   return asked.ticked.some(({ on, min }, index) => on && (!choice.ticked[index].on || (min !== null && choice.ticked[index].min < min)));
 }
 
-/** How long ago `when` was (ISO text or milliseconds), in words; null when it cannot be read. */
-export function ageOf(when, now) {
-  const minutes = when === null ? NaN : Math.floor((now - new Date(when)) / 60000);
-  if (!Number.isFinite(minutes)) return null;
-  if (minutes < 60) return `${Math.max(minutes, 1)} min ago`;
-  if (minutes < 48 * 60) return `${Math.floor(minutes / 60)} h ago`;
-  return `${Math.floor(minutes / 1440)} days ago`;
-}

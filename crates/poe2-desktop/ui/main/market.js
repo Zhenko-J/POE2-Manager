@@ -3,10 +3,11 @@
 // ticking a line or moving a value only sorts what was read. Buying stays in the player's hands.
 
 import { button, el, empty, failed, fold, gain, help, iconButton, loading, segments, swap, tip } from "./dom.js";
+import { ago } from "./format.js";
 import { icon } from "./icons.js";
 import { createItemPicker } from "./item-picker.js";
 import { keyCap } from "./keys.js";
-import { ageOf, askedFor, loosened, sortOffers } from "./market-sort.js";
+import { askedFor, loosened, sortOffers } from "./market-sort.js";
 import { itemNames, picture } from "./pictures.js";
 import { NOTICE, PRICE_SEARCH } from "./prices.js";
 
@@ -380,7 +381,7 @@ export function createMarket(invoke, onOption) {
 
   function offerNode(entry) {
     const { offer, missing } = entry;
-    const age = ageOf(offer.listed, Date.now());
+    const age = ago(offer.listed);
     const marks = choice.ticked.flatMap(({ on }, index) => (on ? [markOf(offer, index, missing.includes(index))] : []));
     const name = el("div", `market-name ${offer.rarity}`, el("span", "slot-item", offer.name));
     if (offer.corrupted) name.append(el("span", "tag negative", "Corrupted"));

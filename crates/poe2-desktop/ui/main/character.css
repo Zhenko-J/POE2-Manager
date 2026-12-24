@@ -57,7 +57,7 @@
 /* --- Skills --- */
 .skills-tab { display: grid; grid-template-columns: minmax(280px, 2fr) minmax(0, 3fr); gap: var(--s3); align-items: start; }
 .skill-list { display: grid; gap: 2px; padding: var(--s2); }
-.skill-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto 18px; align-items: center; gap: var(--s3); min-height: 42px; padding: var(--s1) var(--s3); border: 0; border-radius: var(--r-small); background: none; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+.skill-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) 18px; align-items: center; gap: var(--s3); min-height: 42px; padding: var(--s1) var(--s3); border: 0; border-radius: var(--r-small); background: none; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
 .skill-row:hover { background: var(--panel-2); }
 .skill-row.selected { background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--accent); }
 .gem-picture { display: grid; place-items: center; flex: none; width: 32px; height: 32px; color: var(--gem); }
@@ -66,8 +66,8 @@
 .gem-picture > .picture.ready + .icon { display: none; }
 .skill-title { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--s2); min-width: 0; }
 .group-name { font-weight: 600; }
-.skill-dots { display: inline-flex; gap: 3px; }
-.skill-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--gem); opacity: 0.75; }
+.skill-legend { display: flex; align-items: center; justify-content: flex-end; gap: var(--s2); padding: var(--s2); }
+.skill-same { display: flex; align-items: center; gap: var(--s1); margin: 0; }
 .skill-state { display: grid; place-items: center; }
 /* +: the target has it; −: only the player; ≠: not the same gems or levels. */
 .skill-mark { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); color: #1a140a; font-size: 14px; font-weight: 700; line-height: 1; }

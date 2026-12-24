@@ -11,9 +11,9 @@ import { renderVersus } from "./versus.js";
 const shortName = (item) => item.name.split(",")[0];
 
 /**
- * Creates the page. `ctx`: `{ go(page, source), openSource(), openTarget(), upgrades, setup }`.
+ * Creates the page. `ctx`: `{ go(page, source), openSource(), openTarget(), targetItem(slot), upgrades, setup }`.
  */
-export function createHome(invoke, { go, openSource, openTarget, upgrades, setup }) {
+export function createHome(invoke, { go, openSource, openTarget, targetItem, upgrades, setup }) {
   const news = el("div");
   const versus = el("div");
   const next = el("div");
@@ -27,9 +27,17 @@ export function createHome(invoke, { go, openSource, openTarget, upgrades, setup
     return el("section", `panel next ${kind}`, el("h2", "next-title", title), ...parts);
   }
 
-  function itemTile(item, label) {
-    const tile = el("div", `next-item ${item?.rarity ?? "empty"}`, picture(item ? itemNames(item) : [], "next-picture"), icon("gear"));
-    return el("figure", "", tile, el("figcaption", item?.rarity ?? "empty", el("span", "muted small", label), el("span", "slot-item", item ? shortName(item) : "—")));
+  /** A picture with its name under it. */
+  function figure(kind, name, ...shown) {
+    return el("figure", "", el("div", `next-item ${kind}`, ...shown), el("figcaption", kind, name));
+  }
+
+  /** What the target wears there, in one line. */
+  function targetLine(slot, item) {
+    const wanted = targetItem(slot);
+    if (!wanted) return [];
+    if (wanted.name === item?.name) return [el("span", "next-target muted small", icon("target"), el("span", "", "Same as the target"))];
+    return [el("span", "next-target small", icon("target"), el("span", "muted", "Target:"), el("span", wanted.rarity, el("span", "slot-item", shortName(wanted))))];
   }
 
   /** One line under the next thing to do. */
@@ -44,7 +52,7 @@ export function createHome(invoke, { go, openSource, openTarget, upgrades, setup
   function ownedLine([best]) {
     const { slot, damage_percent: damage, survival_percent: survival } = best.verdict;
     const name = el("span", best.rarity, el("span", "slot-item", best.title));
-    return line("bag", [name, el("span", "muted", `Better than your ${slot}`), gain(damage, survival)], "See it", () => go("stash"));
+    return line("bag", [el("b", "", "Checked in game"), name, el("span", "muted", `Better than your ${slot}`), gain(damage, survival)], "See it", () => go("stash"));
   }
 
   function campaignLine({ here, act, next: after, left }) {
@@ -55,17 +63,16 @@ export function createHome(invoke, { go, openSource, openTarget, upgrades, setup
   }
 
   function replace({ slot, item, example }) {
-    const wanted = state.target?.items.find((one) => one.slot === slot);
-    const pair = [itemTile(item, "You")];
-    if (wanted && wanted.name !== item?.name) pair.push(icon("next", "muted"), itemTile(wanted, "Target"));
+    const worn = item ? figure(item.rarity, el("span", "slot-item", shortName(item)), picture(itemNames(item), "next-picture"), icon("gear")) : figure("empty", el("span", "", "empty slot"), icon("gear"));
+    const wanted = figure("rare", tip(el("span", "slot-item", "A decent rare"), "What a rare you can buy today would bring, not the item of the target"), icon("upgrade"));
     return card(
       "",
       item ? "Replace this first" : "Fill this empty slot first",
       el(
         "div",
         "next-body",
-        el("div", "next-pair", ...pair),
-        el("div", "next-what", el("strong", "next-slot", slot), ...(example ? [gain(example.damage, example.survival), tip(el("span", "muted small", "With a decent rare"), "What a rare you can buy today would bring, not the item of the target")] : []), ...(example?.problems ?? []).map((text) => el("p", "gap small", text))),
+        el("div", "next-pair", worn, icon("next", "muted"), wanted),
+        el("div", "next-what", el("strong", "next-slot", slot), ...(example ? [gain(example.damage, example.survival, true)] : []), ...targetLine(slot, item), ...(example?.problems ?? []).map((text) => el("p", "gap small", text))),
         el("div", "row next-actions", button("action primary", "Find better", () => go("upgrades", { slot })), button("action", "All slots", () => go("upgrades"))),
       ),
     );
@@ -103,7 +110,8 @@ export function createHome(invoke, { go, openSource, openTarget, upgrades, setup
       // Without a character the target is refused for the same reason: said once, below.
       const targetError = state.targetError === state.fatal ? null : state.targetError;
       const parts = [renderVersus({ ...state, targetError }, does)];
-      if (state.fatal) parts.push(el("details", "fold", el("summary", "", "What went wrong"), el("p", "negative setup-error", state.fatal)));
+      // No character yet is where everybody starts, not a failure.
+      if (state.fatal && !/^No (character|PoB2 build)/.test(state.fatal)) parts.push(el("section", "panel", failed(state.fatal)));
       swap(versus, ...parts);
     }
     drawNext();

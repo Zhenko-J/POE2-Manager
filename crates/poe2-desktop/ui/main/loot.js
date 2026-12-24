@@ -2,6 +2,7 @@
 // filter. The app writes a copy; the player's file is never changed (ADR-0012).
 
 import { button, el, failed, fold, help, iconButton, loading, segments, swap, tip } from "./dom.js";
+import { ago } from "./format.js";
 import { icon } from "./icons.js";
 import { closest } from "./language.js";
 import { extras, lookEditor, option, redraw, sample } from "./loot-look.js";
@@ -25,15 +26,6 @@ function calm(work, delay) {
     clearTimeout(timer);
     timer = setTimeout(work, delay);
   };
-}
-
-/** "3 h ago" from Unix seconds. */
-function ago(seconds) {
-  const minutes = Math.round((Date.now() / 1000 - seconds) / 60);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} min ago`;
-  const hours = Math.round(minutes / 60);
-  return hours < 48 ? `${hours} h ago` : `${Math.round(hours / 24)} days ago`;
 }
 
 /** `$type->currency $tier->a !x` as "currency · a": the words its author sorts rules by. */
@@ -511,7 +503,7 @@ export function createLoot(invoke) {
     if (problem) return swap(writeStatus, el("span", "status error", problem));
     if (!made) return swap(writeStatus, el("span", "muted", "Not written yet"));
     if (unwritten) return swap(writeStatus, el("span", "gap", "Changes not written yet"));
-    const said = tip(el("span", "", `Written ${ago(made.when)}`), `${made.name}\n${new Date(made.when * 1000).toLocaleString(language)}`);
+    const said = tip(el("span", "", `Written ${ago(made.when * 1000)}`), `${made.name}\n${new Date(made.when * 1000).toLocaleString(language)}`);
     said.tabIndex = 0;
     // Said in full just after the writing.
     swap(writeStatus, el("span", "positive row", icon("check"), said), ...(doneBox.firstChild ? [] : [help(IN_THE_GAME)]));

@@ -119,10 +119,10 @@ export function change(value) {
   return el("span", `delta ${value > 0 ? "up" : "down"}`, `${value > 0 ? "+" : ""}${value.toFixed(digits)}%`);
 }
 
-/** What a change does to damage and to survival, always in this order. */
-export function gain(damage, survival) {
+/** What a change does to damage and to survival, always in this order. `named`: with their names. */
+export function gain(damage, survival, named = false) {
   const part = (name, label, value) => {
-    const node = el("span", "gain-part", icon(name), el("span", "sr-only", label), change(value ?? null));
+    const node = el("span", "gain-part", icon(name), el("span", named ? "" : "sr-only", label), change(value ?? null));
     node.title = label;
     return node;
   };

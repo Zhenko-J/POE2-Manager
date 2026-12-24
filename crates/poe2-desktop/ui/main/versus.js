@@ -2,7 +2,7 @@
 // that decide a fight between them. Values come from PoB2, nothing is computed here.
 
 import { button, el, fold, iconButton, tip } from "./dom.js";
-import { dateTime, percent, whole } from "./format.js";
+import { ago, dateTime, percent, whole } from "./format.js";
 import { icon } from "./icons.js";
 import { picture } from "./pictures.js";
 
@@ -39,9 +39,10 @@ let moreOpen = false;
 const slug = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
 /** What is wrong with a character, in one mark; the words under the pointer or the keyboard. */
-function trouble(warnings) {
+function trouble(warnings, isMine) {
   if (!warnings.length) return [];
-  const worst = warnings.some((one) => one.severity === "critical") ? "critical" : "warning";
+  // Red is for the player's own character: the target is only read.
+  const worst = isMine && warnings.some((one) => one.severity === "critical") ? "critical" : "warning";
   const node = button(`trouble ${worst}`, null);
   node.append(icon("warning"), el("span", "", String(warnings.length)));
   node.setAttribute("aria-label", `Warnings · ${warnings.length}`);
@@ -56,16 +57,16 @@ function face(role, sheet, onChange) {
     "face-head",
     icon(target ? "target" : "character"),
     el("span", "", target ? "Target" : "You"),
-    ...trouble(sheet.warnings),
+    ...trouble(sheet.warnings, !target),
     iconButton("edit", target ? "Follow another build" : "Where it comes from", onChange),
   );
   const name = character.ascendancy ?? character.class_name;
   const parts = [head, el("div", `face-class cls-${slug(character.class_name)}`, name), el("div", "", `Level ${character.level}`)];
   if (character.main_skill) parts.push(el("div", "face-skill", picture([character.main_skill], "inline"), el("span", "gem-name active", character.main_skill)));
   if (file && !target) {
-    const saved = el("div", "muted small", `Saved ${dateTime(file.modified_unix)}`);
+    const saved = el("div", "muted small", `Saved ${ago(file.modified_unix * 1000)}`);
     saved.tabIndex = 0;
-    parts.push(tip(saved, "Changed your gear since? Save the build again in Path of Building 2."));
+    parts.push(tip(saved, `${dateTime(file.modified_unix)}\nChanged your gear since? Save the build again in Path of Building 2.`));
   }
   const notes = sheet.conversion_warnings ?? [];
   if (notes.length) {
@@ -99,13 +100,15 @@ function statRow([label, name, read, why], sheet, target) {
   ];
 }
 
-function resistances({ resistances: all }, className) {
+/** The four resistances; the ones lower than the target's stand out. */
+function resistances({ resistances: all }, className, target) {
   return el(
     "span",
     `versus-resistances ${className}`,
     ...RESISTANCES.map(([label, name]) => {
-      const node = el("span", `c-${name}`, el("span", "sr-only", label), percent(all[name]));
-      node.title = label;
+      const isLow = target && target.resistances[name] - all[name] >= 1;
+      const node = el("span", `c-${name}${isLow ? " low" : ""}`, icon(name), el("span", "sr-only", label), percent(all[name]));
+      node.title = isLow ? `${label}\nlower than the target` : label;
       return node;
     }),
   );
@@ -119,7 +122,7 @@ function numbers(sheet, target) {
   rest.open = moreOpen;
   rest.addEventListener("toggle", () => { moreOpen = rest.open; });
   return [
-    grid(...rows(STATS), resistances(sheet, "mine"), el("span", "versus-label muted", "Resistances"), ...(target ? [resistances(target, "")] : [])),
+    grid(...rows(STATS), resistances(sheet, "mine", target), el("span", "versus-label muted", "Resistances"), ...(target ? [resistances(target, "")] : [])),
     rest,
   ];
 }

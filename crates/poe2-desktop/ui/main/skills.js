@@ -50,30 +50,24 @@ function markOf(skill, view) {
 /** The picture of a gem, or the icon of a skill when it has none. */
 const gemPicture = (gem) => el("span", "gem-picture", picture([gem?.name], ""), icon("skill"));
 
+const SIGNS = { "+": "only the target", "−": "only you", "≠": "different" };
+
 /** A sign for the eyes, with its words read aloud and under the pointer. */
 function sign(mark) {
-  const words = { "+": "only the target", "−": "only you", "≠": "different" };
-  const node = el("span", `skill-mark ${{ "+": "up", "−": "down", "≠": "" }[mark]}`, mark, el("span", "sr-only", words[mark]));
-  node.title = words[mark];
+  const node = el("span", `skill-mark ${{ "+": "up", "−": "down", "≠": "" }[mark]}`, mark, el("span", "sr-only", SIGNS[mark]));
+  node.title = SIGNS[mark];
   return node;
 }
 
 function skillRow(skill, group, mark) {
-  const { is_main: isMain, label, slot, enabled, active_in_current_set: active, gems } = group;
+  const { is_main: isMain, label, slot, enabled, active_in_current_set: active } = group;
   const gem = mainGem(group);
-  const supports = gems.filter((one) => one.is_support).length;
   const row = button(`skill-row${enabled && active ? "" : " off"}${mark === "+" ? " missing" : ""}`, null);
   const notes = [slot, enabled ? null : "disabled", active ? null : "inactive weapon set"].filter(Boolean);
   const name = el("span", "skill-title", el("span", "group-name", label || gem?.name || "Empty group"));
   if (isMain) name.append(el("span", "badge main-badge", "main"));
   if (notes.length) name.append(el("span", "muted small", notes.join(" · ")));
-  const dots = el("span", "skill-dots");
-  if (supports) {
-    dots.title = `${supports} support${supports === 1 ? "" : "s"}`;
-    for (let i = 0; i < supports; i++) dots.append(el("i"));
-    dots.append(el("span", "sr-only", dots.title));
-  }
-  row.append(gemPicture(gem), name, dots, el("span", "skill-state", ...(mark ? [sign(mark)] : [])));
+  row.append(gemPicture(gem), name, el("span", "skill-state", ...(mark ? [sign(mark)] : [])));
   return row;
 }
 
@@ -143,9 +137,14 @@ export function renderSkills(sheet, view, other = null) {
       row.classList.toggle("selected", one === name);
       row.setAttribute("aria-pressed", String(one === name));
     }
-    detail.replaceChildren(gemTable(skills.get(name), view, Boolean(other)));
+    const skill = skills.get(name);
+    const isSame = skill.mine && skill.theirs && gemPairs(skill, view).every((pair) => pair.mine && pair.theirs && !isBehind(pair));
+    detail.replaceChildren(...(isSame ? [el("p", "skill-same muted small", icon("check"), el("span", "", "Same as the target"))] : []), gemTable(skill, view, Boolean(other)));
   };
   for (const [name, row] of rows) row.addEventListener("click", () => pick(name));
   pick(selected);
-  return el("div", "skills-tab", el("section", "panel skill-list", ...rows.values()), detail);
+  const legend = ["≠", "+"].filter((mark) => [...rows.values()].some((row) => row.querySelector(".skill-mark")?.firstChild.data === mark));
+  const key = el("div", "skill-legend muted small", ...legend.flatMap((mark) => [sign(mark), el("span", "", SIGNS[mark])]));
+  key.setAttribute("aria-hidden", "true"); // each sign says it already
+  return el("div", "skills-tab", el("section", "panel skill-list", ...rows.values(), ...(legend.length ? [key] : [])), detail);
 }
