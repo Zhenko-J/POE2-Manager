@@ -42,8 +42,13 @@ pub fn get_stash(
     store: tauri::State<'_, Arc<SettingsStore>>,
     stash: tauri::State<'_, Arc<StashStore>>,
 ) -> StashView {
+    let mut items = stash.items();
+    for item in &mut items {
+        // Before what its comparison says: it is about what could be read.
+        item.notes.splice(0..0, item.warning());
+    }
     StashView {
-        items: stash.items(),
+        items,
         tabs: stash.tabs(),
         saving: store.save_items(),
     }

@@ -23,9 +23,8 @@ use crate::{
     win::Frame,
 };
 
-/// The widest panel, and the tallest, as shares of the window's height.
+/// The widest panel, as a share of the window's height.
 const WIDEST: f32 = 0.76;
-const TALLEST: f32 = 0.75;
 /// Room most panels need above an item, in the same way.
 const ROOM: f32 = 0.36;
 /// Between the text of a panel and its side, in the same way: the longest line rarely fills it.
@@ -66,7 +65,10 @@ impl Sight {
             if code.is_some() {
                 return Some((tab, code));
             }
-            first.get_or_insert((tab, None));
+            // Without its title, nothing says whose stash it is: a panel stands over it.
+            if !tab.title.is_empty() {
+                first.get_or_insert((tab, None));
+            }
         }
         first
     }
@@ -123,6 +125,39 @@ impl Look {
             ),
             heading,
         })
+    }
+
+    /// The same without the item the player holds, drawn where the mouse is: what is under it cannot be
+    /// told. An item in its place is lit when the mouse is on it.
+    pub fn without_held(mut self, cursor: Option<(f32, f32)>) -> Self {
+        /// Half of the largest item, in cells of an ordinary tab, and what is around it.
+        const REACH: (f32, f32) = (1.6, 2.6);
+        let (Some((x, y)), true, None) = (cursor, self.side > 0, &self.hovered) else {
+            return self;
+        };
+        let (left, top, cell) = self.grid;
+        let at = |from: f32, to: f32| {
+            let cells = (to - from) / cell;
+            (cells >= 0.0 && cells < self.side as f32).then_some(cells as usize)
+        };
+        let (Some(column), Some(row)) = (at(left, x), at(top, y)) else {
+            return self;
+        };
+        if self.cells.get(row * self.side + column) == Some(&Cell::Empty) {
+            return self;
+        }
+        let ordinary = cell * self.side as f32 / 12.0;
+        for (at, one) in self.cells.iter_mut().enumerate() {
+            let middle = |from: f32, index: usize| from + (index as f32 + 0.5) * cell;
+            let (across, down) = (
+                (middle(left, at % self.side) - x).abs(),
+                (middle(top, at / self.side) - y).abs(),
+            );
+            if across < REACH.0 * ordinary && down < REACH.1 * ordinary {
+                *one = Cell::Unknown;
+            }
+        }
+        self
     }
 
     /// Left, top, width and height of some cells in the window.
@@ -322,9 +357,9 @@ fn read_panel_of(
     let inside = middle.clamp(half, (wide - half).max(half));
     let above = [inside - half, 0.0, inside + half, top + slack];
     let beside = if middle < wide / 2.0 {
-        [right - slack, 0.0, right + WIDEST * high, TALLEST * high]
+        [right - slack, 0.0, right + WIDEST * high, high]
     } else {
-        [left - WIDEST * high, 0.0, left + slack, TALLEST * high]
+        [left - WIDEST * high, 0.0, left + slack, high]
     };
     let places = if top < ROOM * high {
         [beside, above]
@@ -375,12 +410,7 @@ pub fn item_from(panel: &Panel) -> Option<StashItem> {
         rarity: rarity_class(&header.rarity).to_owned(),
         kind: "info".to_owned(),
         count: stack_size(text).unwrap_or(1),
-        notes: match panel.item.unread.len() {
-            0 => Vec::new(),
-            count => vec![format!(
-                "Lines that could not be read on the screen: {count}"
-            )],
-        },
+        unread: panel.item.unread.len(),
         text: text.clone(),
         source: Source::Hovered,
         ..StashItem::default()
@@ -427,6 +457,39 @@ mod tests {
             54.0,
             1920.0
         ));
+    }
+
+    #[test]
+    fn what_the_player_holds_hides_the_cells_around_the_mouse() {
+        let look = |under: Cell, hovered| {
+            let mut cells = vec![Cell::Empty; 144];
+            cells[5 * 12 + 5] = under;
+            Look {
+                side: 12,
+                cells,
+                hovered,
+                grid: (20.0, 130.0, 50.0),
+                heading: Heading(Vec::new()),
+            }
+        };
+        let mouse = Some((20.0 + 5.5 * 50.0, 130.0 + 5.5 * 50.0));
+        let held = look(Cell::Item, None).without_held(mouse);
+        let told = |look: &Look, column: usize, row: usize| look.cells[row * 12 + column];
+        for (column, row) in [(5, 5), (4, 5), (6, 7), (5, 3)] {
+            assert_eq!(told(&held, column, row), Cell::Unknown, "{column} {row}");
+        }
+        for (column, row) in [(8, 5), (5, 9), (0, 0)] {
+            assert_eq!(told(&held, column, row), Cell::Empty, "{column} {row}");
+        }
+        // An empty cell under the mouse, an item in its place, or the mouse elsewhere.
+        for (one, mouse) in [
+            (look(Cell::Empty, None), mouse),
+            (look(Cell::Hovered, Some((Spot::default(), None))), mouse),
+            (look(Cell::Item, None), Some((900.0, 400.0))),
+            (look(Cell::Item, None), None),
+        ] {
+            assert_eq!(one.clone().without_held(mouse), one);
+        }
     }
 
     #[test]

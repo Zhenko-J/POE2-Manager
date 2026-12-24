@@ -15,6 +15,8 @@ const GONE: usize = 300;
 const SAME_COLOR: u8 = 24;
 /// Drawings that must be the same to know a tab whose name was not read.
 const KNOWN_BY: usize = 3;
+/// Share of the taken cells that must be the same for a tab to be known by them alone.
+const SHARED: f32 = 0.5;
 
 /// Cells of a tab, counted from 0.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
@@ -105,6 +107,8 @@ pub struct StashTab {
 /// What a tab looks like now.
 #[derive(Debug, Clone, Default)]
 pub struct SeenTab {
+    /// The one it was the last time, when it stayed in front since.
+    pub id: Option<String>,
     /// See [`StashTab`].
     pub name: String,
     /// See [`StashTab`].
@@ -436,16 +440,69 @@ impl Stash {
                 (tab, same, other)
             })
             .collect();
+        // All that was known is gone and other things are there: another tab with the same name.
+        let is_another = |same: usize, other: usize| {
+            same == 0 && other >= KNOWN_BY && seen.places.len() >= KNOWN_BY
+        };
+        let mut all = alike.iter();
+        let stayed = all.find(|(tab, ..)| Some(&tab.id) == seen.id.as_ref());
+        // The player can also have taken away, one after the other, all that was known.
+        if let Some((tab, same, other)) = stayed
+            && !(is_another(*same, *other) && self.is_replaced(&tab.id, seen, look))
+        {
+            return Some(tab.id.clone());
+        }
         // The drawings tell apart the tabs with the same name.
         let best = alike.iter().max_by_key(|(_, same, _)| *same)?;
         if best.1 >= KNOWN_BY && best.1 >= best.2 {
             return Some(best.0.id.clone());
         }
-        let mut named = alike.iter().filter(|(tab, ..)| is_same_name(tab, seen));
-        let (tab, same, other) = named.next()?;
-        // All that was known is gone and other things are there: another tab with the same name.
-        let is_another = *same == 0 && *other >= KNOWN_BY && seen.places.len() >= KNOWN_BY;
-        (named.next().is_none() && !is_another).then(|| tab.id.clone())
+        let named: Vec<&StashTab> = alike
+            .iter()
+            .filter(|(tab, same, other)| is_same_name(tab, seen) && !is_another(*same, *other))
+            .map(|(tab, ..)| *tab)
+            .collect();
+        if let [only] = named.as_slice() {
+            return Some(only.id.clone());
+        }
+        // Then which places are taken.
+        let shares = named.into_iter().map(|tab| (self.shared(tab, seen), tab));
+        let (share, tab) = shares.max_by(|(a, _), (b, _)| a.total_cmp(b))?;
+        (share >= SHARED).then(|| tab.id.clone())
+    }
+
+    /// Whether other items stand where those of the tab were, and not nothing.
+    fn is_replaced(&self, tab: &str, seen: &SeenTab, look: LookAt<'_>) -> bool {
+        let places = self.items.iter().filter_map(|item| {
+            let place = item.place.as_ref().filter(|place| place.tab == tab)?;
+            Some((item, place.spot))
+        });
+        let is_other = |(item, spot): &(&StashItem, Spot)| {
+            let is_empty = spot.cells().any(|cell| seen.empty.contains(&cell));
+            !is_empty && compare(item, *spot, &seen.empty, look) == Now::Other
+        };
+        seen.columns == 0 || places.filter(is_other).count() >= KNOWN_BY
+    }
+
+    /// Of the cells taken before or now, the share of those taken both times.
+    fn shared(&self, tab: &StashTab, seen: &SeenTab) -> f32 {
+        let there = |item: &StashItem| {
+            let place = item.place.as_ref().filter(|place| place.tab == tab.id);
+            place.map(|place| place.spot)
+        };
+        let known = self
+            .items
+            .iter()
+            .filter_map(there)
+            .chain(tab.unknown.iter().copied());
+        let known: HashSet<(usize, usize)> = known.flat_map(Spot::cells).collect();
+        let now = seen.places.iter().flat_map(|place| place.spot.cells());
+        let now: HashSet<(usize, usize)> = now.collect();
+        if known.is_empty() && now.is_empty() {
+            return 1.0;
+        }
+        let count = |cells: usize| f32::from(u16::try_from(cells).unwrap_or(u16::MAX));
+        count(known.intersection(&now).count()) / count(known.union(&now).count()).max(1.0)
     }
 
     /// How many items of a tab are still at their place, and how many are not.
@@ -492,7 +549,10 @@ fn compare(item: &StashItem, spot: Spot, empty: &HashSet<(usize, usize)>, look: 
 
 /// Whether both are surely the same item: a rare has a name of its own, the others go by their text.
 pub fn is_same(a: &StashItem, b: &StashItem) -> bool {
-    if (&a.title, &a.base, &a.rarity) != (&b.title, &b.base, &b.rarity) {
+    // The panel writes the name in capitals: the app gives it back its small letters as it can.
+    if a.title.to_lowercase() != b.title.to_lowercase()
+        || (&a.base, &a.rarity) != (&b.base, &b.rarity)
+    {
         return false;
     }
     match a.rarity.as_str() {
@@ -515,6 +575,11 @@ impl StashItem {
                 self.text
             } else {
                 again.text
+            },
+            unread: if keeps_text && is_same_stack {
+                self.unread
+            } else {
+                again.unread
             },
             source: self.source.max(again.source),
             notes: if keeps_text || has_verdict {
@@ -638,6 +703,86 @@ mod tests {
         let chaos = &stash.items[0];
         assert_eq!((chaos.count, chaos.seen), (9, 20));
         assert!(stash.tabs[0].unknown.is_empty());
+    }
+
+    #[test]
+    fn tabs_with_the_same_name_and_nothing_known_do_not_multiply() {
+        let mut stash = Stash::default();
+        let taken = |spots: &[Spot]| tab("Dump", spots.iter().map(|at| (*at, None)).collect());
+        let left: Vec<Spot> = (0..8).map(|row| spot(0, row)).collect();
+        let right: Vec<Spot> = (0..8).map(|row| spot(9, row)).collect();
+        let first = stash.see(taken(&left), NOTHING, 1);
+        // The player listed something else under the same name: told apart by an item known there.
+        for at in &left[..3] {
+            let known = StashItem {
+                look: vec![1; LOOK],
+                ..rare(&format!("Viper {}", at.row))
+            };
+            stash.put(&first, *at, known, 1);
+        }
+        let other = |_: Spot| Some(vec![200; LOOK]);
+        let second = stash.see(taken(&right), &other, 2);
+        assert_ne!(first, second);
+
+        let third = [right.as_slice(), &[spot(5, 5)]].concat();
+        assert_eq!(stash.see(taken(&third), NOTHING, 3), second);
+        assert_eq!(stash.see(taken(&left[..6]), NOTHING, 4), first);
+        assert_eq!(stash.tabs.len(), 2);
+    }
+
+    #[test]
+    fn a_tab_whose_known_items_were_taken_away_is_the_same() {
+        let mut stash = Stash::default();
+        let all: Vec<Spot> = (0..6).map(|row| spot(0, row)).collect();
+        let taken = |spots: &[Spot]| tab("Dump", spots.iter().map(|at| (*at, None)).collect());
+        let first = stash.see(taken(&all), NOTHING, 1);
+        for at in &all[..3] {
+            let known = StashItem {
+                look: vec![1; LOOK],
+                ..rare(&format!("Viper {}", at.row))
+            };
+            stash.put(&first, *at, known, 1);
+        }
+        let left = SeenTab {
+            id: Some(first.clone()),
+            ..taken(&all[3..])
+        };
+        assert!(all[0].cells().all(|cell| left.empty.contains(&cell)));
+        assert_eq!(stash.see(left, NOTHING, 2), first);
+        assert_eq!((stash.tabs.len(), stash.items.len()), (1, 0));
+    }
+
+    #[test]
+    fn empty_tabs_with_the_same_name_do_not_multiply() {
+        let mut stash = Stash::default();
+        let empty = || tab("Dump", Vec::new());
+        let first = stash.see(empty(), NOTHING, 1);
+        stash.tabs.push(StashTab {
+            id: "t9".to_owned(),
+            ..stash.tabs[0].clone()
+        });
+        for now in 2..5 {
+            let id = stash.see(empty(), NOTHING, now);
+            assert!(id == first || id == "t9");
+        }
+        assert_eq!(stash.tabs.len(), 2);
+    }
+
+    #[test]
+    fn a_tab_that_stayed_in_front_keeps_its_id() {
+        let mut stash = Stash::default();
+        let first = stash.see(tab("Dump", vec![(spot(0, 0), None)]), NOTHING, 1);
+        stash.tabs.push(StashTab {
+            id: "t9".to_owned(),
+            ..stash.tabs[0].clone()
+        });
+        for (id, expected) in [(Some("t9"), "t9"), (Some(first.as_str()), first.as_str())] {
+            let seen = SeenTab {
+                id: id.map(str::to_owned),
+                ..tab("Dump", vec![(spot(7, 7), None)])
+            };
+            assert_eq!(stash.see(seen, NOTHING, 2), expected);
+        }
     }
 
     #[test]

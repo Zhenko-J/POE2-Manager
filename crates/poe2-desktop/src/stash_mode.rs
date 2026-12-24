@@ -48,6 +48,8 @@ const FORGOTTEN: Duration = Duration::from_secs(600);
 const QUIET: Duration = Duration::from_millis(600);
 /// Between two readings of the prices: they take half of the processor.
 const REST: Duration = Duration::from_millis(1500);
+/// Between two readings of a name that could not be read.
+const UNNAMED: Duration = Duration::from_secs(3);
 /// Looks without a stash after which it is closed.
 const CLOSED: u8 = 3;
 /// Looks at the same item before its panel is read: the mouse only went over it.
@@ -66,6 +68,8 @@ pub struct StashMode {
     /// Held by the thread that watches: the next one waits for it to leave.
     working: Mutex<()>,
     under: Mutex<Option<Under>>,
+    /// Looks at the game since the start.
+    looks: AtomicU64,
 }
 
 fn locked<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -87,16 +91,33 @@ pub fn on_press(app: &AppHandle) {
     let app = app.clone();
     thread::spawn(move || {
         let _alone = locked(&mode.working);
+        let _leaving = Leaving {
+            app: &app,
+            mode: &mode,
+            number,
+        };
         if let Err(error) = follow(&app, &mode, number) {
             eprintln!("the stash mode stopped: {error:#}");
         }
-        // Unless the player already started another one.
-        let ours = &mode.current;
-        let _ = ours.compare_exchange(number, 0, Ordering::SeqCst, Ordering::SeqCst);
-        *locked(&mode.under) = None;
-        screen::leave_out(&app, false);
-        screen::hide(&app);
     });
+}
+
+/// Puts everything back when the mode ends, even on a failure nobody foresaw.
+struct Leaving<'a> {
+    app: &'a AppHandle,
+    mode: &'a StashMode,
+    number: u64,
+}
+
+impl Drop for Leaving<'_> {
+    fn drop(&mut self) {
+        // Unless the player already started another one.
+        let ours = &self.mode.current;
+        let _ = ours.compare_exchange(self.number, 0, Ordering::SeqCst, Ordering::SeqCst);
+        *locked(&self.mode.under) = None;
+        screen::leave_out(self.app, false);
+        screen::hide(self.app);
+    }
 }
 
 /// Stops the mode; `false`: it was not on.
@@ -111,6 +132,25 @@ pub fn stop(app: &AppHandle) -> bool {
 /// The item of the stash under the mouse, while the mode is on.
 pub fn under(app: &AppHandle) -> Option<Under> {
     locked(&mode_of(app).under).clone()
+}
+
+/// `known`, when a look that started after this call still finds the mouse on it: the item copied at this
+/// moment is the one at this place.
+pub fn still_under(app: &AppHandle, known: Option<Under>) -> Option<Under> {
+    const PATIENCE: Duration = Duration::from_millis(600);
+    let known = known?;
+    let mode = mode_of(app);
+    let (start, first) = (Instant::now(), mode.looks.load(Ordering::SeqCst));
+    // The look in progress may have taken its picture before.
+    while mode.looks.load(Ordering::SeqCst) < first + 2 {
+        if start.elapsed() > PATIENCE || mode.current.load(Ordering::SeqCst) == 0 {
+            return None;
+        }
+        thread::sleep(PACE / 8);
+    }
+    let now = under(app)?;
+    let is_same = now.tab == known.tab && now.spot == known.spot;
+    (is_same && same_look(&now.look, &known.look)).then_some(known)
 }
 
 /// Looks at the game until the mode is stopped, or forgotten.
@@ -140,6 +180,7 @@ fn follow(app: &AppHandle, mode: &StashMode, number: u64) -> anyhow::Result<()> 
         if let Some(frame) = frame {
             let view = eyes.look(app, frame);
             *locked(&mode.under) = eyes.under();
+            mode.looks.fetch_add(1, Ordering::SeqCst);
             if screen.change(view) && is_on() {
                 screen::refresh(app);
             }
@@ -165,7 +206,8 @@ struct Tab {
     id: Option<String>,
     /// Something changed since it was recorded.
     to_record: bool,
-    /// Items read before the tab had an id.
+    /// Items read while nothing said which tab was in front, with their drawing: they are recorded
+    /// once the same drawing is seen at the same place.
     waiting: Vec<(Spot, Vec<u8>, StashItem)>,
     /// What the app has of it, and where something unknown stands.
     saved: Vec<StashItem>,
@@ -185,6 +227,39 @@ impl Tab {
             saved: Vec::new(),
             unknown: Vec::new(),
         }
+    }
+
+    /// Whether the picture shows the names of the tabs as they were when this one was recognised.
+    fn is_in_front(&self, now: &Look) -> bool {
+        let known = self.heading.as_ref();
+        known.is_some_and(|known| !known.differs(&now.heading))
+    }
+
+    /// Same, or the panel of an item hides the names and nothing says that the tab changed.
+    fn is_surely(&self, now: &Look) -> bool {
+        let is_hidden = |known: &Heading| !known.differs(&now.heading);
+        self.is_in_front(now)
+            || self.heading.is_some()
+                && now.hovered.is_some()
+                && self.unclear.as_ref().is_some_and(is_hidden)
+                && !self.watch.contradicts(&now.cells)
+    }
+
+    /// Whether prices read on this picture are those of the tab.
+    fn owns(&self, look: &Look, now: &Look) -> bool {
+        if self.heading.is_none() {
+            return !look.heading.differs(&now.heading); // its name is still being read
+        }
+        self.is_surely(look)
+    }
+
+    /// Another tab came in front.
+    fn next(&mut self, side: usize) {
+        let waiting = std::mem::take(&mut self.waiting);
+        *self = Self {
+            waiting,
+            ..Self::new(side)
+        };
     }
 
     /// Whether this is the player's own stash.
@@ -243,9 +318,14 @@ struct Eyes {
     seen: Instant,
     /// Last click or key.
     touched: Instant,
+    /// The last time a name was read.
+    named_at: Instant,
     /// Looks in a row without a stash.
     without: u8,
+    size: (usize, usize),
     picture: Option<Picture>,
+    /// What the last picture shows, and the same without what the player holds.
+    whole: Option<Look>,
     look: Option<Look>,
     tab: Option<Tab>,
     /// The items on the other side of the window.
@@ -257,7 +337,7 @@ struct Eyes {
     read_at: Option<Instant>,
     prices: Beside<Option<Prices>>,
     names: Beside<(Heading, Option<NamedTab>)>,
-    panel: Beside<(Target, PanelAnswer)>,
+    panel: Beside<(Instant, Target, PanelAnswer)>,
     hover: Option<Hover>,
     /// State of the app's stash when it was last looked at.
     version: u64,
@@ -281,8 +361,11 @@ impl Eyes {
             moves: Moves::watch(),
             seen: now,
             touched: now.checked_sub(QUIET).unwrap_or(now),
+            named_at: now,
             without: 0,
+            size: (0, 0),
             picture: None,
+            whole: None,
             look: None,
             tab: None,
             others: Vec::new(),
@@ -312,6 +395,17 @@ impl Eyes {
     /// One picture of the stash; answers what to show.
     fn look(&mut self, app: &AppHandle, frame: Frame) -> ScreenView {
         let size = size_of(frame);
+        if size != self.size {
+            // Places are pixels of the window.
+            self.size = size;
+            self.picture = None;
+            self.whole = None;
+            self.look = None;
+            self.tab = None;
+            self.others.clear();
+            self.hover = None;
+            self.read_at = None;
+        }
         let cursor = cursor_in(app, frame);
         let is_touched = self.moves.is_moving_on();
         if is_touched {
@@ -326,12 +420,10 @@ impl Eyes {
                 };
             }
         };
-        let is_same = self.picture.as_ref() == Some(&picture);
-        let now = if is_same {
-            self.look.clone()
-        } else {
-            Look::of(&picture)
-        };
+        if self.picture.as_ref() != Some(&picture) {
+            self.whole = Look::of(&picture);
+        }
+        let now = self.whole.clone().map(|look| look.without_held(cursor));
         self.follow_tab(now.as_ref(), cursor);
         self.hear(app, now.as_ref());
         let tools = screen::tools(app, std::mem::take(&mut self.first));
@@ -349,11 +441,14 @@ impl Eyes {
     /// The player clicked, walked or closed a panel: what is not in the stash is not known any more.
     fn touch(&mut self, cursor: Option<(f32, f32)>) {
         self.touched = Instant::now();
+        self.hover = None; // the item may have left, and the mouse not
         let Some(tab) = &mut self.tab else {
             self.others.clear();
             return;
         };
         tab.watch.touched();
+        // The next tab can have the same drawing at the same place.
+        tab.waiting.clear();
         tab.to_record = true;
         self.others_moved = true;
         if let Some(cursor) = cursor {
@@ -422,9 +517,13 @@ impl Eyes {
                 .as_ref()
                 .is_none_or(|known| known.differs(&now.heading))
         };
-        if !is_still || !is_new(&tab.heading) || !is_new(&tab.unclear) || self.names.is_busy() {
+        // Without a name the tab is not kept: something could have stood over it a moment.
+        let is_nameless = tab.heading.is_none() && self.named_at.elapsed() > UNNAMED;
+        let is_wanted = is_new(&tab.heading) && (is_new(&tab.unclear) || is_nameless);
+        if !is_still || !is_wanted || self.names.is_busy() {
             return;
         }
+        self.named_at = Instant::now();
         let (sight, picture) = (Arc::clone(&self.sight), picture.clone());
         let heading = now.heading.clone();
         self.names.start(move || {
@@ -436,7 +535,8 @@ impl Eyes {
     /// Takes what the work beside the loop found.
     fn hear(&mut self, app: &AppHandle, now: Option<&Look>) {
         if let Some((heading, name)) = self.names.answer()
-            && let Some(tab) = &mut self.tab
+            && let (Some(tab), Some(now)) = (&mut self.tab, now)
+            && !heading.differs(&now.heading)
         {
             match name {
                 None => tab.unclear = Some(heading),
@@ -444,13 +544,17 @@ impl Eyes {
                     if let Some(code) = name.1 {
                         self.code = code;
                     }
-                    let is_known = tab.name.is_some();
-                    let is_same = tab.name.as_ref() == Some(&name) && tab.watch.changes == 0;
-                    // The first name of a tab is its own; another one is another tab.
-                    if is_known && !is_same {
-                        *tab = Tab::new(tab.watch.side());
+                    // The first name of a tab is its own, unless something changed before it could be
+                    // read; another one is another tab.
+                    let is_same = match &tab.name {
+                        Some(known) => *known == name,
+                        None => tab.unclear.is_none(),
+                    };
+                    if !is_same || tab.watch.changes > 0 {
+                        tab.next(now.side);
                         self.hover = None;
                     }
+                    tab.watch.named();
                     tab.name = Some(name);
                     tab.heading = Some(heading);
                     tab.unclear = None;
@@ -464,8 +568,10 @@ impl Eyes {
                 self.take_prices(prices, now);
             }
         }
-        if let Some((target, answer)) = self.panel.answer() {
-            self.take_panel(app, target, answer);
+        if let Some((at, target, answer)) = self.panel.answer()
+            && self.touched <= at
+        {
+            self.take_panel(app, now, target, answer);
         }
     }
 
@@ -503,7 +609,8 @@ impl Eyes {
             return;
         };
         // The player went to another tab meanwhile.
-        if look.side != tab.watch.side() || look.heading_is_other(now) {
+        if look.side != tab.watch.side() || look.heading_is_other(now) || !tab.owns(&look, now) {
+            tab.watch.refuse();
             return;
         }
         let panel = StashGrid::part(size.0, size.1);
@@ -536,12 +643,14 @@ impl Eyes {
             // Whatever is on the screen when the key is pressed.
             (None, None) => self.read_at.is_none(),
             (Some(tab), Some(now)) => {
-                let is_new = tab.watch.items.is_empty();
+                let is_new = tab.watch.items.is_empty() && !tab.watch.is_refused();
                 let is_time = self.touched.elapsed() > QUIET
                     && self.read_at.is_none_or(|at| at.elapsed() > REST);
                 // Without a grid, nothing tells what a panel covers: once the mouse is away.
                 let is_clear = tab.watch.side() > 0 || is_new || !covered;
                 now.side == tab.watch.side()
+                    // Otherwise what is read is not taken.
+                    && (tab.heading.is_none() || tab.is_surely(now))
                     && tab.watch.wants_prices()
                     && is_clear
                     && (is_new || is_time)
@@ -611,6 +720,7 @@ impl Eyes {
             && !is_busy
             && is_calm
             && !covered
+            && tab.is_in_front(now)
             && tab.watch.side() == now.side
             && (tab.watch.is_ready() || without_prices)
         {
@@ -625,16 +735,25 @@ impl Eyes {
             let seen = seen_tab(tab, now, grid.as_ref(), picture.height);
             match store.see(seen, &look) {
                 Ok(id) => {
-                    for (spot, look, item) in tab.waiting.drain(..) {
+                    let mut waiting = std::mem::take(&mut tab.waiting);
+                    waiting.retain(|(spot, known, item)| {
+                        let Some(now) = look(*spot) else {
+                            return true; // covered: at the next record
+                        };
+                        if !same_look(known, &now) {
+                            return false; // it was in another tab, or it left
+                        }
                         let under = Under {
                             tab: id.clone(),
-                            spot,
-                            look,
+                            spot: *spot,
+                            look: now,
                         };
-                        if let Err(error) = store.hover(&under, item) {
+                        if let Err(error) = store.hover(&under, item.clone()) {
                             eprintln!("an item was not recorded: {error:#}");
                         }
-                    }
+                        false
+                    });
+                    tab.waiting = waiting;
                     tab.id = Some(id);
                     tab.to_record = false;
                     tell_page(app);
@@ -716,8 +835,10 @@ impl Eyes {
             return;
         }
         let (sight, code, target) = (Arc::clone(&self.sight), self.code, hover.target);
-        self.panel
-            .start(move || (target, read_target(&sight, code, frame, target)));
+        self.panel.start(move || {
+            let at = Instant::now();
+            (at, target, read_target(&sight, code, frame, target))
+        });
     }
 
     /// What the app has of an item, when its panel does not have to be read.
@@ -747,7 +868,13 @@ impl Eyes {
         }
     }
 
-    fn take_panel(&mut self, app: &AppHandle, target: Target, answer: PanelAnswer) {
+    fn take_panel(
+        &mut self,
+        app: &AppHandle,
+        now: Option<&Look>,
+        target: Target,
+        answer: PanelAnswer,
+    ) {
         let Some(hover) = &mut self.hover else { return };
         if hover.target != target {
             return; // the mouse is on something else
@@ -769,19 +896,26 @@ impl Eyes {
         };
         let store = app.state::<Arc<StashStore>>();
         // Free prices only: a search on the trade site takes a key press (ADR-0005, ADR-0011).
-        if item.rarity == "unique"
+        if matches!(item.rarity.as_str(), "unique" | "other")
             && let Ok((tools, _)) = screen::tools(app, false)
             && let Some(price) = tools.prices.named(&item.title)
         {
-            item.price = Some(SavedPrice::now(
-                &tools.prices.line(price.span.low, &source_of(&tools)),
-            ));
+            let value = price.span.low * f64::from(item.count);
+            let line = tools.prices.line(value, &source_of(&tools));
+            item.price = Some(SavedPrice::now(&line));
         }
         if item.price.is_none() {
-            item.price = store.same_as(&item).and_then(|known| known.price);
+            // The price of a stack is the one of its size, that of a gem the one of its level.
+            let is_as_good = |known: &StashItem| {
+                known.count == item.count
+                    && (item.rarity != "other" || known.text.trim() == item.text.trim())
+            };
+            let known = store.same_as(&item).filter(is_as_good);
+            item.price = known.and_then(|known| known.price);
         }
         if let (Target::Item(spot), Some(tab)) = (target, &mut self.tab) {
-            if let (Some(id), true) = (&tab.id, tab.is_own()) {
+            let is_surely = now.is_some_and(|now| tab.is_surely(now));
+            if let (Some(id), true) = (&tab.id, tab.is_own() && is_surely) {
                 let under = Under {
                     tab: id.clone(),
                     spot,
@@ -795,8 +929,9 @@ impl Eyes {
                     Err(error) => eprintln!("an item was not recorded: {error:#}"),
                 }
             } else {
-                tab.waiting.retain(|(at, ..)| *at != spot);
+                tab.waiting.retain(|(at, ..)| !at.meets(spot));
                 tab.waiting.push((spot, look, item.clone()));
+                tab.to_record = true;
             }
         }
         hover.known = Known::Item(Box::new(item), Some(panel.place));
@@ -808,9 +943,11 @@ impl Eyes {
         let Target::Item(spot) = hover.target else {
             return None;
         };
-        let (on, look) = self.look.as_ref()?.hovered.as_ref()?;
+        let now = self.look.as_ref()?;
+        let (on, look) = now.hovered.as_ref()?;
+        let tab = self.tab.as_ref().filter(|tab| tab.is_surely(now))?;
         Some(Under {
-            tab: self.tab.as_ref()?.id.clone()?,
+            tab: tab.id.clone()?,
             spot,
             look: look.clone().filter(|_| *on == spot)?,
         })
@@ -881,7 +1018,8 @@ impl Eyes {
             return false;
         }
         if look.side > 0 {
-            return tab.watch.contradicts(&look.cells);
+            // The names changed, and no panel stands over them.
+            return look.hovered.is_none() || tab.watch.contradicts(&look.cells);
         }
         let mut items = tab.watch.items.iter();
         let is_on_item = cursor.is_some_and(|at| items.any(|(_, item)| item.label.holds(at)));
@@ -957,11 +1095,7 @@ impl Eyes {
                 rarity: item.rarity.clone(),
                 price: item.price.clone(),
                 asked: matches!(item.rarity.as_str(), "rare" | "magic" | "normal"),
-                notes: if item.source == Source::Hovered {
-                    item.notes.clone()
-                } else {
-                    Vec::new()
-                },
+                notes: item.warning().into_iter().collect(),
                 key: empty.key.clone().filter(|_| item.price.is_none()),
                 ..empty
             }),
@@ -1026,6 +1160,7 @@ fn seen_tab(tab: &Tab, now: &Look, grid: Option<&StashGrid>, height: usize) -> S
         }
     }
     SeenTab {
+        id: tab.id.clone(),
         name: name.map(|name| name.name.clone()).unwrap_or_default(),
         color: name.map(|name| name.color).unwrap_or_default(),
         columns: now.side,

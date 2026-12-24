@@ -9,6 +9,8 @@
     reason = "pixels of a screen: far below 2^24, and kept positive"
 )]
 
+use std::sync::{Mutex, PoisonError};
+
 use poe2_lang::{PanelReading, SeenLine, read_panel};
 use poe2_screen::Picture;
 use windows::{
@@ -32,8 +34,9 @@ const STEP: f32 = 3.4;
 const SPACE: f32 = 0.62;
 /// Half of the widest panel, as a share of the window's height.
 const HALF: f32 = 0.36;
-/// The tallest panel, in the same way.
-const TALLEST: f32 = 0.7;
+/// The text of a panel is larger than usual when its lines are this far from each other, and its letters
+/// this tall, in lines. Usual: 0.86 to 1.18, and 0.66 to 0.86.
+const LARGE: (f32, f32) = (1.21, 0.84);
 /// How a panel is read, as many times as it takes: at which size, for a window 1080 pixels high,
 /// and whether as ink alone. What one way gets wrong, the others do not.
 const WAYS: [[(f32, bool); 3]; 3] = [
@@ -68,6 +71,10 @@ impl TextLine {
 
 /// The recogniser, for one language of the game.
 pub struct TextReader(OcrEngine);
+
+/// Held while Windows reads: it refuses to read two pictures at once, and the name of a tab is read
+/// beside the panel of an item.
+static ALONE: Mutex<()> = Mutex::new(());
 
 /// Languages written with the Latin alphabet: the recogniser of any of them reads the others.
 const LATIN: [&str; 6] = ["en", "fr", "de", "es", "pt-BR", "tr"];
@@ -119,8 +126,12 @@ impl TextReader {
             i32::try_from(height).unwrap_or(0),
             BitmapAlphaMode::Ignore,
         )?;
+        let read = {
+            let _alone = ALONE.lock().unwrap_or_else(PoisonError::into_inner);
+            self.0.RecognizeAsync(&bitmap)?.join()?
+        };
         let mut lines = Vec::new();
-        for line in self.0.RecognizeAsync(&bitmap)?.join()?.Lines()? {
+        for line in read.Lines()? {
             for word in line.Words()? {
                 let at = word.BoundingRect()?;
                 let (left, top) = (at.X / size, at.Y / size);
@@ -255,7 +266,8 @@ fn read_below(
     let (pitch, whole) = (PITCH * window as f32, 1080.0 / window as f32);
     let half = HALF * window as f32;
     let (left, top) = ((name.0 - half).max(0.0), (name.1 - pitch).max(0.0));
-    let reach = (name.0 + half - left, TALLEST * window as f32);
+    // Down to the bottom of the window: what is cut would be missing without a word.
+    let reach = (name.0 + half - left, window as f32);
     let Some(near) = part(picture, (left, top), reach) else {
         return Ok(None);
     };
@@ -272,6 +284,10 @@ fn read_below(
         }
         let (mut lines, place) = together(&read, name.0 - left, pitch);
         add_unread(&mut lines, &inked, place, pitch);
+        let step = step_of(&lines, &read, place, pitch);
+        for line in &mut lines {
+            line.top /= step;
+        }
         if lines.len() < 3 {
             break;
         }
@@ -359,6 +375,19 @@ fn together(read: &[Vec<TextLine>], about: f32, pitch: f32) -> (Vec<SeenLine>, [
     (rows, place)
 }
 
+/// From one line to the next, in lines of the usual size: another setting of the game writes larger.
+fn step_of(lines: &[SeenLine], read: &[Vec<TextLine>], place: [f32; 4], pitch: f32) -> f32 {
+    let steps = lines.windows(2).map(|pair| pair[1].top - pair[0].top);
+    let least = steps.fold(f32::INFINITY, f32::min);
+    let words = read.iter().flatten();
+    let inside = words.filter(|line| (place[0]..place[2]).contains(&line.middle().0));
+    let mut heights: Vec<f32> = inside.map(|line| line.bottom - line.top).collect();
+    heights.sort_by(f32::total_cmp);
+    let height = heights.get(heights.len() / 2).copied().unwrap_or_default();
+    let is_large = least.is_finite() && least >= LARGE.0 && height >= LARGE.1 * pitch;
+    if is_large { least } else { 1.0 }
+}
+
 /// Adds the lines of the panel that no reading has whole: what `inked` says there is not what
 /// shows through the panel.
 fn add_unread(lines: &mut Vec<SeenLine>, inked: &[TextLine], place: [f32; 4], pitch: f32) {
@@ -395,4 +424,24 @@ pub fn part(picture: &Picture, corner: (f32, f32), reach: (f32, f32)) -> Option<
         .copied()
         .collect();
     Picture::new(right - left, bottom - top, rgba).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn two_pictures_can_be_asked_for_at_once() {
+        let Some(reader) = TextReader::new("en") else {
+            return; // Windows reads no Latin letter on this computer
+        };
+        let picture = Picture::new(600, 400, vec![90; 600 * 400 * 4]).expect("a picture");
+        std::thread::scope(|scope| {
+            let read = || (0..5).all(|_| reader.read(&picture, 1.0).is_ok());
+            let all: Vec<_> = (0..4).map(|_| scope.spawn(read)).collect();
+            for one in all {
+                assert!(one.join().expect("a reading"));
+            }
+        });
+    }
 }

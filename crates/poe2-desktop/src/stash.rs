@@ -105,9 +105,20 @@ pub struct StashItem {
     /// How the app knows it.
     #[serde(default)]
     pub source: Source,
+    /// Lines of its panel that could not be read: they are not in `text`.
+    #[serde(default)]
+    pub unread: usize,
     /// What it looks like, to know that another item took its place.
     #[serde(default, with = "look", skip_serializing_if = "Vec::is_empty")]
     pub look: Vec<u8>,
+}
+
+impl StashItem {
+    /// Says that the app does not know all of it.
+    pub fn warning(&self) -> Option<String> {
+        let count = self.unread;
+        (count > 0).then(|| format!("Lines that could not be read on the screen: {count}"))
+    }
 }
 
 /// The item under the mouse when a key was pressed: its place in the stash.
@@ -304,7 +315,8 @@ impl StashStore {
     /// The list is full, or the file cannot be written.
     pub fn see(&self, tab: SeenTab, look: LookAt<'_>) -> Result<String> {
         self.update(|stash| {
-            let id = stash.see(tab, look, unix_now());
+            // To the minute: a tab that did not change is not written again at each click.
+            let id = stash.see(tab, look, unix_now() / 60 * 60);
             has_room(stash)?;
             Ok(id)
         })

@@ -40,6 +40,8 @@ const UPDATED: &str = "screen-prices-updated";
 const STATE: &str = "screen-prices-state";
 /// poe.ninja refreshes its prices about every hour.
 const PRICES_LAST: Duration = Duration::from_secs(30 * 60);
+/// Between two tries to read them again, when the last one failed.
+const TRY_AGAIN: Duration = Duration::from_secs(5 * 60);
 /// Prices older than this are said to be.
 const PRICES_OLD: Duration = Duration::from_secs(2 * 3600);
 /// The prices leave by themselves after this long.
@@ -315,6 +317,8 @@ impl ScreenView {
 pub struct Screen {
     readiness: Mutex<Readiness>,
     tools: Mutex<Option<Arc<Tools>>>,
+    /// When the prices were asked for the last time.
+    tried: Mutex<Option<Instant>>,
     preparing: AtomicBool,
     view: Mutex<ScreenView>,
     /// The windows of the app are left out of every picture of the screen.
@@ -390,6 +394,7 @@ fn prepare(app: &AppHandle) {
     if screen.preparing.swap(true, Ordering::SeqCst) {
         return;
     }
+    *locked(&screen.tried) = Some(Instant::now());
     if locked(&screen.tools).is_none() {
         // Now, not in the thread: the failure of the last time must not be shown again.
         tell(app, &screen, Readiness::Preparing { done: 0, total: 0 });
@@ -582,7 +587,8 @@ pub fn tools(app: &AppHandle, asked: bool) -> Result<(Arc<Tools>, Option<u64>), 
         return Err(not_ready(&Readiness::Off));
     }
     let age = tools.made.elapsed();
-    if age > PRICES_LAST {
+    let tried = *locked(&screen.tried);
+    if age > PRICES_LAST && (asked || tried.is_none_or(|at| at.elapsed() > TRY_AGAIN)) {
         prepare(app);
     }
     let hours = (age > PRICES_OLD).then_some(age.as_secs() / 3600);

@@ -52,6 +52,8 @@ pub struct TabWatch {
     stale: bool,
     /// Nothing was done since the last reading.
     is_fresh: bool,
+    /// The last prices read were not taken: nothing said that they were those of this tab.
+    is_refused: bool,
     /// Cells that changed since the start.
     pub changes: usize,
 }
@@ -151,16 +153,36 @@ impl TabWatch {
             return self.stale;
         }
         let new = self.sure.iter().zip(&self.read);
-        self.readings == READINGS && self.items.is_empty() && self.stale
+        // Once after a click: another item can stand where one was, or a stack have another number.
+        self.stale
             || new
                 .into_iter()
                 .any(|(sure, read)| *sure == Some(true) && !read)
+    }
+
+    /// The prices read are not those of this tab, or nothing says so.
+    pub fn refuse(&mut self) {
+        self.readings = self.readings.saturating_sub(1);
+        self.is_refused = true;
+    }
+
+    /// Whether the last prices read were not taken.
+    pub fn is_refused(&self) -> bool {
+        self.is_refused
+    }
+
+    /// Its name was just read: what was refused before does not count.
+    pub fn named(&mut self) {
+        if self.is_refused {
+            self.readings = READINGS;
+        }
     }
 
     /// The prices read on a picture where the cells were like this. `whole`: nothing stood over the
     /// tab, what is not in `items` is not there any more.
     pub fn priced(&mut self, cells: &[Cell], items: Vec<Read>, whole: bool) {
         self.readings = self.readings.saturating_sub(1);
+        self.is_refused = false;
         self.stale = !whole && self.side == 0;
         self.is_fresh = true;
         // What left meanwhile is not there any more.
@@ -179,6 +201,13 @@ impl TabWatch {
             self.items = items;
             return;
         }
+        // In plain sight, and not found any more: something else is there now.
+        self.items.retain(|(spot, _)| {
+            spot.is_none_or(|spot| {
+                let mut on = spot.cells();
+                on.any(|(column, row)| cells.get(row * side + column) != Some(&Cell::Item))
+            })
+        });
         for (spot, item) in items {
             self.items.retain(|(old, known)| match (spot, old) {
                 (Some(spot), Some(old)) => !spot.meets(*old),
@@ -286,7 +315,9 @@ mod tests {
         tab.look(&all);
         tab.look(&all);
         assert!(tab.wants_prices());
-        tab.priced(&all, vec![priced("Divine Orb", Some(spot(1, 0)))], true);
+        // The mouse went over the first one meanwhile: it is not found then.
+        let lit = [Cell::Hovered, ITEM, EMPTY, EMPTY];
+        tab.priced(&lit, vec![priced("Divine Orb", Some(spot(1, 0)))], true);
         assert_eq!(tab.items.len(), 2, "the first one is still there");
     }
 
@@ -304,6 +335,41 @@ mod tests {
         }
         assert_eq!(readings, READINGS);
         tab.touched();
+        assert!(tab.wants_prices());
+    }
+
+    #[test]
+    fn after_a_click_the_tab_is_read_once_more() {
+        let mut tab = TabWatch::new(2);
+        let cells = [ITEM, ITEM, ITEM, EMPTY];
+        tab.look(&cells);
+        tab.look(&cells);
+        let (first, second, third) = (spot(0, 0), spot(1, 0), spot(0, 1));
+        let orbs = [first, second, third].map(|at| priced("Chaos Orb", Some(at)));
+        tab.priced(&cells, orbs.to_vec(), true);
+        assert!(!tab.wants_prices());
+
+        // The first was swapped with a ring, the second is another orb, the mouse is on the third.
+        tab.touched();
+        assert!(tab.wants_prices());
+        let lit = [ITEM, ITEM, Cell::Hovered, EMPTY];
+        tab.priced(&lit, vec![priced("Divine Orb", Some(second))], false);
+        assert!(!tab.wants_prices());
+        let names: Vec<_> = tab.items.iter().map(|(_, one)| one.name.clone()).collect();
+        assert_eq!(names, [Some("Chaos Orb".into()), Some("Divine Orb".into())]);
+        assert_eq!(tab.items[0].0, Some(third));
+
+        // A reading of the tab before does not count as one of this tab.
+        tab.touched();
+        tab.refuse();
+        assert!(tab.wants_prices());
+
+        // Nor those made while nothing said which tab it was.
+        for _ in 0..READINGS {
+            tab.refuse();
+        }
+        assert!(tab.is_refused() && !tab.wants_prices());
+        tab.named();
         assert!(tab.wants_prices());
     }
 

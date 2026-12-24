@@ -593,6 +593,7 @@ fn on_key(app: &AppHandle, shared: &Arc<Shared>, shortcut: &Shortcut) {
         }
         Some(Action::Prices) => {
             overlay::hide(app);
+            screen::leave(app); // it would take the prices away with it
             stash_mode::on_press(app);
         }
         Some(Action::Army) => {
@@ -634,8 +635,6 @@ fn on_press(app: &AppHandle, shared: &Arc<Shared>, shortcut: Shortcut) {
         let under = stash_mode::under(&app);
         let result = capture(&win::WinPlatform { held });
         shared.capturing.store(false, Ordering::SeqCst);
-        // The mouse stayed on it: the copied text is the one of the item at this place.
-        let under = under.filter(|under| stash_mode::under(&app).as_ref() == Some(under));
         match result {
             Ok(text) => {
                 // From here on everything is in English, whatever the language of the game.
@@ -672,8 +671,9 @@ fn evaluate(app: &AppHandle, shared: &Arc<Shared>, read: poe2_lang::Reading, und
     let notes = engine::reading_notes(&read);
     let text = read.text;
     let press = shared.begin_press(&text);
-    shared.pressed().insert(press, (text.clone(), under));
     overlay::show(app, &Message::pending(&text));
+    let under = stash_mode::still_under(app, under);
+    shared.pressed().insert(press, (text.clone(), under));
     if shared
         .requests
         .send(Request::Evaluate { press, text, notes })
