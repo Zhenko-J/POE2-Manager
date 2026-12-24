@@ -741,6 +741,16 @@ def compare(placed, labels, values, divine, case_side):
     return right, wrong, missed, [label["text"] for label in left_over]
 
 
+def expect_totals(stage, labels, said, divine):
+    """The total of the tab, and of the inventory, is the sum of the prices written there."""
+    width = stage.windows[0].client.width
+    for part, is_inside in (("This tab", lambda left: left < width * 0.4), ("Inventory", lambda left: left > width * 0.6)):
+        prices = [min(amounts(one["text"], divine)) for one in labels if is_inside(one["left"]) and amounts(one["text"], divine)]
+        found = re.search(rf"{part} · ([^·]+)", said)
+        told, right = amounts(found[1], divine)[0] if found else 0, sum(prices)
+        stage.expect(abs(told - right) <= right * 0.06 + len(prices) * 0.06, f"{part}: {told:.2f} ex said for {right:.2f} written")
+
+
 def judge_prices(stage, placed, values, divine):
     with stash_mode(stage) as page:
         labels, seen = wait_for_prices(stage, page)
@@ -751,6 +761,7 @@ def judge_prices(stage, placed, values, divine):
     stage.measure(shown_after_s=seen, right=len(right), wrong=wrong, missed=missed, on_nothing=extra, totals=said)
     summary = f"{len(right)} right of {len(placed)}, {len(wrong)} wrong, {len(missed)} missed, {len(extra)} on nothing, after {seen:.1f} s"
     stage.expect(not wrong and not extra and len(missed) <= len(placed) // 10, f"{summary}. {'; '.join(wrong[:3] + missed[:3])} {said if not labels else ''}".strip())
+    expect_totals(stage, labels, said, divine)
     return f"{summary}. {said}"
 
 
@@ -921,8 +932,10 @@ def stash_tab(stage):
         stage.proof_with(page)
         said = page.evaluate(TOTALS)
         width = stage.windows[0].client.width
-        lost = [one for one in page.evaluate(LABELS) if width * 0.36 < one["left"] < width * 0.65]
+        prices = page.evaluate(LABELS)
+        lost = [one for one in prices if width * 0.36 < one["left"] < width * 0.65]
         stage.expect(not lost, f"on the scenery, between the stash and the inventory: {lost}")
+        expect_totals(stage, prices, said, stage.app.main("get_material_prices", names=["Divine Orb"])["Divine Orb"]["exalted"])
         stage.expect(tab["columns"] == tabs[0]["columns"], f"{tab['columns']} columns")
         stage.expect(marks == len(tab["unknown"]), f"{marks} marks for {len(tab['unknown'])} places not read")
         stage.measure(recorded_after_s=known, marks=marks)

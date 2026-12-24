@@ -1140,15 +1140,13 @@ impl Eyes {
             && !self.is_changing(tab, look, cursor)
         {
             let (labels, unseen) = tab_labels(tab, look, tools);
-            items.extend(tab.watch.items.iter().map(|(_, item)| item.clone()));
+            // Each once: those of the picture, then those the mouse went over.
+            items.extend(labels.iter().map(|(_, item)| item.clone()));
             for (spot, item) in labels {
                 let is_hidden =
                     spot.map_or_else(|| !is_free(&item.label), |spot| look.is_covered(spot));
                 if !is_hidden {
-                    view.labels.push(item.label.clone());
-                }
-                if spot.is_some() && item.about && item.value > 0.0 {
-                    items.push(item);
+                    view.labels.push(item.label);
                 }
             }
             if let Some(mode) = &mut view.mode {
