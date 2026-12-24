@@ -6,7 +6,7 @@ use std::{
     collections::{BTreeMap, HashMap},
     sync::{
         Arc, Mutex, PoisonError,
-        atomic::{AtomicBool, AtomicU64, Ordering},
+        atomic::{AtomicBool, Ordering},
     },
     thread,
     time::{Duration, Instant},
@@ -23,13 +23,12 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter as _, Manager as _, PhysicalPosition, PhysicalSize, WebviewWindow};
 
 use crate::{
-    army::ArmyAnswer,
     keys::{Action, Keys},
     overlay::set_shown,
     pictures::SharedPictures,
     settings::SettingsStore,
     stash::SavedPrice,
-    win::{self, Moves},
+    win,
 };
 
 /// Label of the window over the game, declared in `tauri.conf.json`.
@@ -44,12 +43,6 @@ const PRICES_LAST: Duration = Duration::from_secs(30 * 60);
 const TRY_AGAIN: Duration = Duration::from_secs(5 * 60);
 /// Prices older than this are said to be.
 const PRICES_OLD: Duration = Duration::from_secs(2 * 3600);
-/// The prices leave by themselves after this long.
-const SHOWN: Duration = Duration::from_secs(20);
-/// The same for a sentence.
-const SAID: Duration = Duration::from_secs(6);
-/// The longest the page takes to draw before its window is shown.
-const DRAWN: Duration = Duration::from_millis(1500);
 /// Pictures that may fail without giving up: their items only have no price for now.
 const LOST: usize = 20;
 /// The same one after the other: the site is out of reach.
@@ -60,8 +53,6 @@ const HALF: f32 = 0.5;
 const HALF_NUMBERS: f32 = 0.75;
 /// The same on the cards of the unique tab, as the game draws them unless the player changes it.
 const ON_A_CARD: f32 = 0.57;
-const LOOK: Duration = Duration::from_millis(50);
-const DRAWING: Duration = Duration::from_millis(10);
 /// Sides of a picture of one case, in the game's files.
 const CASE_PIXELS: usize = 104;
 /// Left edge of the inventory from the right of the window, for a window 1080 pixels high.
@@ -253,10 +244,6 @@ pub struct ScreenView {
     pub mode: Option<Mode>,
     /// About the item under the mouse.
     pub card: Option<HoverCard>,
-    /// The battle to come, when the key of the army was pressed.
-    pub army: Option<ArmyAnswer>,
-    /// Troops whose number could not be read.
-    pub unread: usize,
 }
 
 /// What the small mark of the mode says.
@@ -293,25 +280,6 @@ pub struct HoverCard {
     pub key: Option<String>,
 }
 
-impl ScreenView {
-    /// Only a sentence.
-    pub fn note(text: String) -> Self {
-        Self {
-            note: Some(text),
-            ..Self::default()
-        }
-    }
-
-    /// Only the battle.
-    pub fn army(army: ArmyAnswer, unread: usize) -> Self {
-        Self {
-            army: Some(army),
-            unread,
-            ..Self::default()
-        }
-    }
-}
-
 /// State shared by the key, the window and the settings page.
 #[derive(Default)]
 pub struct Screen {
@@ -323,21 +291,9 @@ pub struct Screen {
     view: Mutex<ScreenView>,
     /// The windows of the app are left out of every picture of the screen.
     left_out: AtomicBool,
-    /// Number of the last display; 0 in `shown`: nothing is shown, nor on its way.
-    display: AtomicU64,
-    shown: AtomicU64,
-    /// Whether the window is on the screen.
-    visible: AtomicBool,
-    /// Whether the page drew the last view.
-    drawn: AtomicBool,
 }
 
 impl Screen {
-    /// Whether the display `number` was neither hidden nor replaced.
-    fn is_wanted(&self, number: u64) -> bool {
-        self.shown.load(Ordering::SeqCst) == number
-    }
-
     /// Changes what the window shows; `false`: it already shows it.
     pub fn change(&self, view: ScreenView) -> bool {
         let mut shown = locked(&self.view);
@@ -361,9 +317,7 @@ pub fn keys_changed(app: &AppHandle) {
     crate::stash_mode::stop(app); // it could not be stopped any more
     *locked(&screen.tools) = None;
     tell(app, &screen, Readiness::Off);
-    if keys.label(Action::Army).is_none()
-        && let Some(window) = app.get_webview_window(WINDOW_LABEL)
-    {
+    if let Some(window) = app.get_webview_window(WINDOW_LABEL) {
         // A window that is never seen would still cost memory while playing.
         if let Err(error) = window.destroy() {
             eprintln!("cannot close the prices: {error}");
@@ -505,54 +459,6 @@ fn make_tools(app: &AppHandle, screen: &Screen) -> Result<Tools> {
     })
 }
 
-/// Hides what is shown over the game, if anything.
-pub fn leave(app: &AppHandle) {
-    let screen = Arc::clone(&app.state::<Arc<Screen>>());
-    screen.shown.store(0, Ordering::SeqCst); // what is on its way will not come
-    if screen.visible.swap(false, Ordering::SeqCst) {
-        hide(app);
-    }
-}
-
-/// Shows over the game what `work` answers, or hides what is shown. While an answer is on its way,
-/// another press does nothing.
-pub fn present(
-    app: &AppHandle,
-    frame: win::Frame,
-    work: impl FnOnce(&AppHandle) -> ScreenView + Send + 'static,
-) {
-    let screen = Arc::clone(&app.state::<Arc<Screen>>());
-    if screen.visible.load(Ordering::SeqCst) {
-        leave(app);
-        return;
-    }
-    let number = screen.display.fetch_add(1, Ordering::SeqCst) + 1;
-    let free = (0, number);
-    if screen
-        .shown
-        .compare_exchange(free.0, free.1, Ordering::SeqCst, Ordering::SeqCst)
-        .is_err()
-    {
-        return;
-    }
-    let app = app.clone();
-    let mut moves = Moves::watch();
-    thread::spawn(move || {
-        let view = work(&app);
-        // Items moved since the picture: the prices would be written on the wrong ones.
-        let moved = !view.labels.is_empty() && moves.is_moving_on();
-        if !moved && screen.is_wanted(number) {
-            *locked(&screen.view) = view;
-            if let Err(error) = show(&app, &screen, frame, number, moves) {
-                eprintln!("cannot show the prices: {error}");
-            }
-        }
-        if screen.is_wanted(number) {
-            leave(&app);
-        }
-    });
-}
-
 /// What to say while the prices are not there.
 fn not_ready(readiness: &Readiness) -> String {
     match readiness {
@@ -610,6 +516,7 @@ fn windows(app: &AppHandle) -> Vec<WebviewWindow> {
     [
         crate::overlay::WINDOW_LABEL,
         crate::guide_commands::PANEL_LABEL,
+        crate::army_overlay::WINDOW_LABEL,
         WINDOW_LABEL,
     ]
     .into_iter()
@@ -623,29 +530,6 @@ fn set_left_out(windows: &[WebviewWindow], out: bool) {
             eprintln!("cannot leave a window out of the picture: {error}");
         }
     }
-}
-
-/// One picture of the game, without the windows of the app that stand over it: what they hide
-/// would be missing from the prices.
-///
-/// # Errors
-///
-/// Those of [`win::picture_of`].
-pub fn picture_of(app: &AppHandle, frame: win::Frame) -> Result<Picture, String> {
-    /// The windows change on their own thread, then Windows draws the screen again.
-    const DRAWN_AGAIN: Duration = Duration::from_millis(60);
-    if app.state::<Arc<Screen>>().left_out.load(Ordering::SeqCst) {
-        return win::picture_of(frame);
-    }
-    let mut ours = windows(app);
-    ours.retain(|window| window.is_visible().unwrap_or(false));
-    if !ours.is_empty() {
-        set_left_out(&ours, true);
-        thread::sleep(DRAWN_AGAIN);
-    }
-    let picture = win::picture_of(frame);
-    set_left_out(&ours, false);
-    picture
 }
 
 /// Whether what was found is an item: the game's own drawings look like some of them.
@@ -875,59 +759,10 @@ pub fn refresh(app: &AppHandle) {
     }
 }
 
-/// Shows the window over the game until the player moves on.
-fn show(
-    app: &AppHandle,
-    screen: &Screen,
-    frame: win::Frame,
-    number: u64,
-    mut moves: Moves,
-) -> Result<()> {
-    screen.drawn.store(false, Ordering::SeqCst);
-    let window = window(app)?;
-    cover(&window, frame)?;
-    refresh(app);
-    let mut start = Instant::now();
-    // The page draws first: the prices of the last time must not flash.
-    while !screen.drawn.load(Ordering::SeqCst) && start.elapsed() < DRAWN {
-        thread::sleep(DRAWING);
-    }
-    if !screen.is_wanted(number) {
-        return Ok(()); // another key was pressed meanwhile
-    }
-    screen.visible.store(true, Ordering::SeqCst);
-    set_shown(&window, true);
-    if !screen.is_wanted(number) {
-        // The same, just now. Nothing is shown: the next press must not be taken as "hide it".
-        screen.visible.store(false, Ordering::SeqCst);
-        hide(app);
-        return Ok(());
-    }
-    let time = if locked(&screen.view).note.is_some() {
-        SAID
-    } else {
-        SHOWN
-    };
-    start = Instant::now();
-    while screen.is_wanted(number) {
-        thread::sleep(LOOK);
-        if moves.is_moving_on() || win::game_in_front().is_none() || start.elapsed() > time {
-            break;
-        }
-    }
-    Ok(())
-}
-
 /// What the window over the game shows.
 #[tauri::command]
 pub fn get_screen_view(screen: tauri::State<'_, Arc<Screen>>) -> ScreenView {
     locked(&screen.view).clone()
-}
-
-/// The page drew the view: its window can be shown.
-#[tauri::command]
-pub fn screen_drawn(screen: tauri::State<'_, Arc<Screen>>) {
-    screen.drawn.store(true, Ordering::SeqCst);
 }
 
 /// How ready the app is to read the screen.

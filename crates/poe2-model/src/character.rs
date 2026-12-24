@@ -33,6 +33,28 @@ pub struct EquippedItem {
     pub rarity: String,
     /// Raw item text, in the game's clipboard format.
     pub raw: String,
+    /// Character level needed to wear it (0: none).
+    pub level: u32,
+    /// Its lines as a player reads them, rolls applied.
+    pub mods: Vec<ItemMod>,
+}
+
+/// A line of an item.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ItemMod {
+    /// The line (`+60 to maximum Life`).
+    pub text: String,
+    /// `enchant`, `rune`, `implicit` or `explicit`.
+    pub kind: String,
+}
+
+/// The steps prepared by the author of a build (levelling, early maps, endgame…).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct BuildSteps {
+    /// Their names, in the order of the author. One or none: nothing to choose.
+    pub names: Vec<String>,
+    /// The one the build is on.
+    pub current: Option<String>,
 }
 
 /// A gem of a socket group.

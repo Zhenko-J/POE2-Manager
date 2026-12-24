@@ -60,6 +60,50 @@ pub fn best_placement(
     Ok(placement)
 }
 
+/// Evaluates `raw_item` in `slot` only, under the contract of [`best_placement`].
+///
+/// # Errors
+///
+/// Any PoB2 error: the item is unknown or does not go in this slot, or the build cannot be put
+/// back.
+pub fn placement_in(
+    engine: &PobEngine,
+    xml: &str,
+    raw_item: &str,
+    slot: &str,
+    base: &Stats,
+    weights: &Weights,
+) -> Result<Placement, PobError> {
+    let tried = try_slot(engine, raw_item, slot, base, weights);
+    engine.load_build_xml(xml, "base")?;
+    tried
+}
+
+/// One attempt, on the engine as it is.
+fn try_slot(
+    engine: &PobEngine,
+    raw_item: &str,
+    slot: &str,
+    base: &Stats,
+    weights: &Weights,
+) -> Result<Placement, PobError> {
+    let base = if engine.switch_on(slot)? {
+        engine.stats()?
+    } else {
+        *base
+    };
+    let borrowed = engine.equip_item_in(raw_item, slot)?;
+    let stats = engine.stats()?;
+    Ok(Placement {
+        gain: score(&stats, &base, weights) - score(&base, &base, weights),
+        slot: slot.to_owned(),
+        base,
+        stats,
+        borrowed,
+        alternatives: Vec::new(),
+    })
+}
+
 /// One attempt per valid slot; the build is reloaded between two attempts (the first
 /// starts from the engine already on `xml`).
 fn try_slots(
@@ -74,21 +118,7 @@ fn try_slots(
         if index > 0 {
             engine.load_build_xml(xml, "base")?;
         }
-        let base = if engine.switch_on(&slot)? {
-            engine.stats()?
-        } else {
-            *base
-        };
-        let borrowed = engine.equip_item_in(raw_item, &slot)?;
-        let stats = engine.stats()?;
-        tried.push(Placement {
-            gain: score(&stats, &base, weights) - score(&base, &base, weights),
-            slot,
-            base,
-            stats,
-            borrowed,
-            alternatives: Vec::new(),
-        });
+        tried.push(try_slot(engine, raw_item, &slot, base, weights)?);
     }
     Ok(tried)
 }

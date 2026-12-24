@@ -26,6 +26,7 @@ macro_rules! eprintln {
 
 mod ai_commands;
 mod army;
+mod army_overlay;
 mod capture;
 mod chances;
 mod craft_commands;
@@ -72,17 +73,21 @@ use std::{
     process::ExitCode,
     sync::{
         Arc, Mutex,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
         mpsc::{RecvTimeoutError, Sender},
     },
     thread,
-    time::Duration,
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 use anyhow::{Context, Result};
 use poe2_assistant::{
-    compare::Comparison, market::PriceLine, price_check::without_skipped, reject_network_path,
-    sheet::CharacterSheet, target::resolve_target_online, tree_diff::TreeComparison,
+    compare::Comparison,
+    market::PriceLine,
+    pasted::{PastedBuild, PastedKind, kind_of, name_of, read_chosen, read_pasted_online},
+    price_check::without_skipped,
+    sheet::CharacterSheet,
+    tree_diff::TreeComparison,
 };
 use poe2_market::{DEFAULT_USER_AGENT, UreqTransport};
 use poe2_model::AttributeChoice;
@@ -93,7 +98,7 @@ use crate::{
     army::{ARMY_FILE, ArmyStore},
     capture::capture,
     chances::{CHANCES_FOLDER, Estimates, SharedEstimates},
-    engine::{EngineConfig, Evaluation, Message, Request},
+    engine::{EngineConfig, Evaluation, LiveSource, Message, Request, TargetGain},
     guide_files::{GUIDE_FILE, GuideStore, usual_logs},
     hotkey::{Held, parse_hotkey},
     keys::{Action, Keys},
@@ -103,7 +108,7 @@ use crate::{
     pictures::{ItemPictures, PICTURES_FOLDER, PobFolder, SharedPictures},
     prices::{PriceAnswer, PriceJob, PriceOptions, PriceRequest},
     secrets::SECRETS_FILE,
-    settings::{AttributeSetting, SETTINGS_FILE, SettingsStore, TargetSetting},
+    settings::{AttributeSetting, BuildSetting, SETTINGS_FILE, Settings, SettingsStore},
     slot::Slot,
     stash::{STASH_FILE, StashStore, Under},
 };
@@ -339,7 +344,7 @@ async fn get_target_sheet(
     ask_engine(slot.inner().clone(), Request::TargetSheet).await
 }
 
-/// What differs between the live character and the target; `None` when no target is set.
+/// What differs between the live character and the target; `None` when one of them is missing.
 #[tauri::command]
 async fn get_comparison(
     slot: tauri::State<'_, Slot<Arc<Shared>>>,
@@ -356,20 +361,124 @@ async fn get_live_tree(
     ask_engine(slot.inner().clone(), Request::LiveTree).await
 }
 
-/// What the user pasted for the target (a build code or a pobb.in link), if remembered.
+/// The target's passive tree alone, for the Tree tab without a live character.
 #[tauri::command]
-fn get_target_source(store: tauri::State<'_, Arc<SettingsStore>>) -> Option<String> {
-    store.target().map(|target| target.source)
+async fn get_target_tree(
+    slot: tauri::State<'_, Slot<Arc<Shared>>>,
+) -> Result<TreeComparison, String> {
+    ask_engine(slot.inner().clone(), Request::TargetTree).await
 }
 
-/// What `set_target` tells the page.
+/// What the target's item of `slot` would change if the live character wore it.
+#[tauri::command]
+async fn get_target_gain(
+    slot: String,
+    state: tauri::State<'_, Slot<Arc<Shared>>>,
+) -> Result<TargetGain, String> {
+    ask_engine(state.inner().clone(), |reply| Request::TargetGain {
+        slot,
+        reply,
+    })
+    .await
+}
+
+/// What a build is, as the page shows it.
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
+struct BuildSource {
+    /// `folder`, `file`, `link` or `code`.
+    kind: &'static str,
+    /// `pobb.in/abc` or `live.build`; `None`: a code has no name.
+    name: Option<String>,
+    /// When it was pasted, in seconds since 1970.
+    time: Option<u64>,
+    /// Whether the player chose the step of the build to show.
+    step_chosen: bool,
+}
+
+impl BuildSource {
+    /// The last save of PoB2.
+    const FOLDER: Self = Self {
+        kind: "folder",
+        name: None,
+        time: None,
+        step_chosen: false,
+    };
+
+    fn new(source: &str, time: Option<u64>) -> Self {
+        let kind = match kind_of(source) {
+            PastedKind::Code => "code",
+            PastedKind::Link => "link",
+            PastedKind::File => "file",
+        };
+        Self {
+            kind,
+            name: name_of(source),
+            time,
+            step_chosen: false,
+        }
+    }
+}
+
+impl From<&BuildSetting> for BuildSource {
+    fn from(build: &BuildSetting) -> Self {
+        let source = Self::new(&build.source, build.at);
+        Self {
+            name: build.name.clone().or(source.name),
+            step_chosen: build.step.is_some(),
+            ..source
+        }
+    }
+}
+
+/// Where the target comes from, if there is one.
+#[tauri::command]
+fn get_target_source(store: tauri::State<'_, Arc<SettingsStore>>) -> Option<BuildSource> {
+    store.target().as_ref().map(BuildSource::from)
+}
+
+/// What a change of build tells the page.
 #[derive(serde::Serialize)]
-struct TargetOutcome {
-    /// The remembered source after the change (`None`: cleared).
-    source: Option<String>,
-    /// Set when the engine took the change but the settings file could not be written:
-    /// the target works for this run and will not be there after a restart.
+struct Outcome<T> {
+    /// The source in use after the change.
+    source: T,
+    /// Set when the change works for this run only.
     warning: Option<String>,
+    /// Number of the change: the page has the new build once it has read this one.
+    change: u64,
+}
+
+/// Reads what the player pasted, or the content of the file called `name`. A pasted link is
+/// downloaded: they pasted it for that (ADR-0018).
+async fn read_build(text: String, name: Option<String>) -> Result<PastedBuild, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        name.map_or_else(
+            || read_pasted_online(&text),
+            |name| read_chosen(&name, &text),
+        )
+        .map_err(|error| {
+            eprintln!("pasted build refused: {error:#}");
+            error.to_string()
+        })
+    })
+    .await
+    .map_err(|error| format!("reading failed: {error}"))?
+}
+
+/// Seconds since 1970.
+fn now() -> Option<u64> {
+    let elapsed = SystemTime::now().duration_since(UNIX_EPOCH).ok()?;
+    Some(elapsed.as_secs())
+}
+
+/// The build in one of the two slots changed: every page reads it again. Returns the number of
+/// this change, which the event carries.
+fn builds_changed(app: &AppHandle) -> u64 {
+    static CHANGES: AtomicU64 = AtomicU64::new(0);
+    let change = CHANGES.fetch_add(1, Ordering::SeqCst) + 1;
+    if let Err(error) = app.emit_to(MAIN_WINDOW_LABEL, SHEET_UPDATED_EVENT, change) {
+        eprintln!("cannot notify the main window: {error}");
+    }
+    change
 }
 
 /// Why the settings file was set aside at startup, if it was.
@@ -381,147 +490,159 @@ fn get_settings_warning(warning: tauri::State<'_, SettingsWarning>) -> Option<St
     warning.0.clone()
 }
 
-/// Sets the target from pasted text (empty text clears it) and remembers it. A pobb.in
-/// link is downloaded now, because the user clicked Load; nothing else fetches it. A
-/// target the engine refuses leaves the previous one in place. When only the settings
-/// write fails, the engine's target stays and `warning` says it will not survive a
-/// restart.
+/// Sets the target from pasted text, whatever it is (empty text removes it), and remembers it.
+/// `name`: the file the player chose, when the text is its content.
+/// A target the engine refuses leaves the previous one in place.
 #[tauri::command]
 async fn set_target(
     source: String,
+    name: Option<String>,
+    app: AppHandle,
     slot: tauri::State<'_, Slot<Arc<Shared>>>,
     store: tauri::State<'_, Arc<SettingsStore>>,
-) -> Result<TargetOutcome, String> {
-    let (slot, store) = (slot.inner().clone(), Arc::clone(store.inner()));
-    if source.trim().is_empty() {
-        ask_engine(slot, |reply| Request::SetTarget { text: None, reply }).await?;
-        return Ok(remember(&store, None));
-    }
-    let resolved = tauri::async_runtime::spawn_blocking(move || resolve_target_online(&source))
-        .await
-        .map_err(|error| format!("target download failed: {error}"))?
-        .map_err(|error| format!("{error:#}"))?;
-    let text = resolved.code.clone();
-    ask_engine(slot, |reply| Request::SetTarget {
-        text: Some(text),
+) -> Result<Outcome<Option<BuildSource>>, String> {
+    let setting = if source.trim().is_empty() {
+        None
+    } else {
+        let build = read_build(source, name.clone()).await?;
+        Some(BuildSetting::new(build, name, now()))
+    };
+    let target = setting.as_ref().map(BuildSetting::target);
+    ask_engine(slot.inner().clone(), |reply| Request::SetTarget {
+        target,
         reply,
     })
     .await?;
-    Ok(remember(&store, Some(TargetSetting::from(&resolved))))
+    let source = setting.as_ref().map(BuildSource::from);
+    let warning = store.adopt(|settings| settings.target.clone_from(&setting));
+    Ok(Outcome {
+        source,
+        warning,
+        change: builds_changed(&app),
+    })
 }
 
-/// Writes the accepted target to the settings; if that fails the target is still kept
-/// for this run, so the page and the engine agree.
-fn remember(store: &SettingsStore, target: Option<TargetSetting>) -> TargetOutcome {
-    let source = target.as_ref().map(|target| target.source.clone());
-    let warning = match store.set_target(target.clone()) {
-        Ok(()) => None,
-        Err(error) => {
-            store.keep_in_memory(target);
-            Some(format!(
-                "The target is loaded but could not be remembered for the next run: {error:#}"
-            ))
+/// Shows another step of the target and remembers it.
+#[tauri::command]
+async fn set_target_step(
+    step: String,
+    app: AppHandle,
+    slot: tauri::State<'_, Slot<Arc<Shared>>>,
+    store: tauri::State<'_, Arc<SettingsStore>>,
+) -> Result<Outcome<Option<BuildSource>>, String> {
+    let shown = step.clone();
+    ask_engine(slot.inner().clone(), |reply| Request::SetTargetStep {
+        step: shown,
+        reply,
+    })
+    .await?;
+    let warning = store.adopt(|settings| {
+        if let Some(target) = &mut settings.target {
+            target.step = Some(step.clone());
         }
-    };
-    TargetOutcome { source, warning }
+    });
+    let source = store.target().as_ref().map(BuildSource::from);
+    Ok(Outcome {
+        source,
+        warning,
+        change: builds_changed(&app),
+    })
 }
 
 /// Where the live character comes from, as the page shows it.
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
-struct LiveSource {
-    /// Path of the game's `.build` file; `None`: the PoB2 builds folder.
-    game_build: Option<String>,
+struct LiveView {
+    #[serde(flatten)]
+    build: BuildSource,
     /// Attribute rule for attribute passives: `auto`, `str`, `dex` or `int`.
     attribute_choice: AttributeSetting,
 }
 
 /// The live source the engine is on (the command line wins over the saved choice at
 /// startup; a change made in the page replaces it).
-struct CurrentLiveSource(Mutex<LiveSource>);
+struct CurrentLive(Mutex<LiveView>);
 
-impl CurrentLiveSource {
-    fn get(&self) -> LiveSource {
+impl CurrentLive {
+    fn lock(&self) -> std::sync::MutexGuard<'_, LiveView> {
         self.0
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone()
-    }
-
-    fn set(&self, source: LiveSource) {
-        *self
-            .0
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = source;
     }
 }
 
 /// Where the live character comes from now.
 #[tauri::command]
-fn get_live_source(current: tauri::State<'_, CurrentLiveSource>) -> LiveSource {
-    current.get()
+fn get_live_source(current: tauri::State<'_, CurrentLive>) -> LiveView {
+    current.lock().clone()
 }
 
-/// What `set_live_source` tells the page.
-#[derive(serde::Serialize)]
-struct LiveSourceOutcome {
-    /// The source in use after the change.
-    source: LiveSource,
-    /// Set when the engine took the change but the settings file could not be written:
-    /// it works for this run and will not be there after a restart.
-    warning: Option<String>,
-}
-
-/// Turns the path typed in the page into the engine's choice: empty means the PoB2
-/// builds folder; anything else must be a path (made absolute, so a relative one does
-/// not depend on where the app was started).
-fn parse_live_source_path(typed: &str) -> Result<Option<PathBuf>, String> {
-    let trimmed = typed.trim().trim_matches('"');
-    if trimmed.is_empty() {
-        return Ok(None);
+/// The live source the settings remember, and how the page shows it.
+fn remembered_live(settings: &Settings) -> (LiveSource, BuildSource) {
+    if let Some(path) = &settings.game_build {
+        return (
+            LiveSource::File(PathBuf::from(path)),
+            BuildSource::new(path, None),
+        );
     }
-    reject_network_path(trimmed).map_err(|error| error.to_string())?;
-    std::path::absolute(trimmed)
-        .map(Some)
-        .map_err(|error| format!("invalid path {trimmed}: {error}"))
+    settings
+        .live
+        .as_ref()
+        .map_or((LiveSource::Folder, BuildSource::FOLDER), |live| {
+            (
+                LiveSource::Text(live.build_text().to_owned()),
+                BuildSource::from(live),
+            )
+        })
 }
 
-/// Uses the game's `.build` file at `path` as the live character, or (empty `path`) goes
-/// back to the PoB2 builds folder. The new source is loaded first: if it cannot be, the
-/// previous live character stays and the error says why. The choice is remembered.
+/// Takes the live character from pasted text, whatever it is; empty text goes back to the last
+/// save of PoB2. A file is followed: it is read again each time it changes. A source that cannot
+/// be loaded leaves the previous live character in place. The choice is remembered. `name`: the
+/// file the player chose, when the text is its content.
 #[tauri::command]
 async fn set_live_source(
-    path: String,
+    source: String,
+    name: Option<String>,
     app: AppHandle,
     slot: tauri::State<'_, Slot<Arc<Shared>>>,
     store: tauri::State<'_, Arc<SettingsStore>>,
-    current: tauri::State<'_, CurrentLiveSource>,
-) -> Result<LiveSourceOutcome, String> {
-    let game_build = parse_live_source_path(&path)?;
-    let wanted = game_build.clone();
+    current: tauri::State<'_, CurrentLive>,
+) -> Result<Outcome<LiveView>, String> {
+    let (mut live, mut file) = (None, None);
+    if !source.trim().is_empty() {
+        let build = read_build(source, name.clone()).await?;
+        if build.kind == PastedKind::File {
+            file = Some(build.source);
+        } else {
+            live = Some(BuildSetting::new(build, name, now()));
+        }
+    }
+    let mut wanted = Settings {
+        live,
+        game_build: file,
+        ..Settings::default()
+    };
+    let (source, shown) = remembered_live(&wanted);
     ask_engine(slot.inner().clone(), |reply| Request::SetLiveSource {
-        game_build: wanted,
+        source,
         reply,
     })
     .await?;
-    let remembered = game_build.map(|path| path.to_string_lossy().into_owned());
-    let warning = match store.set_game_build(remembered.clone()) {
-        Ok(()) => None,
-        Err(error) => {
-            store.keep_game_build_in_memory(remembered.clone());
-            Some(format!(
-                "The live source is in use but could not be remembered for the next run: {error:#}"
-            ))
-        }
+    let (live, file) = (wanted.live.take(), wanted.game_build.take());
+    let warning = store.adopt(|settings| {
+        settings.live.clone_from(&live);
+        settings.game_build.clone_from(&file);
+    });
+    let source = {
+        let mut view = current.lock();
+        view.build = shown;
+        view.clone()
     };
-    let source = LiveSource {
-        game_build: remembered,
-        attribute_choice: current.get().attribute_choice,
-    };
-    current.set(source.clone());
-    if let Err(error) = app.emit_to(MAIN_WINDOW_LABEL, SHEET_UPDATED_EVENT, ()) {
-        eprintln!("cannot notify the main window: {error}");
-    }
-    Ok(LiveSourceOutcome { source, warning })
+    Ok(Outcome {
+        source,
+        warning,
+        change: builds_changed(&app),
+    })
 }
 
 /// Sets which attribute attribute passives give when the `.build` file does not say
@@ -532,8 +653,8 @@ async fn set_attribute_choice(
     app: AppHandle,
     slot: tauri::State<'_, Slot<Arc<Shared>>>,
     store: tauri::State<'_, Arc<SettingsStore>>,
-    current: tauri::State<'_, CurrentLiveSource>,
-) -> Result<LiveSourceOutcome, String> {
+    current: tauri::State<'_, CurrentLive>,
+) -> Result<Outcome<LiveView>, String> {
     let setting = AttributeSetting::from_text(&choice)
         .ok_or_else(|| format!("unknown attribute choice `{choice}`: use auto, str, dex or int"))?;
     ask_engine(slot.inner().clone(), move |reply| {
@@ -543,24 +664,17 @@ async fn set_attribute_choice(
         }
     })
     .await?;
-    let warning = match store.set_attribute_choice(setting) {
-        Ok(()) => None,
-        Err(error) => {
-            store.keep_attribute_choice_in_memory(setting);
-            Some(format!(
-                "The attribute choice is in use but could not be remembered for the next run: {error:#}"
-            ))
-        }
+    let warning = store.adopt(|settings| settings.attribute_choice = setting);
+    let source = {
+        let mut view = current.lock();
+        view.attribute_choice = setting;
+        view.clone()
     };
-    let source = LiveSource {
-        attribute_choice: setting,
-        ..current.get()
-    };
-    current.set(source.clone());
-    if let Err(error) = app.emit_to(MAIN_WINDOW_LABEL, SHEET_UPDATED_EVENT, ()) {
-        eprintln!("cannot notify the main window: {error}");
-    }
-    Ok(LiveSourceOutcome { source, warning })
+    Ok(Outcome {
+        source,
+        warning,
+        change: builds_changed(&app),
+    })
 }
 
 /// Windows drops every key sent to a game that has more rights than the app.
@@ -588,17 +702,17 @@ fn on_key(app: &AppHandle, shared: &Arc<Shared>, shortcut: &Shortcut) {
     match action {
         // One thing at a time over the game.
         Some(Action::Check) => {
-            screen::leave(app);
             on_press(app, shared, *shortcut);
         }
         Some(Action::Prices) => {
             overlay::hide(app);
-            screen::leave(app); // it would take the prices away with it
+            army_overlay::stop(app);
             stash_mode::on_press(app);
         }
         Some(Action::Army) => {
-            stash_mode::stop(app); // both would draw at the same place
-            army::on_press(app);
+            stash_mode::stop(app);
+            overlay::hide(app);
+            army_overlay::on_press(app);
         }
         Some(Action::Hideout) => {
             if shared.leaving.swap(true, Ordering::SeqCst) {
@@ -703,11 +817,13 @@ fn run() -> Result<()> {
         pob_src: PathBuf::new(),
         build: options.build,
         builds_dir: options.builds_dir,
-        game_build: options.game_build,
+        live: LiveSource::Folder,
         attribute_choice: AttributeChoice::Auto,
         focus: options.focus,
         target: None,
     };
+    // The command line wins over the remembered character, for this run only.
+    let asked_live = options.game_build.map(LiveSource::File);
     let demo = demo_text.is_some();
     let (league, with_prices) = (options.league, options.prices);
 
@@ -728,6 +844,7 @@ fn run() -> Result<()> {
         .manage(Arc::new(Keys::default()))
         .manage(Arc::new(screen::Screen::default()))
         .manage(Arc::new(stash_mode::StashMode::default()))
+        .manage(Arc::new(army_overlay::Watch::default()))
         .manage(Arc::new(Card::new(demo)))
         .manage(guide_commands::Drawn::default())
         .invoke_handler(tauri::generate_handler![
@@ -735,8 +852,11 @@ fn run() -> Result<()> {
             get_target_sheet,
             get_comparison,
             get_live_tree,
+            get_target_tree,
+            get_target_gain,
             get_target_source,
             set_target,
+            set_target_step,
             get_settings_warning,
             get_live_source,
             set_live_source,
@@ -750,8 +870,11 @@ fn run() -> Result<()> {
             craft_commands::get_material_prices,
             army::get_army_book,
             army::get_army,
-            army::set_army,
+            army::set_troop,
+            army::remove_troop,
+            army::remove_troops,
             army::get_troop_picture,
+            army_overlay::get_army_overlay,
             setup::get_setup,
             setup::set_pob_folder,
             setup::open_pob_page,
@@ -762,7 +885,6 @@ fn run() -> Result<()> {
             keys::set_key,
             overlay::fit_card,
             screen::get_screen_view,
-            screen::screen_drawn,
             screen::get_screen_state,
             guide_commands::get_guide,
             guide_commands::set_guide,
@@ -884,20 +1006,21 @@ fn run() -> Result<()> {
             app.manage(SettingsWarning(
                 (!warnings.is_empty()).then(|| warnings.join(" ")),
             ));
-            config.target = settings.target.as_ref().map(|t| t.build_text().to_owned());
-            // The command line wins over the remembered choice, for this run only.
-            config.game_build = config
-                .game_build
-                .take()
-                .or_else(|| settings.game_build.as_ref().map(PathBuf::from));
-            config.attribute_choice = settings.attribute_choice.choice();
-            app.manage(CurrentLiveSource(Mutex::new(LiveSource {
-                game_build: config
-                    .game_build
-                    .as_ref()
-                    .map(|path| path.to_string_lossy().into_owned()),
+            config.target = settings.target.as_ref().map(BuildSetting::target);
+            let (live, shown) = match asked_live {
+                Some(LiveSource::File(path)) => {
+                    let shown = BuildSource::new(&path.to_string_lossy(), None);
+                    (LiveSource::File(path), shown)
+                }
+                _ if config.build.is_some() => (LiveSource::Folder, BuildSource::FOLDER),
+                _ => remembered_live(&settings),
+            };
+            app.manage(CurrentLive(Mutex::new(LiveView {
+                build: shown,
                 attribute_choice: settings.attribute_choice,
             })));
+            config.live = live;
+            config.attribute_choice = settings.attribute_choice.choice();
             let price_options = PriceOptions {
                 // The command line wins, for this run only.
                 league: league.or_else(|| settings.league.clone()),
@@ -918,9 +1041,14 @@ fn run() -> Result<()> {
             app.manage(Arc::clone(&store));
             // Created here and not by Tauri before `setup`: a page that loads faster than the
             // lines above would call commands whose state does not exist yet.
-            // The panel of the guide and the prices are only made when the player wants them.
+            // The panel of the guide, the prices and the army are only made when the player wants
+            // them.
             let windows = app.config().app.windows.iter();
-            let later = [guide_commands::PANEL_LABEL, screen::WINDOW_LABEL];
+            let later = [
+                guide_commands::PANEL_LABEL,
+                screen::WINDOW_LABEL,
+                army_overlay::WINDOW_LABEL,
+            ];
             for window in windows.filter(|window| !later.contains(&window.label.as_str())) {
                 tauri::WebviewWindowBuilder::from_config(app.handle(), window)?.build()?;
             }
@@ -938,11 +1066,7 @@ fn run() -> Result<()> {
                     let _ = message_tx.send(Display::Evaluated(Box::new(evaluation)));
                 },
                 move || {
-                    if let Err(error) =
-                        reload_app.emit_to(MAIN_WINDOW_LABEL, SHEET_UPDATED_EVENT, ())
-                    {
-                        eprintln!("cannot notify the main window: {error}");
-                    }
+                    builds_changed(&reload_app);
                 },
             )?;
             let prices = with_prices
@@ -986,10 +1110,6 @@ fn run() -> Result<()> {
                 let keys = Arc::clone(&app.state::<Arc<Keys>>());
                 keys.start(&handle, &shared.settings.keys(), hotkey.as_deref());
                 screen::keys_changed(&handle);
-                // With the usual key, nothing is downloaded before it is pressed.
-                if shared.settings.keys().get(Action::Army).is_some() {
-                    army::keys_changed(&handle);
-                }
             }
             Ok(())
         })
@@ -1148,25 +1268,78 @@ mod tests {
         fs::remove_dir_all(&folder).expect("clean up");
     }
 
-    #[test]
-    fn an_empty_live_source_means_the_pob2_folder() {
-        assert_eq!(parse_live_source_path("   "), Ok(None));
+    fn pasted(source: &str, text: &str) -> BuildSetting {
+        let build = PastedBuild {
+            kind: kind_of(source),
+            source: source.to_owned(),
+            text: text.to_owned(),
+        };
+        BuildSetting::new(build, None, Some(7))
     }
 
     #[test]
-    fn a_live_build_on_another_machine_is_refused() {
-        assert!(parse_live_source_path("//server/share/live.build").is_err());
+    fn the_remembered_character_is_a_file_a_pasted_build_or_the_last_save() {
+        let nothing = Settings::default();
+        let file = Settings {
+            game_build: Some("C:/builds/live.build".to_owned()),
+            ..Settings::default()
+        };
+        let link = Settings {
+            live: Some(pasted("https://pobb.in/abc", "eNrt")),
+            ..Settings::default()
+        };
+
+        assert_eq!(
+            remembered_live(&nothing),
+            (LiveSource::Folder, BuildSource::FOLDER)
+        );
+        let (source, shown) = remembered_live(&file);
+        assert_eq!(
+            source,
+            LiveSource::File(PathBuf::from("C:/builds/live.build"))
+        );
+        assert_eq!(
+            (shown.kind, shown.name.as_deref()),
+            ("file", Some("live.build"))
+        );
+        let (source, shown) = remembered_live(&link);
+        assert_eq!(source, LiveSource::Text("eNrt".to_owned()));
+        assert_eq!(
+            (shown.kind, shown.name.as_deref()),
+            ("link", Some("pobb.in/abc"))
+        );
+        assert_eq!(shown.time, Some(7));
+
+        // A file chosen with the button: only its content and its name are known.
+        let chosen = BuildSetting {
+            name: Some("mine.build".to_owned()),
+            ..pasted("eNrt", "eNrt")
+        };
+        assert_eq!(
+            BuildSource::from(&chosen).name.as_deref(),
+            Some("mine.build")
+        );
+        assert!(!BuildSource::from(&chosen).step_chosen);
+        let later = BuildSetting {
+            step: Some("Endgame".to_owned()),
+            ..chosen
+        };
+        assert!(BuildSource::from(&later).step_chosen);
     }
 
     #[test]
-    fn a_pasted_path_loses_its_quotes_and_becomes_absolute() {
-        let path = parse_live_source_path("  \"live.build\" ")
-            .expect("path")
-            .expect("some");
+    fn the_page_gets_the_source_of_the_character_in_one_flat_object() {
+        let view = LiveView {
+            build: BuildSource::new("eNrt", None),
+            attribute_choice: AttributeSetting::Dex,
+        };
 
-        assert!(
-            path.is_absolute() && path.ends_with("live.build"),
-            "{path:?}"
+        assert_eq!(
+            serde_json::to_value(&view).expect("json"),
+            serde_json::json!({
+                "kind": "code", "name": null, "time": null, "step_chosen": false,
+                "attribute_choice": "dex"
+            })
         );
     }
 }

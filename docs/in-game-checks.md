@@ -4,7 +4,8 @@ Everything shown over the game was tried on a window that behaves like it (`tool
 screenshots. Only the real game can answer what follows. Did you try one? Open an issue with its number and what you saw,
 right or wrong, with the file `report.txt` of `%APPDATA%\dev.poe2manager.desktop`.
 
-The game must be windowed or in *Windowed Fullscreen*. The keys below are those the app starts with.
+The app needs a character: paste it in *Compare*, or save your build once in Path of Building 2. The game must be windowed or
+in *Windowed Fullscreen*. The keys below are those the app starts with.
 
 **First, five minutes in your hideout**
 1. Hover a rare of your inventory and press `Shift` + the key left of `1`. Does the card come at once, beside the panel? Does
@@ -17,27 +18,34 @@ The game must be windowed or in *Windowed Fullscreen*. The keys below are those 
    sell one: does the list follow? Pick one up and hold it over others for a moment: do these stay in the list? Does the game slow
    down while the mode is on?
 4. From a town, press `F5`: does it take you to your hideout, without a word left in the chat? Does the game itself use `F5`?
-5. Turn on the small panel of the *Guide* during the campaign. Can you walk and fight through it, and tick a box?
+5. Turn on the small panel of the *Campaign* page. Can you walk and fight through it, and tick a box?
 6. In the game's display options, choose *Fullscreen*, press a key, then look at POE2 Manager: does it say what to change?
 
 **Then, when the occasion comes**
 7. Press on an unidentified unique: is the list right?
 8. Wear a rune or an anointed amulet and check another item of that slot: does the card count them for both?
 9. With the second weapon set active, check a weapon: is it compared with the right one?
-10. *Items I checked*: tick the box, press on five items. Paste the text of *Find items in your game's stash* in the game's search
-    box: do the right items light up? How many characters does the box take?
+10. *Stash*: tick *Keep what I check*, press on five items: are they in the list, the best one first? Paste the text of *Find
+   items in your game's stash* in the game's search box: do the right items light up? How many characters does the box take?
 11. *Loot filter*: press *Write my filter* and choose the copy in the game's options. Is it accepted? Do dropped orbs have the
     look of the page? After writing again, is choosing another filter then this one enough?
-12. *Guide*: is the log found by itself? Does the area follow you? Is a permanent bonus ticked by itself, in your language?
+12. *Campaign*: is the log found by itself? Does the area follow you? Is a permanent bonus ticked by itself, in your language?
     After another character logs in, is it the right one?
-13. *Army*: `F3` on the battlefield, then on the page of a mission. Are the numbers right? Write down the
-    chance given and what happens.
-14. *Improve an item*: at the Reforging Bench, does a Forgemark keep the side it replaced? Does the *Verisium Anvil* keep the
+13. *Army mode*: on the page of your army, press `F3` and move the mouse over ten troops, without stopping: is each one framed at
+    once, with the right number and the right rank (one and two chevrons)?
+14. On the page of a mission, move the mouse over one enemy card: is the whole page read, under *Enemy* and never among your
+    troops? Does the advice come without another gesture? Then on the battlefield, over a few enemies: do their numbers
+    and places stay right? Press the key again: does everything leave?
+    Does the panel hide something you need, does the game slow down?
+    Then write down the chance the app gives and what happens, for a few battles, fighting as little as you can.
+15. *Craft*: at the Reforging Bench, does a Forgemark keep the side it replaced? Does the *Verisium Anvil* keep the
     affixes? How much quality does one catalyst add?
-15. Copy a waystone, a tablet and a jewel (Ctrl+Alt+C) and paste them in the workbench: are all the affixes read?
-16. *What to replace*, *Follow a build* and *Price an item*: is the advice sensible, are the listings those of the site?
-17. On a PC that never had the sources: run the setup, start the app without Path of Building 2, follow what Home says.
-18. *Your stash*: with a controller, does `F2` see the item chosen? With HDR on, or while the game's search lights items up,
+16. Copy a waystone, a tablet and a jewel (Ctrl+Alt+C) and paste them in the workbench: are all the affixes read?
+17. *Compare*: paste a `poe.ninja/poe2/pob/...` link and a Mobalytics code; choose a file downloaded from Maxroll; copy a
+    file in the Explorer and paste it in the field.
+18. *Find better* and *Price check*: is the advice sensible, are the listings those of the site?
+19. On a PC that never had the sources: run the setup, start the app without Path of Building 2, follow what Home says.
+20. *Your stash*: with a controller, does `F2` see the item chosen? With HDR on, or while the game's search lights items up,
     are the places right? With two tabs of the same name and colour, does the list keep both? Hover an item with a
     rune, then press the key of the card on it: does its price search ask for the same lines?
 

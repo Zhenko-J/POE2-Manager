@@ -3,7 +3,7 @@
 //! typed values of `poe2-model`.
 
 use mlua::Table;
-use poe2_model::{CharacterInfo, EquippedItem, Gem, SkillGroup};
+use poe2_model::{BuildSteps, CharacterInfo, EquippedItem, Gem, ItemMod, SkillGroup};
 
 use crate::PobError;
 
@@ -33,7 +33,20 @@ pub(crate) fn items_from_table(table: &Table) -> Result<Vec<EquippedItem>, PobEr
         .sequence_values::<Table>()
         .map(|entry| {
             let entry = entry?;
+            let mods = entry
+                .get::<Table>("mods")?
+                .sequence_values::<Table>()
+                .map(|line| {
+                    let line = line?;
+                    Ok(ItemMod {
+                        text: line.get("text")?,
+                        kind: line.get("kind")?,
+                    })
+                })
+                .collect::<Result<Vec<_>, PobError>>()?;
             Ok(EquippedItem {
+                level: entry.get("level")?,
+                mods,
                 slot: entry.get("slot")?,
                 name: entry.get("name")?,
                 base_name: entry.get("base_name")?,
@@ -42,6 +55,18 @@ pub(crate) fn items_from_table(table: &Table) -> Result<Vec<EquippedItem>, PobEr
             })
         })
         .collect()
+}
+
+/// Converts the table returned by `poe2_steps`.
+///
+/// # Errors
+///
+/// [`PobError::Lua`] if a field has an unexpected type.
+pub(crate) fn steps_from_table(table: &Table) -> Result<BuildSteps, PobError> {
+    Ok(BuildSteps {
+        names: table.get("names")?,
+        current: table.get("current")?,
+    })
 }
 
 /// Converts the array returned by `poe2_skill_groups`.
@@ -133,22 +158,29 @@ mod tests {
     fn rejects_an_item_missing_any_required_field() {
         let lua = Lua::new();
         let full = [
-            ("slot", "Belt"),
-            ("name", "Name"),
-            ("base_name", "Base"),
-            ("rarity", "RARE"),
-            ("raw", "Rarity: RARE"),
+            ("slot", "'Belt'"),
+            ("name", "'Name'"),
+            ("base_name", "'Base'"),
+            ("rarity", "'RARE'"),
+            ("raw", "'Rarity: RARE'"),
+            ("level", "12"),
+            ("mods", "{ { text = '+5 to Strength', kind = 'explicit' } }"),
         ];
+        let entry =
+            |fields: &[String]| eval(&lua, &format!("return {{ {{ {} }} }}", fields.join(", ")));
+        let all: Vec<String> = full.iter().map(|(k, v)| format!("{k} = {v}")).collect();
+        let items = items_from_table(&entry(&all)).expect("complete");
+        assert_eq!(items[0].level, 12);
+        assert_eq!(items[0].mods[0].text, "+5 to Strength");
         for missing in 0..full.len() {
             let fields: Vec<String> = full
                 .iter()
                 .enumerate()
                 .filter(|(i, _)| *i != missing)
-                .map(|(_, (k, v))| format!("{k} = \"{v}\""))
+                .map(|(_, (k, v))| format!("{k} = {v}"))
                 .collect();
-            let table = eval(&lua, &format!("return {{ {{ {} }} }}", fields.join(", ")));
             assert!(
-                items_from_table(&table).is_err(),
+                items_from_table(&entry(&fields)).is_err(),
                 "accepted an item without `{}`",
                 full[missing].0
             );

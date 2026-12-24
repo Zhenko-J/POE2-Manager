@@ -1,6 +1,7 @@
 # ADR-0015 — Prices on the screen from one picture of the game
 
-- Status: accepted on 2026-12-23, completed by ADR-0020 (ready from the first press, large and unique tabs)
+- Status: accepted on 2026-12-23, completed by ADR-0019 (the army mode takes pictures while it is on) and ADR-0020 (ready
+  from the first press, large and unique tabs)
 - Date: 2026-12-23
 
 ## Context

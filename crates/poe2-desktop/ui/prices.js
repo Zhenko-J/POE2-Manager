@@ -1,5 +1,4 @@
 // Prices over the game: the app says what to write and where, in pixels of the game's window.
-import { killFirst, outlook, placement, tooWeak } from "./main/army-parts.js";
 import { el } from "./main/dom.js";
 import { ago } from "./main/format.js";
 import { startLanguage } from "./main/language.js";
@@ -29,17 +28,6 @@ function label({ left, top, width, height, text, worth, each }) {
 
 function totalLine({ place, text }) {
   return el("div", "total", el("span", "", PLACES[place]), el("b", "", text));
-}
-
-/** The battle to come, after the key of the army. */
-function battle({ army, unread }) {
-  const nodes = [];
-  if (army.battle) nodes.push(el("div", "title", army.battle));
-  if (army.advice) nodes.push(tooWeak(army), outlook(army.advice), killFirst(army), placement(army));
-  else if (!unread) nodes.push(el("div", "", army.own.some((one) => one.count) ? "Your troops are up to date. Open the page of a mission and press the key again." : "Enemies read. Press the key again on the battlefield, where your own troops are listed."));
-  if (unread) nodes.push(el("div", "warn-text", `Numbers that could not be read: ${unread}. Check them on the Army page.`));
-  nodes.push(el("div", "muted small", "An estimate, without your own fighting. Click or Escape to close."));
-  return nodes.filter(Boolean);
 }
 
 /** The mode of the stash is on: how to stop it, and what is left to look at, once nothing prevents it. */
@@ -94,15 +82,12 @@ async function refresh() {
     totals.replaceChildren(...view.totals.map(totalLine));
     totals.classList.toggle("mode", Boolean(view.mode));
     drawCard(view.card);
-    if (view.army) totals.append(...battle(view));
-    else if (view.note) totals.append(el("div", "", view.note));
+    if (view.note) totals.append(el("div", "", view.note));
     else if (view.league) {
       if (view.hours) totals.append(el("div", "warn-text", `Prices from ${view.hours} hours ago`));
       totals.append(el("div", "muted small", `poe.ninja · ${view.league}`));
     }
     if (view.mode) totals.append(...modeLines(view.mode, view.note).filter(Boolean));
-    // The window is shown once this is done.
-    setTimeout(() => invoke("screen_drawn"));
   } catch (error) {
     console.error("cannot read the prices", error);
   }

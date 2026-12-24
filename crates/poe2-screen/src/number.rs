@@ -133,6 +133,41 @@ fn digits() -> &'static [Digit] {
     })
 }
 
+/// A digit as it was drawn, from 0 to 1.
+pub(crate) struct DigitShape {
+    pub advance: usize,
+    pub width: usize,
+    pub rows: Vec<f32>,
+}
+
+/// The ten digits, 0 first.
+pub(crate) fn digit_shapes() -> &'static [DigitShape] {
+    static READY: OnceLock<Vec<DigitShape>> = OnceLock::new();
+    READY.get_or_init(|| {
+        let mut shapes: Vec<DigitShape> = Vec::new();
+        for line in DIGITS.lines() {
+            if let Some(row) = line.strip_prefix('|') {
+                let Some(shape) = shapes.last_mut() else {
+                    continue;
+                };
+                let row = row.trim_end_matches('|').bytes();
+                shape.width = row.len();
+                shape.rows.extend(row.map(|shade| {
+                    let shade = SHADES.iter().position(|one| *one == shade).unwrap_or(0);
+                    shade as f32 / (SHADES.len() - 1) as f32
+                }));
+            } else if let Some((_, advance)) = line.split_once(' ') {
+                shapes.push(DigitShape {
+                    advance: advance.parse().unwrap_or(0),
+                    width: 0,
+                    rows: Vec::new(),
+                });
+            }
+        }
+        shapes
+    })
+}
+
 /// A shape of the screen, and the digit most like it.
 #[derive(Clone, Copy)]
 struct Seen {
@@ -227,38 +262,6 @@ impl White {
                     .map(move |digit| (self.compare(digit, x, row), x, digit))
             })
             .max_by(|a, b| a.0.total_cmp(&b.0))
-    }
-
-    /// How sure the number of this row is, and the number unless something may be missing.
-    fn number_at(&self, row: usize, columns: usize) -> Option<(f32, Option<u32>)> {
-        let (mut alike, mut x, mut digit) = self.digit_at(0..columns, row)?;
-        if alike < DIGIT {
-            return None;
-        }
-        let before = self.digit_at(0..(x + 1).saturating_sub(4), row);
-        let mut doubt =
-            before.is_some_and(|(alike, at, digit)| alike >= DOUBT && at + digit.advance <= x + 1);
-        let (mut number, mut count) = (digit.value, 1_usize);
-        while count < LONGEST {
-            let next = x + digit.advance;
-            let Some((more, at, following)) = self.digit_at(next.saturating_sub(1)..next + 7, row)
-            else {
-                break;
-            };
-            if more < DIGIT {
-                doubt |= more >= DOUBT;
-                break;
-            }
-            (x, digit) = (at, following);
-            number = number * 10 + digit.value;
-            alike += more;
-            count += 1;
-        }
-        // A longer number read as well is the right one: the shorter is a part of it.
-        Some((
-            alike / count as f32 + 0.02 * count as f32,
-            (!doubt).then_some(number),
-        ))
     }
 
     fn ink(&self, seen: Seen) -> Ink {
@@ -391,48 +394,6 @@ pub fn read_count(screen: &Picture, (left, top): (f32, f32), case: f32) -> Writt
             number: Some(number),
             ..
         }) => Written::Count(number),
-    }
-}
-
-/// The number written in the middle of the lower part of a troop's card.
-#[must_use]
-pub(crate) fn read_card_count(screen: &Picture, card: (f32, f32, f32, f32)) -> Written {
-    /// Fine pixels a card is high, about: the same digits as on an item, in another place.
-    const HIGH: [f32; 3] = [92.0, 98.0, 105.0];
-    /// Middle of the number, from the top of the card.
-    const MIDDLE: f32 = 0.827;
-    /// Fine pixels read on the left of the middle and above it, and columns a number starts in.
-    const ROOM: (f32, f32) = (26.0, 15.0);
-    const COLUMNS: usize = 26;
-    /// Readings this close to the best one have to say the same number.
-    const NEAR: f32 = 0.06;
-    let (left, top, width, height) = card;
-    let readings: Vec<(f32, Option<u32>)> = HIGH
-        .iter()
-        .flat_map(|high| {
-            let scale = height / high;
-            let corner = (
-                left + width / 2.0 - ROOM.0 * scale,
-                top + height * MIDDLE - ROOM.1 * scale,
-            );
-            let white = White::of(screen, corner, scale, 62, 34);
-            (0..START.1)
-                .filter_map(|row| white.number_at(row, COLUMNS))
-                .collect::<Vec<_>>()
-        })
-        .collect();
-    let Some(best) = readings.iter().map(|one| one.0).max_by(f32::total_cmp) else {
-        return Written::Nothing;
-    };
-    let mut numbers = readings
-        .iter()
-        .filter(|(alike, _)| *alike >= best - NEAR)
-        .filter_map(|(_, number)| *number);
-    match numbers.next() {
-        Some(number) if number > 0 && numbers.all(|other| other == number) => {
-            Written::Count(number)
-        }
-        _ => Written::Unclear,
     }
 }
 

@@ -38,8 +38,8 @@ use std::{
 
 use mlua::{Lua, Table};
 use poe2_model::{
-    Attributes, CharacterInfo, CraftItem, EquippedItem, PassiveTree, Resistances, SkillGroup,
-    SlotUpgrades, Stats, TradeItem,
+    Attributes, BuildSteps, CharacterInfo, CraftItem, EquippedItem, PassiveTree, Resistances,
+    SkillGroup, SlotUpgrades, Stats, TradeItem,
 };
 
 mod character;
@@ -522,6 +522,28 @@ impl PobEngine {
     pub fn equipped_items(&self) -> Result<Vec<EquippedItem>, PobError> {
         let table = self.call_reader("poe2_equipped_items")?;
         character::items_from_table(&table)
+    }
+
+    /// The steps the author of the build prepared (`PoB2`'s loadouts) and the one it is on.
+    ///
+    /// # Errors
+    ///
+    /// - [`PobError::NoBuild`] if no build is loaded;
+    /// - [`PobError::Lua`] if PoB2 fails or returns an unexpected shape.
+    pub fn steps(&self) -> Result<BuildSteps, PobError> {
+        let table = self.call_reader("poe2_steps")?;
+        character::steps_from_table(&table)
+    }
+
+    /// Puts the loaded build on the step called `name` (one of [`PobEngine::steps`]).
+    ///
+    /// # Errors
+    ///
+    /// - [`PobError::BuildRejected`] if the build has no such step;
+    /// - [`PobError::Lua`] if PoB2 fails.
+    pub fn show_step(&self, name: &str) -> Result<(), PobError> {
+        let show: mlua::Function = self.lua.globals().get("poe2_show_step")?;
+        show.call::<()>(name).map_err(classify)
     }
 
     /// Socket groups of the active skill set, with their gems.

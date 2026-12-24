@@ -73,6 +73,23 @@
         "focus": false,
         "focusable": false,
         "resizable": false
+      },
+      {
+        "label": "army",
+        "create": false,
+        "title": "POE2 Manager",
+        "url": "army.html",
+        "width": 800,
+        "height": 600,
+        "visible": false,
+        "transparent": true,
+        "decorations": false,
+        "shadow": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "focus": false,
+        "focusable": false,
+        "resizable": false
       }
     ],
     "security": {

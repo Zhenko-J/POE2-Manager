@@ -12,7 +12,7 @@ from stage import Mismatch, NotRun
 
 PLAYER = "dev.poe2manager.desktop"  # the identifier of the released app: its settings are the player's
 TITLE = "POE2 Manager"
-CARD, PRICES, GUIDE, MAIN = "index.html", "prices.html", "guide.html", "main/index.html"
+CARD, PRICES, GUIDE, ARMY, MAIN = "index.html", "prices.html", "guide.html", "army.html", "main/index.html"
 # How the app starts. `starting`: judged while its engine loads. `offline`: nothing answers.
 ARGUMENTS = {"plain": ["--no-prices"], "prices": [], "no-character": ["--no-prices"], "starting": ["--no-prices"], "offline": []}
 NOTHING_ANSWERS = "http://127.0.0.1:9"  # a proxy that does not exist
@@ -184,14 +184,14 @@ class App:
         return [one for one in desktop.windows_of(self.process.pid) if one.title == TITLE]
 
     def shown(self, name):
-        """The window `overlay`, `prices` or `guide` if it is on the screen.
+        """The window `overlay`, `prices`, `guide` or `army` if it is on the screen.
 
-        The last two are only made when they are needed: the first new window is taken for the
+        All but the first are only made when they are needed: the first new window is taken for the
         one asked.
         """
         if not desktop.user32.IsWindow(self._windows.get(name)):
             if name in self._windows:  # closed since: its page too
-                self._pages.pop({"prices": PRICES, "guide": GUIDE}.get(name), None)
+                self._pages.pop({"prices": PRICES, "guide": GUIDE, "army": ARMY}.get(name), None)
                 del self._windows[name]
             new = [one.hwnd for one in self._own_windows() if one.topmost and one.hwnd not in self._windows.values()]
             if not new:

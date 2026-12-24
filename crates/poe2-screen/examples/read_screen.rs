@@ -4,7 +4,7 @@
 
 use std::{env, error::Error, fs, path::Path, time::Instant};
 
-use poe2_screen::{Cards, Finder, Known, Picture, Written, read_count, read_version};
+use poe2_screen::{Cards, Finder, Known, Part, Picture, Written, read_count, read_version};
 
 /// A 24-bit BMP file.
 fn read_bmp(path: &Path) -> Result<Picture, Box<dyn Error>> {
@@ -60,17 +60,18 @@ fn main() -> Result<(), Box<dyn Error>> {
         for screen in screens {
             let picture = read_bmp(Path::new(screen))?;
             let start = Instant::now();
-            let (view, found) = cards.find(&picture);
-            println!(
-                "{screen}: {view:?}, {} cards in {:?}",
-                found.len(),
-                start.elapsed()
-            );
+            let found = cards.find(&Part {
+                window: picture.height,
+                picture,
+                left: 0.0,
+                top: 0.0,
+            });
+            println!("{screen}: {} cards in {:?}", found.len(), start.elapsed());
             for one in found {
                 let place = (one.left.round(), one.top.round());
                 println!(
-                    "{place:?} {:.2} {:?} {}",
-                    one.alike, one.count, names[one.id]
+                    "{place:?} {:.2} {:?} {:?} {}",
+                    one.alike, one.count, one.side, names[one.id]
                 );
             }
         }

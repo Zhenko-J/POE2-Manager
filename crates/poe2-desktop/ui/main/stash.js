@@ -1,80 +1,96 @@
-// Stash tab: the items the player checked with the overlay while the list was on, sorted by
-// what to do with them. Prices of magic and rare items come only from a key press on the item
-// (ADR-0005); the tab asks poe.ninja again for the others, on a click.
+// Stash page: what the player has in the game, tab by tab, as the overlay saw it when the mouse went
+// over it, and the items checked with a key. Prices of magic and rare items come only from a key press
+// or a click (ADR-0005); the page asks poe.ninja again for the others, on a click.
 
-import { button, change, el } from "./dom.js";
-import { keyCap } from "./keys.js";
-import { picture } from "./pictures.js";
+import { button, el, empty, failed, gain, iconButton, loading, note, renew, swap, tip } from "./dom.js";
+import { ago } from "./format.js";
+import { icon } from "./icons.js";
 import { rawText } from "./items.js";
+import { hasKey, keyCap } from "./keys.js";
+import { itemTile, money } from "./market.js";
 import { createSearchText } from "./search-text.js";
+import { ALL, NOWHERE, cell, followArrows, frame, inWords, layOut, pictured, reach, sortOut, tabEntry, unread, worthOf } from "./stash-grid.js";
 
-const amount = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
+/** The mouse can go over several items a second: the page is read again once for all of them. */
+const GATHER_MS = 250;
+/** While items are compared one after the other, the list is read again at most this often. */
+const FRESH_MS = 1000;
+/** Lines of the list shown at once. */
+const LINES = 200;
 
-const GROUPS = [
-  { id: "wear", title: "Better than what you wear", hint: "Compared with your live character by PoB2." },
-  { id: "sell", title: "To sell", hint: "No gain for this character, best price first." },
-  { id: "unpriced", title: "No price yet", hint: "Search them on the trade site, or turn on the price of rare items in Settings and check them again in game." },
-  { id: "currency", title: "Currency and materials", hint: null },
-  { id: "worn", title: "You wear these", hint: "Same name and base as an item you wear. A second copy of a unique lands here too." },
-];
+/** Magic and rare items: no price list has them, and they can be crafted. */
+const isRolled = (item) => item.rarity === "magic" || item.rarity === "rare";
 
-/** "3 h ago" from Unix seconds. */
-function ago(seconds) {
-  const minutes = Math.max(0, Math.round(Date.now() / 60000 - seconds / 60));
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} min ago`;
-  const hours = Math.round(minutes / 60);
-  return hours < 48 ? `${hours} h ago` : `${Math.round(hours / 24)} days ago`;
+const lacksPrice = (item) => isRolled(item) && !item.price;
+
+/** How many `items` there are. A sum leaves out those without a price: never said to be the worth of all of them. */
+function counted(items) {
+  const known = items.filter((item) => item.price).length;
+  if (known && known < items.length) return `${known} of ${items.length} priced`;
+  return items.length === 1 ? "1 item" : `${items.length} items`;
 }
 
-/** Sum of the prices, in divine when it is worth one. */
-function total(items) {
-  const sum = (currency) => items.reduce((all, item) => all + (item.price?.[currency] ?? 0), 0);
-  const [divine, exalted] = [sum("divine"), sum("exalted")];
-  return divine >= 1 ? `${amount.format(divine)} divine` : exalted ? `${amount.format(exalted)} exalted` : null;
-}
-
-/** Creates the tab. `invoke` calls a Tauri command. */
-export function createStash(invoke, go) {
-  let sheet = null;
-  let items = [];
-  let build = null; // the live character; an item compared with another one is outdated
+/**
+ * Creates the page. `invoke` calls a Tauri command; `go(page, source)` opens another one, and
+ * `openKeys()` shows where keys are chosen.
+ */
+export function createStash(invoke, go, openKeys) {
+  let sheet = null; // null without a character: the stash does not need one
+  let items = null; // null until read
+  let tabs = [];
+  let readsTabs = false; // the app reads the stash of the game: until it says so, only the key fills the list
+  let problem = null; // why the list could not be read
+  let build = null; // the player's character; an item compared with another one is outdated
   let saving = false;
+  let priced = true; // the price search is on: rare items get a price when they are checked
+  let opened = null; // the tab the player chose; until then, the one seen last in the game
   let selected = null; // item id
+  let wanted = null; // id of an item another page asked for, until the list is read
   let filter = "";
-  let shown = false; // the tab has been opened: until then nothing is computed
+  let lines = LINES;
+  let shown = false; // the page has been opened: until then nothing is computed
   let checking = false;
+  let asking = null; // what the player is asked to confirm: ALL, or the id of a tab
+  let removable = null; // id of the tab that is open, when it is one of the game
   let loads = 0;
-  const failed = new Set(); // `id build` pairs PoB2 refused: not tried again for this build
+  let timer = null;
+  const refused = new Set(); // `id build` pairs PoB2 refused: not tried again for this build
+  const drawn = new Map(); // `kind id` -> { key, node }: what did not change keeps its node
+  const translations = new Map(); // English name -> the same in the language of the player
 
-  const root = el("div", "stash-tab");
   const toggle = el("input");
   toggle.type = "checkbox";
   toggle.addEventListener("change", () => act(() => invoke("set_stash_saving", { on: toggle.checked })));
-  const how = el("div", "tip");
-  const reprice = button("action", "Update prices", updatePrices);
-  const search = el("input", "text-input");
+  const keep = el("label", "stash-keep", toggle, el("span", "", "Keep what I check"));
+  // Where the price search is turned on: Price check, on the first item that lacks a price.
+  const rares = button("action", "Price rare items", () => go("market", { text: items.find(lacksPrice).text }));
+  const reprice = iconButton("refresh", "Update prices", updatePrices);
+  const clear = button("action quiet", "Empty the list…", () => ask(ALL));
+  const drop = button("action quiet", "Remove this tab…", () => ask(removable));
+  const search = el("input", "text-input stash-filter");
   search.type = "search";
-  search.placeholder = "Filter by name, base or mod";
-  search.setAttribute("aria-label", "Filter the list");
+  search.placeholder = "Filter";
+  search.setAttribute("aria-label", "Filter by name, base or mod");
   search.addEventListener("input", () => {
     filter = search.value.trim().toLowerCase();
+    lines = LINES;
     draw();
   });
-  const clearRow = el("div", "setting-row");
+  const worth = el("div", "stash-worth");
+  const tools = el("div", "row stash-tools", search, reprice);
+  const bar = el("section", "panel stash-bar", worth, tools);
+  const foot = el("div", "row stash-foot");
   const status = el("p", "status");
-  const summary = el("p", "stash-total");
-  const list = el("div", "stash-groups");
-  const detail = el("div");
+  const row = el("nav", "stash-tabs");
+  row.setAttribute("aria-label", "Stash");
+  const head = el("div", "stash-head");
+  const place = el("div", "stash-place");
+  const view = el("section", "panel stash-view", head, place);
+  const detail = el("div", "stash-detail");
+  const body = el("div", "cols stash-cols", view, detail);
   const searchText = createSearchText(invoke);
-  root.append(
-    how,
-    summary,
-    el("div", "setting-row", null, search, reprice, clearRow),
-    status,
-    el("div", "split", null, list, detail),
-    searchText.root,
-  );
+  const root = el("div", "stack");
+  followArrows(place);
 
   function say(text, kind = "") {
     status.textContent = text;
@@ -92,148 +108,361 @@ export function createStash(invoke, go) {
     await load();
   }
 
+  // --- What is known of an item ---
+
+  /** Same name and base as an item worn: that one, or a second copy of a unique. */
   function isWorn(item) {
-    if (item.rarity !== "rare" && item.rarity !== "unique") return false;
+    if (!sheet || item.place || (item.rarity !== "rare" && item.rarity !== "unique")) return false;
     return sheet.items.some((worn) => worn.name.includes(item.title) && (worn.base_name === item.base || worn.name.includes(item.base)));
   }
 
-  function groupOf(item) {
-    if (item.rarity === "other") return "currency";
-    if (isWorn(item)) return "worn";
-    if (item.kind === "upgrade") return "wear";
-    return item.price ? "sell" : "unpriced";
-  }
-
-  function visible() {
-    return filter ? items.filter((item) => item.text.toLowerCase().includes(filter) || item.title.toLowerCase().includes(filter)) : items;
-  }
-
-  function row(item, isSelected) {
-    const node = button(`slot-row stash-row ${item.rarity}${isSelected ? " selected" : ""}`, null, () => {
-      selected = item.id;
-      draw();
+  /** What to wear first, then the best prices, and last what is worn already. */
+  function inOrder(some) {
+    const known = some.map((item) => {
+      const worn = isWorn(item);
+      const better = !worn && item.kind === "upgrade";
+      return { item, worn, better, rank: better ? 0 : worn ? 2 : 1, gain: better ? (item.verdict?.gain ?? 0) : 0, worth: item.price?.exalted ?? -1 };
     });
-    const name = el("span", "stash-name", null, el("span", "slot-item", item.title));
-    if (item.base) name.append(" ", el("span", "slot-base", item.base));
-    node.append(picture([item.title, item.base], "thumb"), name, el("span", "stash-price", item.price?.headline ?? ""));
-    if (item.kind === "upgrade" && item.verdict) {
-      const { slot, damage_percent: damage, survival_percent: survival } = item.verdict;
-      node.append(el("span", "stash-effect", null, `replaces ${slot}`, el("span", "", null, "Damage ", change(damage)), el("span", "", null, "Survival ", change(survival))));
-    }
+    return known.sort((a, b) => a.rank - b.rank || b.gain - a.gain || b.worth - a.worth);
+  }
+
+  function matches(item) {
+    if (!filter) return true;
+    const names = [item.title, item.base, translations.get(item.title), translations.get(item.base), item.text];
+    return names.some((text) => text?.toLowerCase().includes(filter));
+  }
+
+  const gainOf = ({ verdict }) => (verdict ? [gain(verdict.damage_percent, verdict.survival_percent)] : []);
+
+  const nameOf = (tab) => {
+    const node = el("span", "stash-tab-name", tab.name || `Tab ${tabs.indexOf(tab) + 1}`);
+    if (tab.name) node.translate = false; // the player's own words
+    return node;
+  };
+
+  /** The node `make()` drew for `what`, made again only when `key` is not the one of last time. */
+  function kept(what, key, make) {
+    const known = drawn.get(what);
+    if (known?.key === key) return known.node;
+    const node = make();
+    drawn.set(what, { key, node });
     return node;
   }
 
-  function group({ title, hint }, entries, chosen) {
-    const node = el("section", "panel list-panel", null, el("h2", "panel-title", `${title} · ${entries.length}`));
-    if (hint) node.append(el("p", "muted small", hint));
-    node.append(el("div", "slot-list", null, ...entries.map((item) => row(item, item.id === chosen))));
+  function choose(id) {
+    selected = id;
+    draw();
+  }
+
+  /** The cell or the line of an item, with what changes from one drawing to the next. */
+  function marked(node, isSelected) {
+    node.classList.toggle("selected", isSelected);
+    node.setAttribute("aria-pressed", String(isSelected));
     return node;
   }
 
-  function detailPanel(item) {
-    const header = el("div", `item-header ${item.rarity}`, null, el("div", "item-name", item.title));
-    if (item.base) header.append(el("div", "item-base", item.base));
-    const parts = [header];
-    if (item.price) {
-      parts.push(el("p", "stash-value", item.price.headline), el("p", "muted small", `${item.price.detail} · checked ${ago(item.price.checked)}`));
-    } else {
-      parts.push(el("p", "muted", "No price yet."));
-    }
-    if (item.verdict) {
-      const { slot, damage_percent: damage, survival_percent: survival } = item.verdict;
-      parts.push(el("p", "", null, `In place of ${slot}: damage `, change(damage), ", survival ", change(survival)));
-    }
-    parts.push(...item.notes.map((text) => el("p", "muted small", text)));
-    const actions = el("div", "setting-row");
-    if (item.rarity === "magic" || item.rarity === "rare") {
-      actions.append(
-        button("action primary", "Find similar items", () =>
-          act(async () => {
-            await invoke("open_stash_search", { id: item.id });
-          }),
-        ),
-      );
-    }
-    if (item.rarity === "magic" || item.rarity === "rare") {
-      actions.append(button("action", "Price it", () => go("market", { text: item.text })), button("action", "Improve it", () => go("craft", { text: item.text })));
-    }
-    actions.append(button("action", "Remove from the list", () => act(() => invoke("remove_from_stash", { id: item.id }))));
-    // Same shape as an equipped item, so that the text is coloured the same way.
-    // The first block (class, rarity, name, base) is already in the header.
+  // --- The pieces of the page ---
+
+  function line({ item, worn, better }, tab) {
+    const node = button(`slot-row stash-row ${item.rarity}`, null, () => choose(item.id));
+    const name = el("span", `stash-name ${item.rarity}`, el("span", "slot-item", item.count > 1 ? `${item.title} × ${item.count}` : item.title));
+    const under = [item.base && el("span", "", item.base), tab && nameOf(tab)].filter(Boolean);
+    if (under.length === 2) under.splice(1, 0, el("span", "", "·"));
+    if (under.length) name.append(el("span", "slot-base stash-under", ...under));
+    const mark = el("span", "stash-mark");
+    if (better) mark.append(tip(el("span", "tag stash-better", icon("upgrade"), el("span", "", "Better")), "Better than what you wear"));
+    if (worn) mark.append(tip(el("span", "tag muted", "Worn"), "Same name and base as an item you wear. A second copy of a unique lands here too."));
+    const price = item.price ? el("span", "stash-price", ...money(item.price.headline)) : el("span", "stash-price muted small", "No price");
+    node.append(itemTile(pictured(item), item.rarity), name, mark, el("span", "stash-gain", ...gainOf(item)), price);
+    return node;
+  }
+
+  /** The block above the first line has the class, the rarity, the name and the base: shown already. */
+  function textOf(item) {
     const text = item.text
       .replaceAll("\r", "")
       .split(/^-+$/m)
       .slice(1)
       .map((block) => block.trim())
       .join("\n");
-    parts.push(actions, rawText({ raw: text, name: item.title, base_name: item.base ?? "", rarity: item.rarity }));
-    return el("section", "panel", null, ...parts);
+    // Same shape as an equipped item, so that the text is coloured the same way.
+    return rawText({ raw: text, name: item.title, base_name: item.base ?? "", rarity: item.rarity });
   }
 
-  function drawClear() {
-    if (!items.length) {
-      clearRow.replaceChildren();
+  function detailPanel(item, tab) {
+    const header = el("div", `item-header ${item.rarity}`, el("div", "item-name", item.count > 1 ? `${item.title} × ${item.count}` : item.title));
+    if (item.base) header.append(el("div", "item-base", item.base));
+    const { price, verdict } = item;
+    const parts = [header, price ? el("strong", "stash-value", ...money(price.headline)) : el("strong", "stash-value muted", "No price")];
+    if (price) parts.push(el("p", "muted small", `${price.detail} · ${ago(price.checked * 1000)}`));
+    if (verdict) parts.push(el("div", "row", el("span", "", `Against your ${verdict.slot}`), ...gainOf(item)));
+    parts.push(...(item.notes ?? []).map((text) => el("p", "muted small", text)));
+    const actions = el("div", "row stash-actions");
+    if (isRolled(item)) {
+      actions.append(
+        button("action primary", price ? "Find similar items" : "Price", () => go("market", { text: item.text })),
+        button("action", "Craft", () => go("craft", { text: item.text })),
+        iconButton("open", "Open on the trade site", () => act(() => invoke("open_stash_search", { id: item.id }))),
+      );
+    }
+    if (tab) {
+      const where = button("action quiet", null, () => open(tab.id, item.id));
+      where.append(icon("stash"), nameOf(tab));
+      actions.append(where);
+    }
+    actions.append(iconButton("trash", "Remove from the list", () => act(() => invoke("remove_from_stash", { id: item.id })), "stash-remove"));
+    parts.push(actions, textOf(item));
+    return el("section", "panel", ...parts);
+  }
+
+  /** What everything is worth, or what the filter found. */
+  function drawBar(found) {
+    const sum = worthOf(found);
+    const parts = [el("span", "muted small", filter ? counted(found) : "Total")];
+    if (sum) parts.push(el("strong", "stash-value", ...money(inWords(sum))));
+    const about = filter ? [] : [el("span", "", counted(found))];
+    if (sum) about.push(...(about.length ? ["·"] : []), note(el("span", "", "asking prices"), "Asking prices, not sales."));
+    parts.push(el("span", "row muted small", ...about));
+    if (!priced && items.some(lacksPrice)) parts.push(rares);
+    renew(worth, ...parts);
+  }
+
+  /** Asks before taking `what` out of the list: everything, or a tab. */
+  function ask(what) {
+    asking = what;
+    draw();
+    foot.querySelector(".stash-sure button")?.focus();
+  }
+
+  /** `tab`: the one that is open, when it is one of the game. */
+  function drawFoot(tab) {
+    if (asking === null || (asking !== ALL && asking !== tab?.id)) {
+      const ends = kept("ends", "", () => el("div", "row stash-ends"));
+      removable = tab?.id ?? null;
+      swap(ends, ...(tab ? [drop] : []), ...(items.length ? [clear] : []));
+      swap(foot, keep, ...(items.length ? [keyCap("check")] : []), ...(ends.childElementCount ? [ends] : []));
       return;
     }
-    clearRow.replaceChildren(
-      button("action", "Empty the list…", () => {
-        clearRow.replaceChildren(
-          el("span", "gap", `Remove all ${items.length} items from the list?`),
-          button("action", "Remove all", () => act(() => invoke("remove_from_stash", {}))),
-          button("action", "Cancel", drawClear),
-        );
-      }),
+    const all = asking === ALL;
+    const cancel = button("action", "Cancel", () => {
+      asking = null;
+      draw();
+      (all ? clear : drop).focus();
+    });
+    const sure = button("action", all ? "Remove all" : "Remove", () => {
+      asking = null;
+      act(() => (all ? invoke("remove_from_stash", {}) : invoke("remove_stash_tab", { id: tab.id })));
+    });
+    const question = all ? `Remove all ${items.length} items from the list?` : "Remove this tab and its items from the list?";
+    renew(foot, el("div", "row stash-sure", el("span", "gap", question), cancel, sure));
+  }
+
+  /** Opens the tab `id`, on the item `item` when there is one. */
+  function open(id, item = null) {
+    opened = id;
+    asking = null;
+    selected = item;
+    lines = LINES;
+    draw();
+    if (item) place.querySelector(".selected")?.scrollIntoView({ block: "nearest" });
+  }
+
+  /** The tab to show: the one chosen, else the one the mouse was in last, else everything. */
+  function current(held) {
+    if (opened === ALL || held.has(opened)) return opened;
+    const seen = tabs.filter((tab) => tab.read).sort((a, b) => b.read - a.read)[0];
+    return seen?.id ?? tabs[0]?.id ?? ALL;
+  }
+
+  function drawTabs(held, id) {
+    const entries = tabs.map((tab) => ({ id: tab.id, name: nameOf(tab) }));
+    if (held.has(NOWHERE)) entries.push({ id: NOWHERE, name: el("span", "", "Place unknown") });
+    const all = { id: ALL, name: el("span", "", "All"), items: items.filter(matches) };
+    renew(
+      row,
+      ...[all, ...entries.map((entry) => ({ ...entry, items: held.get(entry.id).filter(matches) }))].map((entry) =>
+        tabEntry(entry, entry.id === id, Boolean(filter), () => open(entry.id)),
+      ),
     );
+  }
+
+  function drawHead(tab, found) {
+    const parts = [el("h2", "", nameOf(tab)), el("span", "muted small", counted(found))];
+    if (tab.read) parts.push(el("span", "muted small", `Seen ${ago(tab.read * 1000)}`));
+    if (tab.unknown?.length) parts.push(el("span", "small stash-left", `Not read yet: ${tab.unknown.length}`));
+    const sum = worthOf(found);
+    if (sum) parts.push(el("strong", "stash-price", ...money(inWords(sum))));
+    swap(head, ...parts);
+  }
+
+  /** The open tab, every item at its place; those the filter leaves out stay, faded. */
+  function drawGrid(tab, held, chosen) {
+    const nodes = held.map((entry) => {
+      const { item, better } = entry;
+      const key = JSON.stringify([item.title, item.base, item.rarity, item.count, item.price, better]);
+      const node = marked(kept(`cell ${item.id}`, key, () => cell(item, better, () => choose(item.id))), item === chosen);
+      node.classList.toggle("off", !matches(item));
+      return { item, node };
+    });
+    const { placed, loose } = layOut(tab, nodes);
+    const parts = [];
+    if (tab.columns && tab.rows) {
+      const grid = kept(`grid ${tab.id}`, `${tab.columns} ${tab.rows}`, () => frame(tab));
+      grid.classList.toggle("filtered", Boolean(filter));
+      swap(grid, ...kept(`unread ${tab.id}`, JSON.stringify(tab.unknown), () => unread(tab)), ...placed);
+      parts.push(grid);
+    }
+    if (loose.length) {
+      const tiles = kept(`tiles ${tab.id}`, "", () => el("div", "stash-tiles"));
+      swap(tiles, ...loose);
+      parts.push(tiles);
+    }
+    swap(place, ...parts);
+    reach(place, nodes.find(({ item }) => item === chosen)?.node);
+  }
+
+  function drawList(order, chosen) {
+    const tabOf = (item) => tabs.find((tab) => tab.id === item.place?.tab);
+    const nodes = order.slice(0, lines).map((entry) => {
+      const { item, worn, better } = entry;
+      const key = JSON.stringify([item, worn, better, tabOf(item)?.name]);
+      return marked(kept(`line ${item.id}`, key, () => line(entry, tabOf(item))), item === chosen);
+    });
+    if (order.length > lines) {
+      nodes.push(button("action stash-more", "Show more", () => {
+        lines += LINES;
+        draw();
+      }));
+    }
+    swap(head);
+    const list = kept("list", "", () => el("div", "stash-list"));
+    swap(list, ...(nodes.length ? nodes : [empty("search", "No item matches this filter.")]));
+    swap(place, list);
+  }
+
+  /** Nothing in the list: the one thing to do next. */
+  function howToFill() {
+    const press = (action) => (hasKey(action) ? keyCap(action) : button("action primary", "Choose the key", openKeys));
+    if (readsTabs) return empty("stash", "In the game, press this key and move the mouse over your stash", press("prices"));
+    if (saving) return empty("stash", "In game: hover an item, press", press("check"));
+    return empty("stash", "Keep the items you check in game", button("action primary", "Turn on", () => act(() => invoke("set_stash_saving", { on: true }))));
   }
 
   function draw() {
-    toggle.checked = saving;
-    how.replaceChildren(
-      el("label", "loot-tick", toggle, el("span", "", "Keep here every item I check in the game")),
-      el("div", "muted small", el("span", "", "In the game, hover an item and press"), " ", keyCap("check"), el("span", "", saving ? ": it is added to this list." : ": nothing is kept while the box is empty.")),
-      el("div", "muted small", el("span", "", "To see the prices of a whole stash tab at once, open it in the game and press"), " ", keyCap("prices")),
-    );
-    reprice.disabled = !items.length;
-    if (!items.length) {
-      summary.textContent = "";
-      list.replaceChildren(el("div", "empty", "Your list is empty. Tick the box above, then check items of your stash in the game, one press per item. The list stays on this computer; nothing in the game is touched."));
-      detail.replaceChildren();
+    if (!items) {
+      const again = button("action", "Try again", () => {
+        problem = null;
+        draw();
+        load();
+      });
+      swap(root, el("section", "panel", problem ? failed(problem, again) : loading("Reading your list…")));
       return;
     }
-    const entries = visible();
-    const grouped = new Map(GROUPS.map((entry) => [entry.id, []]));
-    for (const item of entries) grouped.get(groupOf(item)).push(item);
-    const worth = (item) => item.price?.exalted ?? 0;
-    const gain = (item) => item.verdict?.gain ?? 0;
-    for (const [id, group] of grouped) {
-      group.sort((a, b) => (id === "wear" ? gain(b) - gain(a) : worth(b) - worth(a)));
+    toggle.checked = saving;
+    if (!items.length && !tabs.length) {
+      asking = null;
+      if (readsTabs || saving) drawFoot();
+      else swap(foot); // the button above turns the same thing on
+      swap(root, el("section", "panel", howToFill()), status, ...below());
+      return;
     }
-    const toSell = total(grouped.get("sell"));
-    summary.textContent = toSell ? `To sell: about ${toSell} in asking prices` : "";
-    const order = GROUPS.flatMap(({ id }) => grouped.get(id));
-    const chosen = order.find((item) => item.id === selected) ?? order[0];
-    list.replaceChildren(...GROUPS.filter(({ id }) => grouped.get(id).length).map((entry) => group(entry, grouped.get(entry.id), chosen?.id)));
-    if (!entries.length) list.replaceChildren(el("div", "empty", "No item matches this filter."));
-    detail.replaceChildren(...(chosen ? [detailPanel(chosen)] : []));
+    if (wanted) {
+      const item = items.find((one) => one.id === wanted);
+      wanted = null;
+      search.value = filter = "";
+      if (item) return open(tabs.find((one) => one.id === item.place?.tab)?.id ?? ALL, item.id);
+    }
+    const held = sortOut(items, tabs);
+    const id = current(held);
+    const tab = tabs.find((one) => one.id === id);
+    const inside = id === ALL ? items : held.get(id);
+    const order = inOrder(inside.filter(matches));
+    // What the detail shows first is what matters most in the tab.
+    const chosen = inside.find((item) => item.id === selected) ?? order[0]?.item;
+    drawBar(items.filter(matches));
+    drawFoot(tab);
+    if (tabs.length) drawTabs(held, id);
+    if (tab) {
+      drawHead(tab, inside.filter(matches));
+      drawGrid(tab, inOrder(inside), chosen);
+    } else drawList(order, chosen);
+    if (chosen) {
+      const from = tab ? null : tabs.find((one) => one.id === chosen.place?.tab);
+      const { price } = chosen;
+      const key = JSON.stringify([chosen, from?.name, price && ago(price.checked * 1000)]);
+      swap(detail, kept("detail", key, () => detailPanel(chosen, from)));
+    } else swap(detail);
+    swap(root, bar, status, ...(tabs.length ? [row] : []), body, ...below());
+    forget();
+  }
+
+  /** What serves now and then. The words for the search box are chosen for a character. */
+  const below = () => [...(sheet ? [searchText.root] : []), foot];
+
+  /** Drops the nodes of the items that are gone. */
+  function forget() {
+    const ids = new Set(items.map((item) => item.id));
+    for (const what of drawn.keys()) {
+      const [, kind, id] = /^(cell|line) (.*)$/s.exec(what) ?? [];
+      if (kind && !ids.has(id)) drawn.delete(what);
+    }
+  }
+
+  // --- Reading ---
+
+  async function readOption() {
+    try {
+      priced = (await invoke("get_price_settings")).trade_search;
+    } catch (error) {
+      console.error("cannot read the price settings", error);
+    }
+  }
+
+  /** The names in the language of the player, so that the filter finds what the page shows. */
+  async function readNames() {
+    const language = document.documentElement.lang;
+    if (language === "en") return;
+    const texts = [...new Set(items.flatMap((item) => [item.title, item.base]))].filter((text) => text && !translations.has(text)).slice(0, 2000);
+    if (!texts.length) return;
+    try {
+      const said = await invoke("translate_game_texts", { language, texts });
+      texts.forEach((text, index) => translations.set(text, said[index]));
+      if (filter) draw();
+    } catch (error) {
+      console.error("cannot translate the names of the list", error);
+    }
+  }
+
+  /** Takes an answer of `get_stash`. */
+  function take(fresh) {
+    items = fresh.items;
+    tabs = fresh.tabs ?? [];
+    readsTabs = Array.isArray(fresh.tabs);
+    saving = fresh.saving;
   }
 
   async function load() {
-    const current = ++loads;
+    const request = ++loads;
     try {
       const fresh = await invoke("get_stash");
-      if (current !== loads) return;
-      ({ items, saving } = fresh);
+      if (request !== loads) return;
+      take(fresh);
+      problem = null;
     } catch (error) {
-      if (current === loads) say(String(error).slice(0, 200), "error");
+      if (request !== loads) return;
+      if (items) say(String(error).slice(0, 200), "error");
+      else problem = String(error);
+      draw();
       return;
     }
-    drawClear();
     draw();
     if (!items.length) return;
+    readNames();
+    if (!sheet) return; // nothing to compare with
     // The engine may be busy for a while: the list does not wait for it.
     try {
       const against = await invoke("get_build_id");
-      if (current !== loads) return;
+      if (request !== loads) return;
       build = against;
     } catch (error) {
       console.error("cannot tell the character the list is compared with", error);
@@ -247,10 +476,11 @@ export function createStash(invoke, go) {
     if (checking || !build) return;
     checking = true;
     let done = 0;
-    const next = () => items.find((item) => item.rarity !== "other" && item.build !== build && !failed.has(`${item.id} ${build}`));
-    for (let item = next(); item; item = next()) {
-      const left = items.filter((entry) => entry.rarity !== "other" && entry.build !== build).length;
-      say(`Comparing with your current character… ${left} left`);
+    let read = performance.now();
+    const outdated = () => items.filter((item) => item.rarity !== "other" && item.build !== build && !refused.has(`${item.id} ${build}`));
+    for (let left = outdated(); left.length; left = outdated()) {
+      const [item] = left;
+      say(`Comparing with your current character… ${left.length} left`);
       const against = build;
       try {
         await invoke("recheck_stash_item", { id: item.id });
@@ -258,14 +488,16 @@ export function createStash(invoke, go) {
         console.error("cannot compare", item.title, error);
       }
       // Marked even after a success: a build that changes meanwhile has another number.
-      failed.add(`${item.id} ${against}`);
+      refused.add(`${item.id} ${against}`);
       done += 1;
+      if (left.length > 1 && performance.now() - read < FRESH_MS) continue;
       try {
-        ({ items, saving } = await invoke("get_stash"));
+        take(await invoke("get_stash"));
         build = await invoke("get_build_id");
       } catch {
         break;
       }
+      read = performance.now();
       draw();
     }
     if (done) say("");
@@ -274,7 +506,14 @@ export function createStash(invoke, go) {
 
   async function updatePrices() {
     reprice.disabled = true;
-    const ids = items.map((item) => item.id);
+    try {
+      await askPrices(items.map((item) => item.id));
+    } finally {
+      reprice.disabled = false;
+    }
+  }
+
+  async function askPrices(ids) {
     let skipped = 0;
     let failures = 0;
     let inARow = 0;
@@ -302,19 +541,31 @@ export function createStash(invoke, go) {
   }
 
   return {
-    /** The tab, compared with the live `sheet`. */
+    /** The page; its items are compared with the player's `live` sheet, when there is one. */
     show(live) {
+      const before = priced;
+      readOption().then(() => priced !== before && items && draw()); // it may have changed since
       if (live !== sheet || !shown) {
         sheet = live;
-        searchText.show(live);
+        if (live) searchText.show(live);
         shown = true;
+        draw();
         load();
       }
       return root;
     },
-    /** The list changed in the background (an item was checked in game). */
+    /** Shows the item `id` in its tab. */
+    work({ id }) {
+      wanted = id;
+      draw();
+    },
+    /** The list changed in the background: the mouse went over an item, or one was checked. */
     changed() {
-      if (shown) load();
+      if (!shown || timer) return;
+      timer = setTimeout(() => {
+        timer = null;
+        load();
+      }, GATHER_MS);
     },
   };
 }

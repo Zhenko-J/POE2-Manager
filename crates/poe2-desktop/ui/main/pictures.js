@@ -67,11 +67,6 @@ export function itemNames(item) {
   return item.rarity === "unique" ? [item.name.split(",")[0].trim(), item.base_name] : [item.base_name];
 }
 
-/** The small picture of a worn item, for lists. */
-export function thumb(item) {
-  return picture(item ? itemNames(item) : [], "thumb");
-}
-
 // ---------------------------------------------------------------------------- tree
 
 const treeArt = new Map(); // `version name` -> ImageBitmap, or null when PoB2 has none

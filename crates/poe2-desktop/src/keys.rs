@@ -40,7 +40,7 @@ pub enum Action {
     Check,
     /// Shows the prices of what is on the screen.
     Prices,
-    /// Reads the battle on the screen.
+    /// Starts and stops the army mode.
     Army,
     /// Goes to the hideout.
     Hideout,
@@ -502,10 +502,7 @@ pub async fn set_key(
     tauri::async_runtime::spawn_blocking(move || {
         keys.change(&app, &store, action, key)?;
         crate::screen::keys_changed(&app);
-        // Whoever chooses this key wants it: its pictures are ready for the first press.
-        if action == Action::Army && store.keys().get(action).is_some() {
-            crate::army::keys_changed(&app);
-        }
+        crate::army_overlay::keys_changed(&app);
         Ok(keys.view(&store.keys()))
     })
     .await

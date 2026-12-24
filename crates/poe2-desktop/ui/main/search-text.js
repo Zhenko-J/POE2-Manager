@@ -2,7 +2,8 @@
 // to avoid, or takes the ones PoB2 finds useful for a slot, and pastes the text in the game.
 // Nothing is sent to the game by the app.
 
-import { button, el } from "./dom.js";
+import { button, el, field, fold, help, iconButton, segments, swap } from "./dom.js";
+import { keyCap } from "./keys.js";
 import { LANGUAGES, closest } from "./language.js";
 
 /** The game has no Arabic, and its client of mainland China is another program. */
@@ -17,7 +18,7 @@ function option(value, label) {
   return node;
 }
 
-/** Creates the panel. `invoke` calls a Tauri command. */
+/** Creates the panel, closed. `invoke` calls a Tauri command. */
 export function createSearchText(invoke) {
   let mods = []; // { text (English), shown, min, avoid }
   let all = false;
@@ -25,11 +26,9 @@ export function createSearchText(invoke) {
   let finds = 0;
   let timer = null;
 
-  const root = el("details", "panel search-text");
   const slots = el("select", "action");
-  slots.id = "search-slot";
+  slots.setAttribute("aria-label", "Slot");
   const game = el("select", "action");
-  game.id = "search-language";
   game.translate = false; // each language in its own words
   game.append(...GAME_LANGUAGES.map(([code, name]) => option(code, name)));
   game.addEventListener("change", () => {
@@ -39,15 +38,15 @@ export function createSearchText(invoke) {
   });
   const words = el("input", "text-input");
   words.type = "search";
-  words.placeholder = "Words of a mod, as your game writes it";
-  words.setAttribute("aria-label", "Find a mod");
+  words.placeholder = "Find a mod";
+  words.setAttribute("aria-label", "Words of a mod, as your game writes it");
   words.addEventListener("input", () => {
     clearTimeout(timer);
     timer = setTimeout(find, TYPING_MS);
   });
   const found = el("div", "search-found");
   const list = el("div", "search-mods");
-  const how = el("div", "switcher");
+  const how = el("div");
   const output = el("textarea", "text-input search-output");
   output.readOnly = true;
   output.rows = 2;
@@ -66,24 +65,20 @@ export function createSearchText(invoke) {
     }
   });
   const take = button("action", "Add what helps this slot", takeSlot);
-  const label = (text, node) => {
-    const said = el("label", "muted", text);
-    said.htmlFor = node.id;
-    return said;
-  };
-  root.append(
-    el("summary", "panel-title", "Find items in your game's stash"),
-    el("p", "muted", "Choose mods, copy the text, and paste it in the search box of your stash or of a merchant: the game lights up the items that match."),
-    el("div", "setting-row", null, label("Language of your game", game), game),
-    el("div", "setting-row", null, label("Slot", slots), slots, take),
-    el("div", "setting-row", null, words),
-    found,
-    list,
-    how,
-    output,
-    el("div", "setting-row", null, copy, length),
-    status,
+  const result = el("div", "stack", how, el("div", "search-result", output, copy, length));
+  const root = fold(
+    "Find items in your game's stash",
+    el(
+      "div", "stack",
+      el("div", "row", words, slots, take, help("Choose mods, copy the text, and paste it in the search box of your stash or of a merchant: the game lights up the items that match.")),
+      found,
+      list,
+      result,
+      status,
+      el("div", "row search-foot", field("Language of your game", game), el("div", "row muted", el("span", "", "Prices of a whole stash tab"), keyCap("prices"))),
+    ),
   );
+  root.classList.add("panel", "search-text");
   root.addEventListener("toggle", () => write(), { once: true });
 
   function say(text, kind = "") {
@@ -121,10 +116,11 @@ export function createSearchText(invoke) {
     if (current !== finds) return;
     found.replaceChildren(
       ...lines.map(({ shown, english }) => {
-        const node = button("choice", shown, () => {
+        const node = button("action", shown, () => {
           words.value = "";
           found.replaceChildren();
           add([english]);
+          words.focus();
         });
         node.translate = false;
         return node;
@@ -134,10 +130,11 @@ export function createSearchText(invoke) {
   }
 
   function row(mod) {
-    const name = el("div", "search-mod-name", el("div", "raw-line", mod.shown ?? mod.text));
-    if (mod.shown) name.firstChild.translate = false;
+    const line = el("div", "raw-line mod", mod.shown ?? mod.text);
+    const name = el("div", "search-mod-name", line);
+    if (mod.shown) line.translate = false;
     else name.append(el("div", "gap small", "Your game has no such line: left out."));
-    const min = el("input", "text-input budget");
+    const min = el("input", "text-input");
     min.type = "number";
     min.min = "0";
     min.max = "99999";
@@ -148,26 +145,28 @@ export function createSearchText(invoke) {
       mod.min = Math.min(99999, Math.max(0, Math.round(Number(min.value)))) || null;
       write();
     });
-    const pick = (avoid, text) => button(mod.avoid === avoid ? "choice active" : "choice", text, () => {
+    const sides = [{ id: false, label: "Want" }, { id: true, label: "Avoid" }];
+    const side = segments("Want", sides, mod.avoid, (avoid) => {
       mod.avoid = avoid;
       write();
     });
-    const remove = button("action", "Remove", () => {
+    const remove = iconButton("close", "Remove", () => {
       mods = mods.filter((other) => other !== mod);
       write();
     });
-    return el("div", "search-mod", null, el("div", "switcher", null, pick(false, "Want"), pick(true, "Avoid")), name, el("span", "muted", "at least"), min, remove);
+    return el("div", "search-mod", side, name, el("span", "muted small", "at least"), min, remove);
   }
 
   function draw() {
     list.replaceChildren(...mods.map(row));
-    const pick = (value, text) => button(all === value ? "choice active" : "choice", text, () => {
+    const several = mods.filter((mod) => !mod.avoid).length > 1;
+    const options = [{ id: false, label: "Any wanted mod" }, { id: true, label: "All of them" }];
+    const pick = (value) => {
       all = value;
       write();
-    });
-    const several = mods.filter((mod) => !mod.avoid).length > 1;
-    how.hidden = !several;
-    how.replaceChildren(...(several ? [pick(false, "Any wanted mod"), pick(true, "All of them")] : []));
+    };
+    swap(how, ...(several ? [segments("Any wanted mod", options, all, pick)] : []));
+    result.hidden = !mods.length;
     copy.disabled = !output.value;
   }
 
@@ -192,6 +191,7 @@ export function createSearchText(invoke) {
     if (current === writes) draw();
   }
 
+  draw();
   invoke("get_language")
     .catch(() => null)
     .then((code) => {
@@ -201,7 +201,7 @@ export function createSearchText(invoke) {
 
   return {
     root,
-    /** Offers the slots of the live `sheet`. */
+    /** Offers the slots of the player's `sheet`. */
     show(sheet) {
       const before = slots.value;
       slots.replaceChildren(...sheet.grid_slots.map((slot) => option(slot, slot)));

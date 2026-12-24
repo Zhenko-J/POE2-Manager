@@ -1,11 +1,11 @@
 // "Keys in the game" section of the Settings tab: what each key does, and how to change it.
 
-import { button, el } from "./dom.js";
+import { button, el, help } from "./dom.js";
 
 const ACTIONS = {
   check: ["Check an item", "The item under the cursor. Press again to open its search on the trade site."],
   prices: ["Prices on the screen", "Your stash and your inventory, and what you hover goes in your stash list. Press again to stop. The first time takes a minute or two."],
-  army: ["Read a battle", "Fills in the Army page."],
+  army: ["Army mode", "Over the game: move the mouse over the troops. Press again to stop."],
   hideout: ["Go to your hideout", "Writes /hideout in the chat."],
 };
 // Windows' number of the key: `code` names its place, which is not what is printed on it.
@@ -67,7 +67,7 @@ export function keysSection(invoke, onKeys) {
         pick.classList.toggle("waiting", waiting === action);
         pick.setAttribute("aria-label", `Key for: ${title}`);
         const other = usual ? button("action quiet", "Remove", () => choose(action, "")) : button("action quiet", "Usual key", () => choose(action, null));
-        const text = el("div", "key-text", el("div", "key-title", title), el("div", "muted small", about));
+        const text = el("div", "key-text", el("div", "key-title row", el("span", "", title), help(about)));
         if (problem) text.append(el("div", "status small error", problem));
         if (action === "prices" && label) text.append(ready);
         return el("div", "key-row", text, el("div", "key-buttons", pick, other));
@@ -103,15 +103,7 @@ export function keysSection(invoke, onKeys) {
   window.__TAURI__.event.listen("screen-prices-state", ({ payload }) => showReady(payload));
   window.__TAURI__.event.listen("keys-updated", ({ payload }) => show(payload));
   invoke("get_screen_state").then(showReady).catch((error) => console.error("cannot read the state of the prices", error));
-  const node = el(
-    "section",
-    "panel",
-    null,
-    el("h2", "panel-title", "Keys in the game"),
-    el("p", "muted", "Click a key to change it."),
-    rows,
-    status,
-  );
+  const node = el("section", "panel", el("h2", "panel-title", "Keys in the game"), rows, status);
   return {
     node,
     async read() {

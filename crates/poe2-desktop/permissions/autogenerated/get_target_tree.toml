@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-get-target-tree"
+description = "Enables the get_target_tree command without any pre-configured scope."
+commands.allow = ["get_target_tree"]
+
+[[permission]]
+identifier = "deny-get-target-tree"
+description = "Denies the get_target_tree command without any pre-configured scope."
+commands.deny = ["get_target_tree"]
