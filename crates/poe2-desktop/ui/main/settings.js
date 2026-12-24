@@ -1,124 +1,95 @@
-// Settings tab: where the live character comes from (the game's .build file or the PoB2
-// builds folder), the attribute rule for attribute passives, the target build and the prices.
+// Settings tab: language, keys, the attribute rule for attribute passives, prices, pictures, AI
+// and installation. The builds themselves are chosen on their own page (builds.js).
 // The panel is built once and re-attached on each visit, so what was typed is kept.
 
 import { aiSection } from "./ai-setting.js";
-import { button, el } from "./dom.js";
+import { el, fold, option } from "./dom.js";
 import { keysSection } from "./keys-setting.js";
 import { languageSection } from "./language-setting.js";
-import { setupLiveSourceBar } from "./live.js";
 import { pictureSection } from "./picture-setting.js";
 import { pricesSection } from "./prices.js";
-import { setupTargetBar } from "./target.js";
 
-function field(id, label, ...controls) {
-  const input = el("label", "setting-label", label);
-  input.htmlFor = id;
-  return el("div", "setting-row", null, input, ...controls);
-}
+const ATTRIBUTES = [["auto", "Auto"], ["str", "Strength"], ["dex", "Dexterity"], ["int", "Intelligence"]];
 
-function textInput(id, placeholder) {
-  const input = el("input", "text-input");
-  Object.assign(input, { id, type: "text", autocomplete: "off", spellcheck: false, placeholder });
-  return input;
-}
-
-function liveSection() {
-  const select = el("select", "action");
-  select.id = "live-attribute";
+/** Which attribute the attribute passives of the game's `.build` file give: the file does not say. */
+function attributeSection(invoke) {
+  const select = el("select", "action", null, ...ATTRIBUTES.map(([value, label]) => Object.assign(el("option", "", label), { value })));
   select.title = "Auto: the target build's choice where it has the node, else the class's main attribute";
-  for (const [value, label] of [["auto", "Auto"], ["str", "Strength"], ["dex", "Dexterity"], ["int", "Intelligence"]]) {
-    const option = el("option", "", label);
-    option.value = value;
-    select.append(option);
-  }
-  const useFile = button("action", "Use file");
-  useFile.id = "live-use-file";
-  const usePob2 = button("action", "Use PoB2 folder");
-  usePob2.id = "live-use-pob2";
   const status = el("span", "status");
-  status.id = "live-status";
-  return el(
-    "section",
-    "panel",
-    null,
-    el("h2", "panel-title", "Where your character comes from"),
-    el("p", "muted small", "From the .build file the game writes or, with the field empty, from the build you last saved in Path of Building 2."),
-    field("live-input", "The game's .build file", textInput("live-input", "Path of the game's .build file (empty: PoB2 builds folder)")),
-    el("div", "setting-row", null, useFile, usePob2, status),
-    field("live-attribute", "Attribute passives", select),
-    el("p", "muted small", "The game's file does not say which attribute each attribute passive gives."),
-  );
+  let saved = null; // the choice the app holds; null: not known yet
+  let touched = false; // a late answer must not undo what the player just chose
+
+  function say(text, kind = "") {
+    status.textContent = text;
+    status.className = `status ${kind}`.trim();
+  }
+
+  function show(source, { initial = false } = {}) {
+    if (!source || (initial && touched)) return;
+    saved = source.attribute_choice ?? "auto";
+    select.value = saved;
+  }
+
+  select.addEventListener("change", async () => {
+    touched = true;
+    select.disabled = true;
+    say("Recomputing…");
+    try {
+      // The app then emits "sheet-updated": the rest of the window follows by itself.
+      const { source, warning } = await invoke("set_attribute_choice", { choice: select.value });
+      show(source);
+      say(warning ?? "", "warn");
+    } catch (error) {
+      select.value = saved ?? "auto";
+      say(String(error).split("\n")[0].slice(0, 200), "error");
+    }
+    select.disabled = false;
+  });
+
+  const row = option("Attribute passives", select, "The game's file does not say which attribute each attribute passive gives.");
+  return { node: el("section", "", row, status), show };
 }
 
-/** The build to follow: its name and, on a click once there is one, the field for another. */
-function targetSection() {
-  const load = button("action", "Load");
-  load.id = "target-load";
-  const clear = button("action", "Clear");
-  clear.id = "target-clear";
-  const status = el("span", "status");
-  status.id = "target-status";
-  const form = el(
-    "div",
-    "target-form",
-    el("p", "muted small", "Paste a PoB2 code or a link from pobb.in or poe.ninja (poe.ninja/poe2/pob/…). A link is downloaded only when you click Load."),
-    el("p", "muted small", "Mobalytics: export the build there and paste the path of the .build file. Maxroll, poe.ninja characters: copy the PoB2 code there and paste it here."),
-    field("target-input", "Target build", textInput("target-input", "PoB2 code, build link or .build file path")),
-    el("div", "setting-row", null, load, clear),
+/** The end of the page: the version, and whose game and pictures these are (ADR-0007). */
+function about(invoke) {
+  const version = el("p");
+  invoke("get_setup")
+    .then((setup) => { version.textContent = `Version ${setup.version}${setup.updates ? "" : " · built from the sources, it does not update itself"}`; })
+    .catch((error) => console.error("cannot read the version", error));
+  return el(
+    "footer",
+    "settings-about muted small",
+    version,
+    el("p", "", "All pictures belong to Grinding Gear Games."),
+    el("p", "", "Not affiliated with or endorsed by Grinding Gear Games."),
   );
-  const another = button("action", "Follow another build", () => open(form.hidden));
-  function open(on) {
-    form.hidden = !on;
-    another.setAttribute("aria-expanded", String(on));
-    if (on) form.querySelector("#target-input").focus();
-  }
-  const name = el("span", "target-name");
-  let shown = null;
-  return {
-    node: el("section", "panel target-box", el("div", "setting-row", el("h2", "panel-title", "The build you follow"), name, another), form, status),
-    open,
-    /** `build`: its name, null when there is none. The field stays while a build is refused. */
-    show(build) {
-      name.textContent = build ?? "none yet";
-      another.hidden = !build;
-      if (build !== shown || !build) form.hidden = Boolean(build);
-      shown = build;
-    },
-  };
 }
 
 /**
- * Builds the settings, and `targetNode`, shown by the "Follow a build" page. `onTargetChange()`
- * runs after the target was set or cleared, `onAiChange(settings)` with the AI settings now saved,
- * `onKeys(keys)` with the keys in use. `installation`: the section made by setup.js.
+ * Builds the settings. `onAiChange(settings)` runs with the AI settings now saved, `onKeys(keys)`
+ * with the keys in use. `installation`: the section made by setup.js.
  */
-export function createSettings(invoke, { installation, onTargetChange, onAiChange, onKeys }) {
+export function createSettings(invoke, { installation, onAiChange, onKeys }) {
   const keys = keysSection(invoke, onKeys);
   const prices = pricesSection(invoke);
-  const parts = { language: languageSection(invoke), keys: keys.node, live: liveSection(), prices: prices.node, pictures: pictureSection(invoke), ai: aiSection(invoke, onAiChange), installation };
-  const target = targetSection();
-  const node = el("div", "settings-tab", null, ...Object.values(parts));
-  // The engine reloads the live character after a source change and emits "sheet-updated",
-  // so the live bar only needs to show the source it is now on.
-  const showLive = setupLiveSourceBar(node, invoke, async () => {});
-  const showTargetBar = setupTargetBar(target.node, invoke, onTargetChange);
+  const attribute = attributeSection(invoke);
+  const parts = { language: languageSection(invoke), keys: keys.node, prices: prices.node, pictures: pictureSection(invoke), ai: aiSection(invoke, onAiChange), attribute: attribute.node, installation };
+  const advanced = fold("Advanced", prices.league, parts.pictures, parts.ai, parts.attribute, parts.installation);
+  advanced.classList.add("panel", "settings-advanced");
   return {
-    node,
-    showLive,
+    node: el("div", "settings-tab", null, parts.language, parts.keys, parts.prices, advanced, about(invoke)),
+    /** Shows the choice held in the answer of `get_live_source`. */
+    showLive: attribute.show,
     readKeys: keys.read,
     readPrices: prices.read,
-    targetNode: target.node,
-    /** Shows the field for another build. */
-    openTarget: () => target.open(true),
-    /** `name`: what the build is, once it is loaded. */
-    showTarget(source, error, name) {
-      showTargetBar(source, error);
-      target.show(name || null);
-    },
-    /** Brings a section into view: a name of `parts`. */
+    /** Brings a section into view, ready for the keyboard: a name of `parts`. */
     reveal(section) {
-      parts[section]?.scrollIntoView({ block: "start" });
+      const part = parts[section];
+      if (!part) return;
+      const closed = part.closest("details");
+      if (closed) closed.open = true;
+      part.scrollIntoView({ block: "start" });
+      part.querySelector("select, input, .action")?.focus({ preventScroll: true });
     },
   };
 }

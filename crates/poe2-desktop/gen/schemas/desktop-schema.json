@@ -207,6 +207,12 @@
           "markdownDescription": "Enables the find_loot_names command without any pre-configured scope."
         },
         {
+          "description": "Enables the fit_card command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-fit-card",
+          "markdownDescription": "Enables the fit_card command without any pre-configured scope."
+        },
+        {
           "description": "Enables the fit_guide_panel command without any pre-configured scope.",
           "type": "string",
           "const": "allow-fit-guide-panel",
@@ -241,6 +247,12 @@
           "type": "string",
           "const": "allow-get-army-book",
           "markdownDescription": "Enables the get_army_book command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the get_army_overlay command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-get-army-overlay",
+          "markdownDescription": "Enables the get_army_overlay command without any pre-configured scope."
         },
         {
           "description": "Enables the get_build_id command without any pre-configured scope.",
@@ -387,6 +399,12 @@
           "markdownDescription": "Enables the get_stash command without any pre-configured scope."
         },
         {
+          "description": "Enables the get_target_gain command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-get-target-gain",
+          "markdownDescription": "Enables the get_target_gain command without any pre-configured scope."
+        },
+        {
           "description": "Enables the get_target_sheet command without any pre-configured scope.",
           "type": "string",
           "const": "allow-get-target-sheet",
@@ -397,6 +415,12 @@
           "type": "string",
           "const": "allow-get-target-source",
           "markdownDescription": "Enables the get_target_source command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the get_target_tree command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-get-target-tree",
+          "markdownDescription": "Enables the get_target_tree command without any pre-configured scope."
         },
         {
           "description": "Enables the get_tree_pictures command without any pre-configured scope.",
@@ -489,6 +513,24 @@
           "markdownDescription": "Enables the remove_from_stash command without any pre-configured scope."
         },
         {
+          "description": "Enables the remove_stash_tab command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-remove-stash-tab",
+          "markdownDescription": "Enables the remove_stash_tab command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the remove_troop command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-remove-troop",
+          "markdownDescription": "Enables the remove_troop command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the remove_troops command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-remove-troops",
+          "markdownDescription": "Enables the remove_troops command without any pre-configured scope."
+        },
+        {
           "description": "Enables the reprice_stash_item command without any pre-configured scope.",
           "type": "string",
           "const": "allow-reprice-stash-item",
@@ -517,12 +559,6 @@
           "type": "string",
           "const": "allow-set-ai-provider",
           "markdownDescription": "Enables the set_ai_provider command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the set_army command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-set-army",
-          "markdownDescription": "Enables the set_army command without any pre-configured scope."
         },
         {
           "description": "Enables the set_attribute_choice command without any pre-configured scope.",
@@ -615,6 +651,18 @@
           "markdownDescription": "Enables the set_target command without any pre-configured scope."
         },
         {
+          "description": "Enables the set_target_step command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-target-step",
+          "markdownDescription": "Enables the set_target_step command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the set_troop command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-troop",
+          "markdownDescription": "Enables the set_troop command without any pre-configured scope."
+        },
+        {
           "description": "Enables the sign_in_chatgpt command without any pre-configured scope.",
           "type": "string",
           "const": "allow-sign-in-chatgpt",
@@ -687,6 +735,12 @@
           "markdownDescription": "Denies the find_loot_names command without any pre-configured scope."
         },
         {
+          "description": "Denies the fit_card command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-fit-card",
+          "markdownDescription": "Denies the fit_card command without any pre-configured scope."
+        },
+        {
           "description": "Denies the fit_guide_panel command without any pre-configured scope.",
           "type": "string",
           "const": "deny-fit-guide-panel",
@@ -721,6 +775,12 @@
           "type": "string",
           "const": "deny-get-army-book",
           "markdownDescription": "Denies the get_army_book command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the get_army_overlay command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-get-army-overlay",
+          "markdownDescription": "Denies the get_army_overlay command without any pre-configured scope."
         },
         {
           "description": "Denies the get_build_id command without any pre-configured scope.",
@@ -867,6 +927,12 @@
           "markdownDescription": "Denies the get_stash command without any pre-configured scope."
         },
         {
+          "description": "Denies the get_target_gain command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-get-target-gain",
+          "markdownDescription": "Denies the get_target_gain command without any pre-configured scope."
+        },
+        {
           "description": "Denies the get_target_sheet command without any pre-configured scope.",
           "type": "string",
           "const": "deny-get-target-sheet",
@@ -877,6 +943,12 @@
           "type": "string",
           "const": "deny-get-target-source",
           "markdownDescription": "Denies the get_target_source command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the get_target_tree command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-get-target-tree",
+          "markdownDescription": "Denies the get_target_tree command without any pre-configured scope."
         },
         {
           "description": "Denies the get_tree_pictures command without any pre-configured scope.",
@@ -969,6 +1041,24 @@
           "markdownDescription": "Denies the remove_from_stash command without any pre-configured scope."
         },
         {
+          "description": "Denies the remove_stash_tab command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-remove-stash-tab",
+          "markdownDescription": "Denies the remove_stash_tab command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the remove_troop command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-remove-troop",
+          "markdownDescription": "Denies the remove_troop command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the remove_troops command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-remove-troops",
+          "markdownDescription": "Denies the remove_troops command without any pre-configured scope."
+        },
+        {
           "description": "Denies the reprice_stash_item command without any pre-configured scope.",
           "type": "string",
           "const": "deny-reprice-stash-item",
@@ -997,12 +1087,6 @@
           "type": "string",
           "const": "deny-set-ai-provider",
           "markdownDescription": "Denies the set_ai_provider command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the set_army command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-set-army",
-          "markdownDescription": "Denies the set_army command without any pre-configured scope."
         },
         {
           "description": "Denies the set_attribute_choice command without any pre-configured scope.",
@@ -1093,6 +1177,18 @@
           "type": "string",
           "const": "deny-set-target",
           "markdownDescription": "Denies the set_target command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_target_step command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-target-step",
+          "markdownDescription": "Denies the set_target_step command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_troop command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-troop",
+          "markdownDescription": "Denies the set_troop command without any pre-configured scope."
         },
         {
           "description": "Denies the sign_in_chatgpt command without any pre-configured scope.",

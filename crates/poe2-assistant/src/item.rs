@@ -4,23 +4,25 @@ use std::path::Path;
 
 use std::collections::BTreeMap;
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Error, Result, bail};
 use poe2_advisor::{
     Focus, ItemComparison, ItemHeader, Rarity, Verdict, Weights, compare_item, diagnose,
     is_unidentified, level_alert, outdated_tree_alert, parse_item_header, stack_size,
 };
 use poe2_build_io::{build_xml_from_text, parse_game_build};
 use poe2_market::{NinjaClient, UreqTransport};
-use poe2_model::{Attribute, CraftItem, ExampleItem, ImportOptions, TradeItem};
+use poe2_model::{
+    Attribute, BuildSteps, CraftItem, ExampleItem, ImportOptions, Resistances, TradeItem,
+};
 use poe2_pob::PobEngine;
 
 use crate::{
     chances::CraftPool,
     craft::{CraftReport, craft_report},
     endgame_item::{is_endgame_item, read as read_endgame_item},
-    game_build::{GameImport, build_from_game_file_with, is_game_text},
     market::{has_reference_price, pick_league, reference_price},
-    placement::best_placement,
+    pasted::{Refusal, is_game_text},
+    placement::{Placement, best_placement, placement_in},
     sheet::CharacterSheet,
     upgrade::{SlotReport, slot_report},
 };
@@ -63,6 +65,8 @@ pub struct ItemReport {
     pub alternatives: Vec<(String, f64)>,
     /// Judgement against the build.
     pub comparison: ItemComparison,
+    /// The resistances of the character, without the item then with it.
+    pub resistances: [Resistances; 2],
     /// Whether it was measured with the runes or the anoint of the item it replaces.
     pub borrowed: bool,
 }
@@ -91,14 +95,24 @@ fn check_item_text(text: &str) -> Result<()> {
 }
 
 impl ItemEvaluator {
-    /// Starts PoB2 (~3 s) and loads `build_text` (XML or build code).
+    /// Starts PoB2 (~3 s) and loads `build_text`.
     ///
     /// # Errors
     ///
-    /// PoB2 startup, unreadable build code, or build refused by PoB2.
+    /// Those of [`ItemEvaluator::start_with`].
     pub fn start(pob_src: &Path, build_text: &str) -> Result<Self> {
+        Self::start_with(pob_src, build_text, &ImportOptions::default())
+    }
+
+    /// Starts PoB2 (~3 s) and loads `build_text`: a build code, a build XML, or the content of a
+    /// game `.build` file, converted as `options` says.
+    ///
+    /// # Errors
+    ///
+    /// PoB2 startup, unreadable text, or build refused by PoB2.
+    pub fn start_with(pob_src: &Path, build_text: &str, options: &ImportOptions) -> Result<Self> {
         let engine = PobEngine::start(pob_src).context("starting PoB2")?;
-        let loaded = Self::load(&engine, build_text)?;
+        let loaded = Self::load(&engine, build_text, options)?;
         Ok(Self {
             engine,
             xml: loaded.xml,
@@ -108,8 +122,16 @@ impl ItemEvaluator {
         })
     }
 
-    /// Replaces the current build (reload after a save in PoB2). `build_text` is a build
-    /// code, a build XML, or the text of a game `.build` file.
+    /// Replaces the current build.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`ItemEvaluator::set_build_with`].
+    pub fn set_build(&mut self, build_text: &str) -> Result<()> {
+        self.set_build_with(build_text, &ImportOptions::default())
+    }
+
+    /// Replaces the current build by `build_text`, read as [`ItemEvaluator::start_with`] does.
     ///
     /// # Errors
     ///
@@ -118,9 +140,9 @@ impl ItemEvaluator {
     /// a refusal the previous build is loaded again; the previous build stays the
     /// current one. If that reload fails too the evaluator is poisoned: every read then
     /// answers "PoB2 engine unusable: restart the app".
-    pub fn set_build(&mut self, build_text: &str) -> Result<()> {
+    pub fn set_build_with(&mut self, build_text: &str, options: &ImportOptions) -> Result<()> {
         self.ensure_usable()?;
-        match Self::load(&self.engine, build_text) {
+        match Self::load(&self.engine, build_text, options) {
             Ok(loaded) => {
                 self.xml = loaded.xml;
                 self.stats = loaded.stats;
@@ -130,113 +152,55 @@ impl ItemEvaluator {
             Err(error) => {
                 if let Err(restore) = Self::load_xml(&self.engine, &self.xml) {
                     self.poisoned = true;
-                    return Err(error.context(format!(
-                        "and the previous build could not be restored ({restore:#}): {UNUSABLE}"
-                    )));
+                    return Err(error
+                        .context(format!(
+                            "and the previous build could not be restored ({restore:#}): {UNUSABLE}"
+                        ))
+                        .context(Refusal::Broken));
                 }
                 Err(error)
             }
         }
     }
 
-    /// Starts PoB2 and loads the character of a game `.build` file (see
-    /// [`build_from_game_file`]). The returned [`GameImport`] holds the converted XML, which
-    /// the caller keeps as the live build text (to put it back after reading another build).
-    ///
-    /// # Errors
-    ///
-    /// PoB2 does not start, the file is unreadable or not a `.build` file, or PoB2 refuses
-    /// the converted build.
-    pub fn start_from_game_file(pob_src: &Path, path: &Path) -> Result<(Self, GameImport)> {
-        Self::start_from_game_file_with(pob_src, path, &ImportOptions::default())
+    /// What was lost or guessed when the current build was converted from a `.build` file.
+    #[must_use]
+    pub fn notes(&self) -> &[String] {
+        &self.notes
     }
 
-    /// [`ItemEvaluator::start_from_game_file`] with the attribute rule and the target
-    /// build's attribute choices.
+    /// Puts the current build on one of the steps its author prepared
+    /// ([`CharacterSheet::steps`](crate::sheet::CharacterSheet)).
     ///
     /// # Errors
     ///
-    /// Same as [`ItemEvaluator::start_from_game_file`].
-    pub fn start_from_game_file_with(
-        pob_src: &Path,
-        path: &Path,
-        options: &ImportOptions,
-    ) -> Result<(Self, GameImport)> {
-        let engine = PobEngine::start(pob_src).context("starting PoB2")?;
-        let import = build_from_game_file_with(&engine, path, options)?;
-        let stats = Self::load_xml(&engine, &import.xml)?;
-        let evaluator = Self {
-            engine,
-            xml: import.xml.clone(),
-            stats,
-            notes: import.report.warning_lines(),
-            poisoned: false,
-        };
-        Ok((evaluator, import))
-    }
-
-    /// Replaces the live build by the character of a game `.build` file.
-    ///
-    /// # Errors
-    ///
-    /// The file is unreadable or not a `.build` file (nothing touched), or the converted
-    /// build is refused. Conversion replaces PoB2's build before it can fail, so on a
-    /// failure after that the previous build is loaded again, as [`ItemEvaluator::set_build`]
-    /// does; if that fails too the evaluator is poisoned.
-    pub fn set_game_build(&mut self, path: &Path) -> Result<GameImport> {
-        self.set_game_build_with(path, &ImportOptions::default())
-    }
-
-    /// [`ItemEvaluator::set_game_build`] with the attribute rule and the target build's
-    /// attribute choices.
-    ///
-    /// # Errors
-    ///
-    /// Same as [`ItemEvaluator::set_game_build`].
-    pub fn set_game_build_with(
-        &mut self,
-        path: &Path,
-        options: &ImportOptions,
-    ) -> Result<GameImport> {
+    /// The build has no such step (nothing changes), or PoB2 fails.
+    pub fn show_step(&mut self, step: &str) -> Result<()> {
         self.ensure_usable()?;
-        let attempt = build_from_game_file_with(&self.engine, path, options).and_then(|import| {
-            Self::load_xml(&self.engine, &import.xml).map(|stats| (import, stats))
-        });
-        match attempt {
-            Ok((import, stats)) => {
-                self.xml = import.xml.clone();
-                self.stats = stats;
-                self.notes = import.report.warning_lines();
-                Ok(import)
-            }
-            Err(error) => {
-                if let Err(restore) = Self::load_xml(&self.engine, &self.xml) {
-                    self.poisoned = true;
-                    return Err(error.context(format!(
-                        "and the previous build could not be restored ({restore:#}): {UNUSABLE}"
-                    )));
-                }
-                Err(error)
-            }
-        }
+        self.engine
+            .show_step(step)
+            .context("showing a step of the build")?;
+        self.xml = self.engine.export_build_xml().context("keeping the step")?;
+        self.stats = self.engine.stats().context("stats of the step")?;
+        Ok(())
     }
 
     fn ensure_usable(&self) -> Result<()> {
         if self.poisoned {
-            bail!(UNUSABLE);
+            return Err(Error::msg(UNUSABLE).context(Refusal::Broken));
         }
         Ok(())
     }
 
     /// Loads a build code, a build XML, or the text of a game `.build` file.
-    fn load(engine: &PobEngine, build_text: &str) -> Result<Loaded> {
+    fn load(engine: &PobEngine, build_text: &str, options: &ImportOptions) -> Result<Loaded> {
         if has_endless_number(build_text) {
             bail!("unreadable build: it holds a number of more than {ENDLESS_NUMBER} digits");
         }
         let (xml, notes) = if is_game_text(build_text) {
             let game = parse_game_build(build_text).context("unreadable .build file")?;
             let (xml, report) = engine
-                .import_game_build_with(&game, &ImportOptions::default())
+                .import_game_build_with(&game, options)
                 .context("converting the .build file")?;
             (xml, report.warning_lines())
         } else {
@@ -298,7 +262,7 @@ impl ItemEvaluator {
         &mut self,
         other_text: &str,
         live_text: &str,
-        read: impl FnOnce(&Self) -> Result<R>,
+        read: impl FnOnce(&mut Self) -> Result<R>,
     ) -> Result<R> {
         self.ensure_usable()?;
         self.set_build(other_text)
@@ -307,9 +271,11 @@ impl ItemEvaluator {
         if let Err(error) = self.set_build(live_text) {
             // `set_build` would restore the other build, which is the wrong one here.
             self.poisoned = true;
-            return Err(error.context(format!(
-                "reloading the live build after reading the other one: {UNUSABLE}"
-            )));
+            return Err(error
+                .context(format!(
+                    "reloading the live build after reading the other one: {UNUSABLE}"
+                ))
+                .context(Refusal::Broken));
         }
         result
     }
@@ -338,12 +304,18 @@ impl ItemEvaluator {
             .engine
             .skill_groups()
             .context("reading the skill groups")?;
+        // Only a list to choose from: the build is shown without it.
+        let steps = self.engine.steps().unwrap_or_else(|error| {
+            eprintln!("steps of the build not read: {error}");
+            BuildSteps::default()
+        });
         let mut alerts = diagnose(&self.stats);
         // First: it says how far the other numbers can be trusted.
         alerts.splice(0..0, outdated_tree_alert(&info));
         Ok(
             CharacterSheet::from_parts(&info, &self.stats, &alerts, &items, &groups)
-                .with_conversion_warnings(self.notes.clone()),
+                .with_conversion_warnings(self.notes.clone())
+                .with_steps(steps),
         )
     }
 
@@ -355,26 +327,54 @@ impl ItemEvaluator {
     /// Text too long or without a recognised header, PoB2 refusal (unknown item, no
     /// compatible slot), or engine become unusable.
     pub fn evaluate(&self, item_text: &str, focus: Focus) -> Result<ItemReport> {
+        self.judged(item_text, focus, |weights| {
+            if is_unidentified(item_text) {
+                bail!("identify it first: its mods are hidden");
+            }
+            best_placement(&self.engine, &self.xml, item_text, &self.stats, weights)
+                .context("PoB2 could not equip this item")
+        })
+    }
+
+    /// [`ItemEvaluator::evaluate`] in `slot`, even when another one would suit the item better.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`ItemEvaluator::evaluate`], or an item that does not go in `slot`.
+    pub fn evaluate_in(&self, item_text: &str, slot: &str, focus: Focus) -> Result<ItemReport> {
+        self.judged(item_text, focus, |weights| {
+            placement_in(
+                &self.engine,
+                &self.xml,
+                item_text,
+                slot,
+                &self.stats,
+                weights,
+            )
+            .with_context(|| format!("PoB2 could not equip this item in {slot}"))
+        })
+    }
+
+    /// Tries the item where `place` puts it, and judges it against the build.
+    fn judged(
+        &self,
+        item_text: &str,
+        focus: Focus,
+        place: impl FnOnce(&Weights) -> Result<Placement>,
+    ) -> Result<ItemReport> {
         self.ensure_usable()?;
         check_item_text(item_text)?;
         let header = parse_item_header(item_text)?;
-        if is_unidentified(item_text) {
-            bail!("identify it first: its mods are hidden");
-        }
         let weights = Weights::for_focus(focus);
         let character = self.engine.character().context("reading the character")?;
-        let placement = best_placement(&self.engine, &self.xml, item_text, &self.stats, &weights)
-            .context("PoB2 could not equip this item")?;
-        let mut comparison = compare_item(&placement.base, &placement.stats, &weights);
-        let too_high = level_alert(item_text, character.level);
-        comparison.new_alerts.splice(0..0, too_high);
-        Ok(ItemReport {
-            comparison,
+        let placement = place(&weights)?;
+        Ok(report(
+            item_text,
             header,
-            slot: placement.slot,
-            alternatives: placement.alternatives,
-            borrowed: placement.borrowed,
-        })
+            placement,
+            character.level,
+            &weights,
+        ))
     }
 }
 
@@ -515,6 +515,28 @@ impl ItemEvaluator {
             }
         };
         Ok((header.name, slot, weights))
+    }
+}
+
+/// The judgement of an item tried on.
+fn report(
+    item_text: &str,
+    header: ItemHeader,
+    placement: Placement,
+    level: u32,
+    weights: &Weights,
+) -> ItemReport {
+    let mut comparison = compare_item(&placement.base, &placement.stats, weights);
+    comparison
+        .new_alerts
+        .splice(0..0, level_alert(item_text, level));
+    ItemReport {
+        comparison,
+        header,
+        slot: placement.slot,
+        alternatives: placement.alternatives,
+        resistances: [placement.base.resistances, placement.stats.resistances],
+        borrowed: placement.borrowed,
     }
 }
 
@@ -676,6 +698,7 @@ mod tests {
     #[test]
     fn the_report_names_the_item_the_verdict_the_alerts_and_the_price() {
         let report = ItemReport {
+            resistances: [Resistances::default(); 2],
             header: header("Rarity: Rare\nDoom Loop\nSapphire Ring\n--------"),
             slot: "Ring 1".to_owned(),
             alternatives: vec![("Ring 2".to_owned(), -0.2)],

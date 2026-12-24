@@ -1,4 +1,4 @@
-//! Commands of the "Prices" settings: league and trade price search (ADR-0005).
+//! Commands of the "Prices" settings: league, trade price search (ADR-0005) and the one on hover (ADR-0022).
 
 use std::sync::{Arc, mpsc};
 
@@ -18,6 +18,8 @@ pub struct PriceSettings {
     league: Option<String>,
     /// Whether the trade site is asked for magic and rare items.
     trade_search: bool,
+    /// Whether it is also asked when the mouse rests on one, in the stash mode.
+    hover_search: bool,
 }
 
 /// The price thread, once the app has started.
@@ -35,10 +37,12 @@ pub fn get_price_settings(store: tauri::State<'_, Arc<SettingsStore>>) -> PriceS
     let PriceOptions {
         league,
         trade_search,
+        hover_search,
     } = store.prices();
     PriceSettings {
         league,
         trade_search,
+        hover_search,
     }
 }
 
@@ -59,17 +63,20 @@ pub async fn get_leagues(slot: tauri::State<'_, Slot<Arc<Shared>>>) -> Result<Ve
 }
 
 /// Applies and remembers the price settings. Returns a warning when they apply to this run
-/// but could not be saved.
+/// but could not be saved. `hover_search` left out is off: nobody accepted it.
 #[tauri::command]
 pub async fn set_price_settings(
     league: Option<String>,
     trade_search: bool,
+    hover_search: Option<bool>,
     slot: tauri::State<'_, Slot<Arc<Shared>>>,
     store: tauri::State<'_, Arc<SettingsStore>>,
 ) -> Result<Option<String>, String> {
     let options = PriceOptions {
         league: league.filter(|name| !name.trim().is_empty()),
         trade_search,
+        // Without the first one, the second has nothing to search with.
+        hover_search: trade_search && hover_search.unwrap_or(false),
     };
     prices(slot.inner())?
         .send(PriceRequest::Configure(options.clone()))

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-set-troop"
+description = "Enables the set_troop command without any pre-configured scope."
+commands.allow = ["set_troop"]
+
+[[permission]]
+identifier = "deny-set-troop"
+description = "Denies the set_troop command without any pre-configured scope."
+commands.deny = ["set_troop"]

@@ -20,7 +20,8 @@ slot and trade searches ready to open.
 - performs no trade action (buying, whispering, listing for sale) — ADR-0002;
 - reimplements no game formula: that is PoB2's role — ADR-0001;
 - does not read the memory of the game, and reads its screen, its log and the clipboard only as the player
-  allows: one key press is one Ctrl+C and one reading (ADR-0003) or one picture of its window (ADR-0015); the log
+  allows: one key press is one Ctrl+C and one reading (ADR-0003); the stash mode and the army mode look at its window
+  while they are on (ADR-0022, ADR-0019); the log
   is read once the guide is on (ADR-0013); the `.build` file is one the player names (P10d);
 - does not import the character from the account: stats come from the
   build PoB2 saves (GGG accepts no new OAuth apps).
@@ -148,12 +149,13 @@ PoE2 market prices from poe.ninja's public economy API
 an injectable `Transport` trait; `model` carries currency conversion.
 Values in the reference currency of the response (the divine).
 Module `pobb` (P10b): `fetch_pobb_build` downloads the PoB2 code of one shared build,
-`GET https://pobb.in/<id>/raw`, **only when the user clicks Load** (ADR-0002: never on a timer).
+`GET https://pobb.in/<id>/raw`, **once per link the player pastes** (ADR-0002, ADR-0018: never on a timer, never at startup).
 Host fixed, id validated (`[A-Za-z0-9_-]{1,32}`) before it enters the URL; the request goes through
 `UreqTransport::without_redirects` (ureq `max_redirects(0)`; a 3xx is refused, so the host cannot change
 under the URL) and `Transport::get_capped`, which stops reading at 2 MiB with the real transport. The
 trait has no read-all default: a transport that cannot cap refuses, and the test fakes enforce the cap
-themselves. Same User-Agent as the poe.ninja client; `pobb_id_from_link` reads `https://(www.)pobb.in/<id>`.
+themselves. Same User-Agent as the poe.ninja client; `pobb_id_from_link` reads `https://(www.)pobb.in/<id>` and
+`pob2://pobbin/<id>`. A 404 is `MarketError::NoSuchBuild`.
 Module `ninja_build` (R4): the same for builds shared on poe.ninja (`/poe2/pob/<id>`, fetched from `/poe2/pob/raw/<id>`,
 the address PoB2 uses). What each site allows: `docs/research/2026-12-22-build-links.md`.
 Tested with fake transports and a loopback server (`tests/redirects.rs`), no internet.
@@ -196,6 +198,9 @@ network, no disk.
 `search` writes a text for the search box of the game's stash: the shortest piece of each mod line that matches no more
 lines of the game than the whole wording does.
 
+`read_panel` turns the lines a recogniser saw in the panel of an item into the text the game would copy (ADR-0022):
+`data/implicits.tsv`, made from PoB2's bases, says which lines come from the base.
+
 `base_class` and `find_bases` answer from the same dictionaries: the class of a base type, and base types by name.
 
 ### `crates/poe2-filter/`
@@ -220,14 +225,21 @@ its `Cargo.toml`; tests `a_player_cannot_write_a_line_of_the_game` and, in `guid
 
 The battles of Conquerors (ADR-0016). `book.rs` reads `data/troops.json`, made from the game's tables by `tools/army`:
 troops, traits, battles. `battle.rs` plays a battle with random draws, `advice.rs` looks for the best placement, the
-chance and the enemies to kill first. No internal dependency, no disk, no network. `examples/matrix.rs` sets every troop
+chance and the enemies to kill first. `watch.rs` (`Army`) turns what is seen under the mouse into the player's troops and
+the battle to come (ADR-0019): when a troop counts, when a number changes, when it is another battle. No internal
+dependency, no disk, no network. `examples/matrix.rs` sets every troop
 against the others at the same power, to see what the model favours.
 
 ### `crates/poe2-screen/`
 
 Known item pictures in one picture of the game (ADR-0015). `Finder::find` compares them at three sizes, `read_count`
-reads the number of a stack and says so when a digit is unclear, `read_version` counts the strokes of the better orbs.
-The example `read_screen` tries it on a BMP screenshot.
+reads the number of a stack, by the shape and the ink of its digits, and says so when one is unclear, `read_version` counts the strokes of the better orbs.
+For the army mode (ADR-0019), `cards.rs` finds the cards of the troops and their sheet around the mouse, with the side and
+the rank; `card_number.rs` reads their number; `field.rs` knows the battlefield and what place the mouse is on.
+The example `read_screen` tries it on a BMP screenshot. `StashGrid` (ADR-0022) finds the grid of an open stash tab and says
+what each cell holds: nothing, an item, the item under the mouse, or something that cannot be told; `look` is a small
+drawing of an item, to know it again. `Slots` (`slots.rs`) says the same of a tab with a drawing of its own, once told where
+its slots are.
 
 **Invariant:** no internal dependency, no disk, no network, no capture; no picture of the game in the repository.
 **Checked by:** its `Cargo.toml`; the tests draw their own pictures.
@@ -265,29 +277,28 @@ binary).
 Module `briefing` (R6): `INSTRUCTIONS` and `message(facts, earlier, question)`, the text an AI receives. Every number in it
 comes from PoB2 or from the app's own lists; it holds no file or account name.
 
-P10d — module `game_build`: `read_game_build(path)` (size checked before the content is read),
-`build_from_game_file(engine, path) -> GameImport { xml, report }`; `ItemEvaluator::start_from_game_file` and
-`set_game_build` use it as a live build source with the same safety as `set_build` (a refused file restores the
-previous build; both failing poisons the evaluator). `CharacterSheet::conversion_warnings` carries
-`ConversionReport::warning_lines()` to the UI. Real-engine test: `tests/game_build_real.rs`.
+Module `pasted` (ADR-0018): the only place that decides what the player pasted. `read_pasted(text, transport) -> PastedBuild
+{ kind, source, text }` takes a build code (also inside a message or cut in lines), a pobb.in or poe.ninja shared build link,
+PoB2's XML, the content of a game `.build` file, or the path of a file (`read_build_file`, size checked first, network paths
+refused). A text is a link only if it starts with a scheme or the name of a known site. For the pages the app must not read
+(Maxroll, Mobalytics, poe.ninja characters) it says which button of the site to press, without any request. Every refusal is
+a `Refusal`, one sentence for the player; `explain(&anyhow::Error)` finds the right one behind any error, the details are for
+the log. `ItemEvaluator::start_with` and `set_build_with` take any of these texts; `notes()` gives what the conversion of a
+`.build` file lost or guessed. Real-engine test: `tests/game_build_real.rs`.
 
 P10b — live character against the followed build. Module `compare`: `compare_sheets(live, target)`
 is a pure function over two `CharacterSheet`s (so it is unit-tested with hand-built sheets) giving gear
 per slot (`same` / `same_name_different_mods` / `different` / `missing_in_live` / `empty_in_target`, by item
-name, base type, then the item text without its `Unique ID:` line),
+name, base type, then the item text without its `Unique ID:` line; rings and charms are paired whatever finger or place they
+are in), with each line of the target's item set against the player's (`ModDiff`: `same`, `better`, `lower`, `missing`),
 skill groups matched by main skill name (`matched` with supports to add / remove and gem level or
 quality gaps, `target_only`, `live_only`; disabled groups and gems ignored) and stat deltas
-(`target - live`). Module `target`: `resolve_target` turns what the user
-pasted (PoB2 code, XML, pobb.in or poe.ninja shared build link, path or content of a game `.build` file) into
-loadable build text; for pages the app must not read (Maxroll, Mobalytics, poe.ninja characters) the error says what
-to copy, without any request. `ItemEvaluator::set_build` converts `.build` content with PoB2 and keeps the conversion
-notes, shown with the target. A link is downloaded
-through `poe2-market` generic over `Transport`. `ItemEvaluator::with_other_build` reads the target
+(`target - live`). `ItemEvaluator::with_other_build` reads the target
 with the single engine of the process: load the target, read, reload the live build. The live build is put
 back on every failure: `set_build` reloads the previous build when PoB2 refuses a new one late (PoB2 is then
 left without a build), and when even that fails the evaluator is **poisoned** (`sheet`, `evaluate`,
-`passive_tree`, `set_build` answer "PoB2 engine unusable: restart the app") instead of answering from the
-wrong build. A pasted text is a link only if it starts with `http` or the name of a known site. Real-engine tests:
+`passive_tree`, `set_build` answer `Refusal::Broken`) instead of answering from the
+wrong build. A build with several loadouts has steps (`CharacterSheet::steps`, `ItemEvaluator::show_step`). Real-engine tests:
 `tests/compare_real.rs`, `tests/other_build_real.rs` (late refusal), `tests/other_build_corrupt_real.rs`
 (poisoning).
 Module `tree_diff`: `compare_trees(live, target)` (pure, unit-tested) gives `to_allocate` (target only),
@@ -316,7 +327,8 @@ one job per key press), so a slow network never delays the verdict. `Message` is
 `PriceLine`): `overlay.js` only lays it out. poe.ninja prices uniques and exchange items; magic and rare items go to
 `poe2_assistant::trade` (search built from PoB2's own trade tables, `poe2_trade_item` in `helpers.lua`) when the
 option is on. The overlay lets clicks through, so a second press on the same item opens the search in the browser.
-`price_commands.rs` serves the **Prices** settings (`ui/main/prices.js`).
+`price_commands.rs` serves the **Prices** settings (`ui/main/prices.js`): `trade_search`, and `hover_search`, which is nothing
+without the first (`PriceOptions::on_hover`), also for a settings file written by hand.
 **Market (ADR-0011, same option as the overlay's search).** `price_check_commands.rs` and `market.js`.
 `poe2_assistant::price_check` turns the item PoB2 described (`Request::TradeItem`) into criteria, writes the search with
 the same builder as the overlay (`trade::build_query`), and gives each listing its value for each criterion, so
@@ -330,29 +342,55 @@ the source: chosen items, looks by price (stacks by total value), hidden ones. `
 the chosen one, keeps the plan in `loot-filter.json` and is the only code that writes in the game's folder, never over a
 file without our first line. `loot_commands.rs` keeps the prices 30 minutes, apart from the price thread so that an item
 checked in game never waits. Pages: `loot.js`, `loot-look.js` (label sample and look editor).
-**Keys (ADR-0014).** `keys.rs` binds each key to an action and changes it while the app runs; `hotkey.rs` says which keys
-are accepted. An action without a key is off.
+**Keys (ADR-0014, ADR-0020).** `keys.rs` binds each key to an action and changes it while the app runs; `hotkey.rs` says
+which keys are accepted and which one each action has until the player chooses (`usual_hotkey`). The settings keep nothing for
+a usual key, and an empty text for a key taken away.
 
 **Prices on the screen (ADR-0015, optional).** `screen.rs` prepares prices (`poe2_assistant::screen_prices`) and pictures
-in the background once a key is chosen, then one press is one `win::picture_of`, one `Finder::find`, one `ScreenView`
-shown in the window `prices` until the player clicks.
+in the background at the first press of its key, then each time the game comes in front. One reading of a tab is one
+`Finder::find` (where the open tab shows nothing, two more: half size for the largest tabs, and the
+size of the cards of the unique tab), one `ScreenView` shown in the window `prices`.
+**Stash mode (ADR-0022).** The same key starts and stops it. `stash_mode.rs` is the loop: a picture of the left part of the
+window several times a second, and three jobs beside it (prices, name of the tab, panel of the item), so that none of them
+slows the loop. `stash_look.rs` says what one picture shows, `tab_name.rs` and `read_text.rs` read words with Windows'
+recogniser, `poe2_lang::read_panel` keeps only the lines the game can write. `stash_watch.rs` (pure) knows which prices
+still hold when the tab changes, `tab_layouts.rs` the tabs with a drawing of their own (one file of `data/tabs` each, no code
+per tab: a new one is a file, a line in `FILES` and its counts in the test), `stash_tabs.rs` (pure) what a tab seen again changes in the list: only a place seen
+empty is emptied. `look.rs` holds what the modes over the game share. `ui/card-place.js` keeps the card away from the game's
+own panel. While the mode is on, no window of the app is in a picture of the screen (`screen::leave_out`).
+**Price on hover (ADR-0022, an option of its own, off).** `take_panel` reads free prices only. `Eyes::search_price` asks for
+a rare item once `hover_search.rs` (pure) says that the mouse rested long enough on it, that it was read to the last line
+and that its price is not known. `find_price` then asks PoB2 what to look for and sends `PriceRequest::Hover`, which has the
+last word: both options on, not searched already, the mouse still there, and the limits of `TradeClient` shared with the key
+and the clicks. `get_stash` says which item is `waiting` for its price.
 
 **Guide (ADR-0013, optional).** `guide_files.rs` finds the log, reads it from where it was left (the last 64 MB the first
 time) and keeps `guide.json`; it reads nothing while the guide is off. `guide_commands::follow` is a thread that looks at
-the log every second and, every half second, whether the game is in front (`win::game_in_front`: title and edges of the
-window), to show the third window, `guide`, made only when wanted. Pages: `guide.js`, `guide-parts.js` shared with the
-panel (`ui/guide.html`). They send English; the words of the campaign are in the dictionaries of `poe2-lang` (kind `N`).
+the log every second and, more often, whether the game is in front (title and edges of its window), to show the third
+window, `guide`, made only when wanted. The game gets the clicks on it, but those on a box to tick: the page gives their
+places (`fit_guide_panel`). Pages: `guide.js`, `guide-parts.js` shared with the panel (`ui/guide.html`). They send English; the words of the campaign are in the dictionaries of `poe2-lang` (kind `N`).
 **Ask AI (R6, optional).** `ai_commands.rs` gathers the facts (sheet, comparison, tree, upgrades of every slot measured
 once per build, last checked item, stash list), then asks the chosen provider from a blocking task, never from the engine
 thread. `secrets.rs` keeps keys and the ChatGPT session in `ai-secrets.bin`, encrypted by Windows for the account
 (`win::protect`); the page only learns whether a key exists. Pages: `ask.js`, `ai-setting.js`.
 **Stash (R3).** `stash.rs` keeps the player's list in `stash.json` (app data folder, atomic write, an unreadable file is
 set aside as `stash.json.bad`). When the option `save_items` is on (off by default), `Shared::save` adds the item of each
-key press with its verdict, and its price when it arrives, even if the player is already on the next item. Two identical
-texts are one item; stacks go by name. Each entry carries the number of the build it was compared with
+key press with its verdict, and its price when it arrives, even if the player is already on the next item. The stash mode adds what it
+sees and what the mouse goes over, with its tab and its place, and says for each item how it was read (`source`). Without a place, two identical
+texts are one item and stacks go by name. Each entry carries the number of the build it was compared with
 (`Request::BuildId`): when it differs from the live one, `stash.js` asks `recheck_stash_item` one item at a time, so the
 overlay never waits. *Update prices* uses poe.ninja only (`PriceRequest::Reference`); no trade search is ever sent from
 the list (ADR-0005), *Find similar items* only opens the player's browser.
+`stash.js` draws the tabs of the answer of `get_stash`: an item with a `place` goes in the grid of its tab (`stash-grid.js`),
+one without, or in a tab that is gone, under *Place unknown*. The `unknown` places of a tab are drawn as "not read yet".
+A tab without a grid (`columns` 0) is drawn from the data alone, no tab is known by name in the page. Places are then
+`x, y, w, h`, shares of the panel whose shape is `ratio`; `slots` are its empty frames, each with the `item` that goes there or
+null, and an item whose middle is in a slot takes its place; `pages` (`id, name, read`) are the parts the game shows one at a
+time, `page` saying which one a place is in. Everything is optional: an item without a place goes in a row under the drawing.
+Many `stash-updated` in a row make one reading, and a node is made again only when its item changed. A list without any tab, as
+saved before them, is drawn as one list. *Price on hover* (`hover_search`, ADR-0022) is an option of its own beside
+`trade_search`: `prices.js` and `stash.js` show its notice before it is turned on, and an item whose price is being searched
+is `waiting`.
 
 **Upgrades (R2).** `upgrades.js` asks for one slot at a time (`get_slot_upgrades`, `Request::Upgrades`), so a copied
 item never waits for the whole gear (under a second per slot). `poe2_slot_upgrades` in `helpers.lua` drives PoB2's own
@@ -385,15 +423,21 @@ not know. `workbench_commands.rs` keeps the last measured item, so that a wish n
 `craft_item_with_rolls`), reads the PoE2DB page of that kind of item (`poe2_market::affix_odds`, kept a week in
 `affix-estimates/`), and `poe2_assistant::chances` matches both by side, name and level. `poe2_advisor::orb_odds` (pure)
 draws every outcome of each orb. PoB2 tags rings, amulets and belts for the Genesis Tree: `orb_can_add` leaves those out.
-P10b: the page also follows a **target build**. A bar in the main window takes a PoB2 code or a pobb.in
-link; the command `set_target` (the app, not the page, does the download, and only on Load) resolves it
-(`poe2-assistant::target`), the engine thread computes the target's `CharacterSheet` once and caches it
-(`Engine::target`; evaluations always run on the live build), and `settings.rs` remembers the source in
-`settings.json` in the app data folder (Tauri path API, never in the repository; atomic write; for a link
-the downloaded code is kept too so a restart does not touch the network). Commands `get_target_sheet`,
-`get_comparison`, `get_target_source`, `set_target`; a sidebar switcher **Live · Target** picks the
-character shown by the sidebar, Skills and Items; the *Follow a build* page (`ui/main/compare.js`) renders
-`Comparison` (stats, gear, skills). Without a live build there is no engine, so a target cannot be read until one loads.
+**The two builds** (ADR-0018). The page `compare` holds two cards, the character and the target, each with one field for
+anything (`builds.js`, `build-slot.js`). Commands `set_live_source` and `set_target` read the text with `pasted` (the app, not
+the page, does the download; the content of a chosen file is a build or nothing, `read_chosen`), give it to the engine thread, and on success only remember it in `settings.json` (Tauri path
+API, atomic write; `BuildSetting` keeps the text a link led to, so a restart does not touch the network) and emit
+`sheet-updated` with the number of the change, which the card waits for before it says it is done. If only the writing fails, the build stays for this run and the page shows a warning (`SettingsStore::adopt`).
+`Engine` keeps the character (`Live`) and the target (`Target`, read once) apart: either can be there alone, and a build that
+fails to load leaves the previous one in place. Without a character PoB2 may be on the target, so every answer about the
+character goes through `Engine::on_live`. The character is the last save of PoB2 (`BuildWatcher`), a file read again when it
+changes (`GameFileWatcher`, any build file given by its path), or a pasted text. `--build` and `--game-build` win over the
+saved choice for one run. With both, `get_comparison` gives gear, gems, numbers and trees, and `get_target_gain` tries one
+item of the target on the character: `compare-gear.js` asks one slot at a time, then sorts them in three groups: change first,
+little effect, not now (weaker today, or a level the character does not have). The measures of the other pages wait while this page is open (`afterBuilds` in
+`main.js`). A target with steps
+shows a list (`set_target_step`). A build alone is shown by `build-look.js`. Real-engine tests, in `engine.rs`: every pasted
+form in either slot and in both orders, the start with both, the steps, a file that changes then breaks.
 The **Passive tree** page (`tree.js`, `tree-view.js`) lists the changes and draws the
 tree on a canvas with the pictures of the player's PoB2 folder (`pictures.rs`, `poe2-art`, ADR-0007; dots when there are
 none): one path per link state so the thousands of links are four strokes, frames and icons as PoB2 places them
@@ -401,51 +445,46 @@ none): one path per link state so the thousands of links are four strokes, frame
 its PoB2 stat lines from `node.sd` via `TreeNode.stats`, state); a click pins it, a click on empty space
 releases it. One listener per event on the canvas; the hit test is the closest node. A notable,
 keystone or ascendancy node in the lists above centres the view on it, rings it and pins its card.
-`Engine` keeps the target in `TargetState`: a target that fails to load leaves the previous one in place
-(`set_target` replaces it only on success; unit-tested without Lua). If only the `settings.json` write
-fails, the target stays for this run and the page shows a warning. An unreadable `settings.json` is renamed
+An unreadable `settings.json` is renamed
 `settings.json.bad` and the page shows a banner (`get_settings_warning`). A remembered target that fails at
-startup shows its error and is retried only at the next Load.
-**UI module map** (`ui/main/`, plain ES modules, no bundler): `index.html` (sidebar, bar of sections, row of pages,
+startup shows its error in its card.
+**UI module map** (`ui/main/`, plain ES modules, no bundler; ADR-0021): `index.html` (rail, row of pages, notices,
 content), `main.js` (state, engine calls, request-order guards, routing; the only file that calls the `get_*` of the
-sheets), `tabs.js` (`SECTIONS`: the sections named after what the player wants, and the pages of each), `home.js` (what to do
-first, keys, missing steps), `sidebar.js` (whose numbers are shown, character, PoB2-grouped stats, notices), then one file per
-page: `items.js`, `skills.js`, `tree.js` + `tree-view.js`, `upgrades.js`, `craft.js` + `workbench.js`, `compare.js`,
-`market.js` + `market-sort.js`, `stash.js` + `search-text.js`, `loot.js` + `loot-look.js`, `guide.js` + `guide-parts.js`, `army.js` +
-`army-parts.js`, `ask.js`, `settings.js` (which places `live.js`, `target.js`, `prices.js`, `keys-setting.js`, `setup.js` and the
-other `*-setting.js`). `item-picker.js` is shared by *Improve an item* and *Price an item*. **A page is redrawn while the
+sheets), `tabs.js` (`SECTIONS`: the seven words of the rail, and the pages of each), `dom.js` (the pieces every page is made of:
+buttons, tooltips, gains, forms, the three states), `icons.js` (our own icons, as SVG paths), `notices.js` (what is wrong with the
+app itself), `home.js` + `versus.js` (the two characters face to face, the next thing to do), `more.js`, then one file per
+page: `builds.js` (+ `build-slot.js`, `build-look.js`, `compare.js`, `compare-gear.js`, `tiles.js`), `items.js`, `skills.js`,
+`tree.js` + `tree-view.js`, `upgrades.js`, `craft.js` + `workbench.js`,
+`market.js` + `market-sort.js`, `stash.js` + `stash-grid.js` + `search-text.js`, `loot.js` + `loot-look.js`, `guide.js` + `guide-parts.js`, `army.js` +
+`army-parts.js`, `ask.js`, `settings.js` (which places `prices.js`, `keys-setting.js`, `setup.js` and the
+other `*-setting.js`). `item-picker.js` is shared by *Craft* and *Price check*. Styles: `main.css` is the common ground (colours,
+spaces, shared pieces), then one sheet per group of pages; all are loaded at once, so a class has one meaning in the whole
+window. **A page is redrawn while the
 player types** (each save in PoB2, each slot measured): `dom.js::swap` puts back only what changed and keeps the focus; use it,
-not `replaceChildren`, for anything drawn again by itself. Colours are PoB2's
+not `replaceChildren`, for anything drawn again by itself. `renew` goes further when the controls themselves are new ones:
+the keyboard goes back to the one at the same place. Colours are PoB2's
 `colorCodes` (`Data/Global.lua`) as CSS variables in `main.css`; no image. Without a target the Tree tab calls
 the new command `get_live_tree` (`Request::LiveTree`): the live tree compared with itself, so every allocated
 node is `shared` and the drawing code is unchanged. Capability `allow-get-live-tree` on `main`. The commands
 `get_live_source` and `get_settings_warning` can run before `setup` has managed their state: every sheet refresh (success or failure)
-retries them until they answer; until then Settings says "Live source unknown" and a late answer never overwrites what the user typed.
-The tree drawing is kept (zoom, pan, pin) when a re-save leaves the allocated nodes unchanged (`sameTree` in `main.js`). `single_tree` (`poe2-assistant::tree_diff`) is the pure mapping behind `get_live_tree`. Rejected: a separate "plain tree" payload (a second drawing path for no gain),
+retries them until they answer; a late answer never overwrites what the user typed.
+The tree drawing is kept (zoom, pan, pin) when a re-save leaves the allocated nodes unchanged (`sameTree` in `tree.js`). `single_tree` (`poe2-assistant::tree_diff`) is the pure mapping behind `get_live_tree`. Rejected: a separate "plain tree" payload (a second drawing path for no gain),
 keeping Overview/Gear tabs next to the new ones (two UIs to maintain).
-P10d: the **live character** can come from the game's `.build` file instead of the PoB2 builds folder. A
-second bar (now in the Settings tab) takes the file's path (a text field: the app has no file-dialog plugin, and
-adding one is a dependency and a capability for little gain) with **Use file** / **Use PoB2 folder**; the command
-`set_live_source` sends `Request::SetLiveSource` to the engine thread, which loads the new source *first* and
-changes its watchers only on success (a refused file keeps the previous live character), then `settings.json`
-remembers the path (`game_build`, absent = PoB2 folder) without touching the remembered target. `--game-build
-<path>` overrides the saved choice for one run. `Engine::poll_game_build` watches the file with `GameFileWatcher`
-(a file that stays unreadable is reported once, not at every poll) and reloads on change; the conversion
-report appears as a notice in the sidebar (`sheet.conversion_warnings`). Real-engine test: ignored test
-`a_game_build_file_is_the_live_character_and_the_source_can_be_switched` in `engine.rs`. The attribute rule is
-a setting (`attribute_choice`: `auto`, `str`, `dex`, `int`, a select next to the path field, command
+P10d: a **live character read from the game's `.build` file** also shows its conversion report under the character on *Home*
+(`sheet.conversion_warnings`), and its attribute rule is
+a setting (`attribute_choice`: `auto`, `str`, `dex`, `int`, under *Advanced* in Settings, command
 `set_attribute_choice`). With `auto` the live character depends on the target: the engine keeps the target's
 attribute choices (`target_attributes`) and converts the `.build` file again whenever a target is set, cleared or
-read at startup and they changed (a second conversion at startup when a target is remembered). A saved
-`.build` path that no longer exists is shown as "Live .build file not found: <path>" in place of the sheet
-(the bars stay usable); switching source polls the file before loading it, so a failure leaves nothing half-done. The page never
+read at startup and they changed (a second conversion at startup when a target is remembered). The page never
 reads the file: the path goes to the app (`std::path::absolute`, size cap in the parser).
-**Overlay** (ADR-0003). One press of the key that checks an item: `capture` lets go of Shift, sends one Ctrl+C to the game,
-waits 150 ms, compares the sequence number of the clipboard and reads the text **once**; the `engine` thread (Lua is not
-`Send`) measures it with `poe2-assistant`; `main` shows the card near the cursor, in a transparent window that takes neither the
-focus nor the clicks, and hides it after 10 s. `win` is the only `unsafe` module. The key accepts Ctrl or Shift alone, or a
-function key, because of that Ctrl+C; `hotkey::default_hotkey` is Shift and the key left of 1, whatever the keyboard, or F6 when
-the library has no name for that key. Every key is bound only while the game is in front (`keys.rs`), so the other programs keep
+**Overlay** (ADR-0003, ADR-0020). One press of the key that checks an item: `capture` lets go of Shift, sends one Ctrl+C
+to the game, waits until the sequence number of the clipboard changes (half a second at most) and reads the text **once**; the
+`engine` thread (Lua is not `Send`) measures it with `poe2-assistant`; `overlay.rs` shows the card in a transparent window that
+takes neither the focus nor the clicks, and hides it when the player moves on. The page gives its height (`fit_card`);
+`place.rs` (pure) says where the card stands and how large it is. Windows over the game are shown by `win::show_over_game`,
+never by Tauri's `show`, which asks for the front. `full_screen.rs` warns in the main window when nothing can be shown over the
+game. What fails goes to `report.txt` in the data folder (`win::report_to`): every `eprintln!` ends there. `win` is the only
+`unsafe` module. The key accepts Ctrl or Shift alone, or a function key, because of that Ctrl+C. Every key is bound only while the game is in front (`keys.rs`), so the other programs keep
 theirs. Pages are static HTML, CSS and JS, text goes through `textContent`, the CSP starts at `default-src 'none'`, and each window
 has its own capability file with the commands it may call.
 **Files the player would miss** (`kept.rs`). Settings, stash list, loot plan, guide and army are each a `KeptFile`: written
@@ -454,7 +493,10 @@ written over. A file of a newer version keeps what this one understands.
 **Setup and updates** (ADR-0017, `setup.rs`). The folder of PoB2 comes from the command line, the settings, the registry entry of
 its installer, then its usual place; without it the app starts and Home says what to do. The updater exists only in a copy
 built with `POE2_UPDATE_KEY`. A second start brings the first window back (`tauri-plugin-single-instance`).
-**Army** (ADR-0016). `army.rs` keeps the troops and the battle, and reads both from one picture with `poe2-screen`; `army.js`.
+**Army** (ADR-0016, ADR-0019). `army.rs` keeps the troops and the battle, the last advice, and the portraits to compare
+with. `army_overlay.rs` is the mode: a thread that, while it is on and the game in front, takes a small picture around the
+mouse (`win::picture_of`), has `poe2-screen` read it and gives the result to `poe2_army::Army`; it also makes the window
+`army` over the game (`ui/army.html`). `army.js` and `army-parts.js` are the page, `army-parts.js` shared with the window.
 `--demo-item <file>` measures an item without the game (no key,
 no clipboard). CI: built by a Windows job, left out of the Linux one.
 
@@ -509,9 +551,10 @@ What comes from outside is never trusted:
 | `poe2-pob` | `combined_dps` is the main skill only (player + minions), like PoB2's own comparisons. `FullDPS` (several skills added up, chosen by the player in PoB2) is not read | A build that relies on several damage skills is judged on one | Read `FullDPS` when the build defines it |
 | `poe2-pob` | A build that PoB2 refuses half-way leaves it in an unknown state. The helper goes back to an empty build; if that fails, `PobError::EngineCorrupted` is returned and the app asks to be started again. Invalid XML, a missing root and a passive tree newer than this PoB2 are refused before anything is touched | Engine unusable until the next start | Two such builds are covered (`awkward_builds_real`, `other_build_corrupt_real`); add any other one as a test |
 | `poe2-pob` | The process's current directory is changed for the life of the engine (restored when it is destroyed): any other code of the process that uses relative paths is affected | Files read from the wrong place (already happened in `poe2-app`, fixed by making paths absolute) | Always pass absolute paths; consider a child process dedicated to PoB2 if a case appears |
-| `poe2-army` | The way a battle goes is a model of ours, never compared with a real result; its unknown constants are named in `battle.rs`. Ranks and siege weapons are not read on the screen. `TODO(2026-12-23)` | A wrong chance, or a placement that is not the best | Write down the result of real battles beside the estimate (`docs/in-game-checks.md`, 25 and 26) |
-| `poe2-screen` | Measured on public screenshots only. Half-size tabs (24 columns), items darkened by a filter and lists of rewards written in words are not read. `TODO(2026-12-23)` | Items without a price on the screen | Try in the real game (`docs/in-game-checks.md`, 22 to 24), then a second pass at half size |
-| `poe2-guide` | The wording of the log comes from public reports, and the messages in other languages from the mod texts of the game: never seen in a real log. The places of the 28 permanent bonuses are written by hand. `TODO(2026-12-23)` | A bonus not ticked by itself, or shown in the wrong area | Check with a real campaign (`docs/in-game-checks.md`, 17 to 20) |
+| `poe2-army` | The way a battle goes is a model of ours, never compared with a real result; its unknown constants are named in `battle.rs`. A siege weapon only takes a place. `TODO(2026-12-23)` | A wrong chance, or a placement that is not the best | Write down the result of real battles beside the estimate (`docs/in-game-checks.md`, 13 and 14) |
+| Stash mode (ADR-0022) | Measured on public screenshots and on the bench, never in the game. Two items with the same drawing that change places are not told apart; runes that look alike neither. Two tabs with the same name, the same colour and nothing in common in them are told by what they hold. Not measured: HDR, a window shape other than 16:9 and 16:10, a search that lights items up. Tabs with a drawing of their own: currency known from 35 pictures, ritual and maps from one each, nine others from none (their items are where they were seen). `TODO(2026-12-24)` | An item at the wrong place in the list, or left out | `docs/in-game-checks.md`, 2, 3 and 21; measure a tab on the first picture somebody sends |
+| `poe2-screen` | Measured on public screenshots only. The cards of the unique tab are read at the size the game gives them first, not at the one the player may choose there. Items darkened by a filter and lists of rewards written in words are not read. `TODO(2026-12-23)` Troops: no public screenshot above 1080p; the names of the ranks, the rank of an enemy and the time a sheet takes to open are not confirmed. `TODO(2026-12-24)` | Items without a price on the screen; a troop not recognised, or with a wrong rank | Try in the real game (`docs/in-game-checks.md`, 2, 13 and 14) |
+| `poe2-guide` | The wording of the log comes from public reports, and the messages in other languages from the mod texts of the game: never seen in a real log. The places of the 28 permanent bonuses are written by hand. `TODO(2026-12-23)` | A bonus not ticked by itself, or shown in the wrong area | Check with a real campaign (`docs/in-game-checks.md`, 5 and 12) |
 | `poe2-app` (`watch`) | Polling every second. A build is never reloaded if its file stayed locked or partial when read and its date no longer changes (rare case: the write that finishes updates the date). If the most recent build is deleted, the previous one is shown as new (not tested). A non-UTF-8 file is refused on reading (not reproduced) | Stats not refreshed, or old build shown | Acceptable as long as no real case gets in the way; otherwise record `seen` only after a successful load |
 | P10d (`.build` import) | Validated on **one** real file (the user's Witch/Infernalist: 90 passives, 12 skill groups, 14 items, every id known to PoB2 0.27.0). Level is PoB2's automatic estimate from the points (55 for that file) and the main skill is PoB2's first group: the file holds neither, so Life/ES/DPS shown depend on those guesses. Gem levels come from the file's text (`Level N`); support gem levels are not in the file (PoB2 default 1). Item text lacks implicit markers and rolls: PoB2 parses mod lines as written. Guide builds in the planner folder carry `level_interval` entries (several versions of a skill by character level): they are all imported, not filtered by level (PoB2's own importer filters them; the parser ignores the field). The skill-group duplicate rule drops a genuine second identical group (never seen). Where the game writes the live file is not verified: PoB2 exports/reads `Documents\My Games\Path of Exile 2\BuildPlanner` | A character that differs from the game in level or main skill; guide builds with several intervals show too many gems | Add a level field in Settings; map `level_interval` like PoB2 does; confirm the live file's folder with the user |
 | P10d (dedup) | The duplicate-skill rule is an **assumption drawn from one file**: the game's export repeats the first 9 of 12 groups with nothing to tell the copy apart, so identical groups are counted once. If the game's format actually uses the copy for something (a second weapon set, a swap loadout), that information is lost without notice beyond the report line | A second skill loadout silently ignored | Check with a second real file, ideally one with weapon-set skills |
@@ -520,7 +563,7 @@ What comes from outside is never trusted:
 | Dev machine | Variable `NoDefaultCurrentDirectoryInExePath=1` defined in the assistant's session: breaks the LuaJIT compilation | Build that fails without a clear message | Documented in `docs/development.md` and CLAUDE.md |
 | `poe2 mcp` | Tool arguments come from an LLM: `load_build` reads any local `.xml` under 10 MB (free path, network/UNC excluded and refused; symbolic links not resolved); PoB2 error messages (Lua trace, local paths) are returned as they are to the client; `rank_slot` blocks the loop ~13 s (one client, sequential, neither cancellation nor progress); the server accepts `tools/call` before `initialize` | Reading of an XML outside the builds folder; client that times out during a ranking | Restrict to PoB2's builds folders (`canonicalize`); truncate errors; long tools outside the read loop if a client asks for it |
 | Builds made on an older passive tree | PoB2 computes them with today's game data: damage, Spirit and resistances differ from what the author saw, and quest rewards (nodes of the tree since 1.0) are missing. The bridge itself is exact: with the PoB2 release of the time it gives the saved numbers (`docs/research/2026-12-22-damage-validation.md`) | Comparing the live character with an old guide misleads | `outdated_tree_alert` warns in the CLI, the MCP server and the sheet; ask for an up-to-date build |
-| `poe2-desktop` | The card of an item was tried in the game on 2026-12-20 (one try); prices, keys, guide, army and screen reading never were (`docs/in-game-checks.md`). The sequence number proves that the clipboard changed, not that the game copied: a clipboard manager that writes within 150 ms would have its text measured. `VK_C` is sent without a scancode. The setup was never run on a PC without the tools of a developer. A folder is typed or pasted: no dialog to pick it | A key without effect, a card about another text | The list of checks of `docs/in-game-checks.md`, then what the first players report |
+| `poe2-desktop` | The card of an item was tried in the game on 2026-12-20 (one try); prices, keys, guide, army and screen reading never were (`docs/in-game-checks.md`). `tools/overlay-bench` tries them on a window that behaves like the game, which proves what Windows does and not what the game does. The sequence number proves that the clipboard changed, not that the game copied: a clipboard manager that writes at that moment would have its text measured. The setup was never run on a PC without the tools of a developer. A folder is typed or pasted: no dialog to pick it | A key without effect, a card about another text | The list of checks of `docs/in-game-checks.md`, then what the first players report |
 | `poe2-pob` / `poe2 bis` | PoB2 only equips by itself into an **empty** slot (bug found on 2026-12-20: zero deltas on a complete build, fixed in `poe2_equip_item`, test `pob_equip_occupied`). The best slot is chosen by trying each one (`best_placement`, test `placement_real` on the real PoB2); the report shows the slot replaced and the gain of the others. The slots of an inactive weapon set and inactive slots are excluded (not checked on a build with weapon set 2 or 3 active); a two-handed weapon or dual wielding are not checked. Tree jewel sockets not handled (explicit error). One-handed weapon: PoB2 may place it in a free Weapon 2 (dual wielding, not checked). Name and base of an item shown without filtering control characters; a NaN from PoB2 gives "equivalent". Uniques with `Variant:`/`Version:` evaluated with PoB2's default variant, price matched by name only. Range values at the median. `best_placement` leaves the engine on the build even on failure; partial `SendInput`: C and Ctrl are released on a best-effort basis. Only one PoB2 test binary per process (one integration test per file) | Advice skewed for these slots; wrong variant price | Check on real builds; choose variant and slot explicitly |
 | `poe2-market` (data) | Duplicate currency identifiers: the last one overwrites the others; `ItemOverview::find` returns the first namesake (variants of the same unique not distinguished) | Price of a wrong variant shown | Distinguish by `variant` when a real case appears |
 | `poe2-market` | Unversioned poe.ninja API, no SLA ("breaking changes without notice", their doc); the old endpoint `currencyexchange/overview` already answers 404. The client only caches in memory: a new process makes the requests again (`poe2 price`: up to 10). The ETag is only read on a 200. No SQLite and no GGG fallback (planned, not done). User-Agent without contact (poe.ninja asks for one) | Prices unavailable or client blocked for too many requests | Disk cache and a project contact before a public release; GGG currency exchange fallback if poe.ninja closes |
@@ -532,8 +575,8 @@ What comes from outside is never trusted:
 | Craft | Rules of orbs, essences and omens are written in `poe2_advisor::craft`: a patch can change them. Recombination, flasks and relics are not covered. The anvil is measured as if it kept the affixes, a catalyst at 20% quality: neither was checked in game. Average tries rest on the community estimates. Which side a Forgemark gives is not told by the game. The ordinary Ctrl+C text can fit two readings of prefixes and suffixes (the page says so; Ctrl+Alt+C settles it). The detailed text was tested on reconstructed samples, not on a real copy | Wrong advice, wasted currency | Check on real items in game after each league start |
 | Pictures (ADR-0007) | Item pictures come from RePoE, a volunteer site without guarantee; PoB2 can change its texture files at any version | Names or dots instead of pictures | None needed: the app works without |
 | Estimated chances (ADR-0010) | Community weights, partly from before 1.0; the page is not an API. Not covered: essences, Erasure omens, desecration. That a dearer orb keeps the top tier of a low kind of affix comes from the wiki, not from a test in game | A chance off by a few points, or no estimate | Compare with PoE2DB after each patch; count real orbs in game |
-| Ask AI (R6) | No answer from a real account was received during development: only refusals of a false key. The ChatGPT sign-in is a preview. Claude, OpenAI and Gemini model names are written in `providers.rs` and will age. Measuring every slot takes about 20 s for the first question on a character | An error instead of an answer; a wrong advice followed blindly | Try each provider with a real account; the page says to check with *Get stronger* |
-| Stash list (R3) | Filled by key presses only, so it does not know when an item is sold, moved or modified (a modified item becomes a second entry). Prices of magic and rare items age until the player checks the item again; their date is shown. The whole file is rewritten at each change (limit 2,000 items). Items already worn are recognised by name and base | A stale list misleads | Watch the first players' use; add a last-seen date if the list goes stale |
+| Ask AI (R6) | No answer from a real account was received during development: only refusals of a false key. The ChatGPT sign-in is a preview. Claude, OpenAI and Gemini model names are written in `providers.rs` and will age. Measuring every slot takes about 20 s for the first question on a character | An error instead of an answer; a wrong advice followed blindly | Try each provider with a real account; the page says that an AI can be wrong |
+| Stash list (R3) | Up to date for the tabs seen with the stash mode since the last change; an item added by a key press alone has no place, and the app does not know when it is sold, moved or modified (a modified item becomes a second entry). Prices of magic and rare items age until the player checks the item again; their date is shown. The whole file is rewritten at each change (limit 2,000 items). Items already worn are recognised by name and base | A stale list misleads | Watch the first players' use; add a last-seen date if the list goes stale |
 | Overlay | The text copied by Ctrl+C depends on the game's format, which can change with a patch | Parsing failure: the overlay no longer shows anything useful | Text fixtures per patch, explicit "format not recognised" error |
 | Automatic reload | PoB2's builds folder is assumed to be `Documents/Path of Building (PoE2)/Builds`: a redirected Documents folder (OneDrive) is not detected | The character never appears | `--builds-dir`, or read the redirected folder from Windows |
 

@@ -22,7 +22,7 @@ pub(crate) fn fold(text: &str) -> String {
 
 /// A number of a copied line, as written: sign, value, and the range it was rolled in.
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct Number {
+pub(crate) struct Number {
     sign: Option<char>,
     digits: String,
     range: String,
@@ -37,6 +37,8 @@ enum Slot {
         sign: Option<char>,
         /// The source shows it with the other sign (`{index-}`).
         turned: bool,
+        /// The source always writes its sign (`{index+}`).
+        signed: bool,
     },
     /// A number that is part of the wording.
     Fixed(String),
@@ -113,7 +115,7 @@ fn is_sign(c: Option<&char>) -> Option<char> {
 }
 
 /// Skeleton of a folded line and its numbers.
-fn read_line(text: &str) -> (String, Vec<Number>) {
+pub(crate) fn read_line(text: &str) -> (String, Vec<Number>) {
     let chars: Vec<char> = fold(text).chars().collect();
     let (mut skeleton, mut numbers, mut at) = (String::new(), Vec::new(), 0);
     while at < chars.len() {
@@ -157,6 +159,7 @@ fn read_template(text: &str) -> (String, Vec<Slot>) {
                     index,
                     sign,
                     turned: inside.ends_with('-'),
+                    signed: inside.ends_with('+'),
                 });
                 skeleton.push('#');
                 at = start + length + 1;
@@ -177,6 +180,10 @@ fn read_template(text: &str) -> (String, Vec<Slot>) {
 }
 
 impl Number {
+    pub(crate) fn digits(&self) -> &str {
+        &self.digits
+    }
+
     fn negated(&self) -> String {
         let flip = |text: &str| match text.strip_prefix('-') {
             Some(rest) => rest.to_owned(),
@@ -218,8 +225,17 @@ impl Template {
         )
     }
 
+    /// Whether every number the game writes a sign before has one here: a sign that was not seen
+    /// would turn a loss into a gain.
+    pub(crate) fn has_its_signs(&self, numbers: &[Number]) -> bool {
+        self.slots.len() == numbers.len()
+            && !self.slots.iter().zip(numbers).any(|(slot, number)| {
+                matches!(slot, Slot::Value { signed: true, .. }) && number.sign.is_none()
+            })
+    }
+
     /// The English line, if the numbers of the copied one fit this wording.
-    fn apply(&self, numbers: &[Number]) -> Option<(usize, String)> {
+    pub(crate) fn apply(&self, numbers: &[Number]) -> Option<(usize, String)> {
         let mut values: Vec<(usize, &Number, Option<char>, bool)> = Vec::new();
         let mut fixed = 0;
         for (slot, number) in self.slots.iter().zip(numbers) {
@@ -234,6 +250,7 @@ impl Template {
                     index,
                     sign,
                     turned,
+                    ..
                 } => {
                     if sign.is_some() && *sign != number.sign {
                         return None;

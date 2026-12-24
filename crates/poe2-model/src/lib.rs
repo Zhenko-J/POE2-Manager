@@ -19,7 +19,7 @@ mod trade;
 mod tree;
 mod upgrade;
 
-pub use character::{CharacterInfo, EquippedItem, Gem, SkillGroup};
+pub use character::{BuildSteps, CharacterInfo, EquippedItem, Gem, ItemMod, SkillGroup};
 pub use conversion::{Attribute, AttributeChoice, ConversionReport, ImportOptions, UnparsedItem};
 pub use craft::{
     AffixRange, CraftAffix, CraftEssence, CraftExtra, CraftItem, CraftOption, CraftRoll,

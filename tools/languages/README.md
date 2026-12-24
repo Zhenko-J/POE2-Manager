@@ -11,7 +11,9 @@ patch adds items or mods.
    One bonus of the tables is left out, no player reported it: `DominusEstateLibraryBookUsed`.
 3. `python -I build_dictionaries.py <that folder> ../../crates/poe2-lang/data`
 4. `python -B -X utf8 build_samples.py <that folder> ../../crates/poe2-lang/tests/samples`
-5. `cargo test -p poe2-lang -p poe2-guide`: every wording is translated and read back.
+5. `python -I build_implicits.py <PoB2's src folder> ../../crates/poe2-lang/data`: the lines each item base has of its
+   own (`implicits.tsv`). A panel read on the screen does not say which ones they are (ADR-0022).
+6. `cargo test -p poe2-lang -p poe2-guide`: every wording is translated and read back.
 
 ## Format of `data/<code>.tsv.gz`
 

@@ -33,8 +33,8 @@ pub use model::{CurrencyOverview, CurrencyPrice, ItemOverview, ItemPrice, League
 pub use ninja_build::{fetch_ninja_build, ninja_build_id_from_link};
 pub use parse::{parse_currency_overview, parse_item_overview, parse_leagues};
 pub use pictures::{
-    MAX_PICTURE_BYTES, PictureTransport, fetch_picture, fetch_picture_index, fetch_portrait,
-    picture_url,
+    MAX_PICTURE_BYTES, PictureTransport, RANK_MARKS, fetch_picture, fetch_picture_index,
+    fetch_portrait, picture_url,
 };
 pub use pobb::{MAX_POBB_BYTES, fetch_pobb_build, pobb_id_from_link};
 pub use trade::{
@@ -64,6 +64,12 @@ pub enum MarketError {
     /// 404: league or category unknown to poe.ninja.
     #[error("404 on {url}: unknown league or category (see `leagues()` and the poe.ninja docs)")]
     NotFound {
+        /// Requested URL.
+        url: String,
+    },
+    /// The site has no build at this address.
+    #[error("no build at {url}")]
+    NoSuchBuild {
         /// Requested URL.
         url: String,
     },

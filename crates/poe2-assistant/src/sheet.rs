@@ -7,7 +7,7 @@
 //! conversion, so the UI layer only has to render it.
 
 use poe2_advisor::{Alert, Severity};
-use poe2_model::{CharacterInfo, EquippedItem, SkillGroup, Stats};
+use poe2_model::{BuildSteps, CharacterInfo, EquippedItem, SkillGroup, Stats};
 use serde::Serialize;
 
 /// The build file the sheet was read from.
@@ -95,6 +95,19 @@ pub struct ItemView {
     pub rarity: &'static str,
     /// Raw item text, shown as is (never interpreted as HTML).
     pub raw: String,
+    /// Character level needed to wear it (0: none).
+    pub level: u32,
+    /// Its lines as a player reads them, rolls applied.
+    pub mods: Vec<ModView>,
+}
+
+/// A line of an item.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Default)]
+pub struct ModView {
+    /// The line (`+60 to maximum Life`).
+    pub text: String,
+    /// `enchant`, `rune`, `implicit` or `explicit`.
+    pub kind: String,
 }
 
 /// A gem of a skill group.
@@ -142,6 +155,11 @@ pub struct CharacterSheet {
     /// What was lost or guessed converting the game's `.build` file (empty for a PoB2
     /// build): one line per finding, shown as a banner.
     pub conversion_warnings: Vec<String>,
+    /// The steps the author of the build prepared ("Levelling", "Endgame"…), in their order. One
+    /// or none: nothing to choose.
+    pub steps: Vec<String>,
+    /// The step this sheet shows.
+    pub step: Option<String>,
     /// Who the character is.
     pub character: CharacterView,
     /// Life, energy shield, mana, spirit and EHP.
@@ -209,6 +227,8 @@ impl CharacterSheet {
             grid_slots: GRID_SLOTS.to_vec(),
             build_file: None,
             conversion_warnings: Vec::new(),
+            steps: Vec::new(),
+            step: None,
             character: CharacterView {
                 class_name: info.class_name.clone(),
                 ascendancy: info.ascendancy.clone(),
@@ -250,6 +270,15 @@ impl CharacterSheet {
                     base_name: item.base_name.clone(),
                     rarity: rarity_label(&item.rarity),
                     raw: item.raw.clone(),
+                    level: item.level,
+                    mods: item
+                        .mods
+                        .iter()
+                        .map(|line| ModView {
+                            text: line.text.clone(),
+                            kind: line.kind.clone(),
+                        })
+                        .collect(),
                 })
                 .collect(),
             skill_groups: groups
@@ -291,6 +320,14 @@ impl CharacterSheet {
         self
     }
 
+    /// Adds the steps prepared by the author of the build.
+    #[must_use]
+    pub fn with_steps(mut self, steps: BuildSteps) -> Self {
+        self.steps = steps.names;
+        self.step = steps.current;
+        self
+    }
+
     /// Records which file the build came from and when it was last saved.
     #[must_use]
     pub fn with_build_file(mut self, name: impl Into<String>, modified_unix: u64) -> Self {
@@ -304,7 +341,7 @@ impl CharacterSheet {
 
 #[cfg(test)]
 mod tests {
-    use poe2_model::{Gem, Resistances};
+    use poe2_model::{Gem, ItemMod, Resistances};
 
     use super::*;
 
@@ -346,6 +383,11 @@ mod tests {
             base_name: "Sapphire Ring".to_owned(),
             rarity: "RARE".to_owned(),
             raw: "Rarity: Rare\nDoom Loop".to_owned(),
+            level: 26,
+            mods: vec![ItemMod {
+                text: "+30 to maximum Life".to_owned(),
+                kind: "explicit".to_owned(),
+            }],
         }];
         let groups = [SkillGroup {
             is_main: true,
@@ -371,6 +413,8 @@ mod tests {
         assert!((sheet.defences.life - 1408.0).abs() < f64::EPSILON);
         assert!((sheet.resistances.chaos + 30.0).abs() < f64::EPSILON);
         assert_eq!(sheet.items[0].slot, "Ring 1");
+        assert_eq!(sheet.items[0].level, 26);
+        assert_eq!(sheet.items[0].mods[0].text, "+30 to maximum Life");
         assert_eq!(sheet.skill_groups[0].gems[0].level, 14);
         assert!(sheet.skill_groups[0].is_main);
         assert!(sheet.build_file.is_none());

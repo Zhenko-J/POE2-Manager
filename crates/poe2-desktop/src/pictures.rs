@@ -26,7 +26,7 @@ const INDEX_FILE: &str = "index.json";
 /// New items come with the game's patches: the list is read again after this long.
 const INDEX_AGE: Duration = Duration::from_secs(7 * 24 * 3600);
 /// Pause after a failed download, so that being offline does not mean one try per item.
-const RETRY_AFTER: Duration = Duration::from_secs(120);
+pub const RETRY_AFTER: Duration = Duration::from_secs(120);
 /// Most pictures one request may ask: the whole tree uses fewer than a thousand.
 const MAX_WANTED: usize = 3000;
 const MAX_SIZE: u32 = 2048;
@@ -148,6 +148,11 @@ impl<T: Transport + PictureTransport> ItemPictures<T> {
             Err(_) => self.index = kept,
         }
         Ok(())
+    }
+
+    /// Forgets the last failure: the next picture is asked for at once.
+    pub fn try_again(&mut self) {
+        self.paused_until = None;
     }
 
     fn download<V>(

@@ -1,6 +1,6 @@
-//! Change detection for one game `.build` file.
+//! Change detection for one build file: the game's `.build` file, or a save of PoB2.
 //!
-//! The game rewrites the file when the player saves a build in the in-game planner. Like
+//! The game rewrites its file when the player saves a build in the in-game planner. Like
 //! [`BuildWatcher`](crate::BuildWatcher) this polls (no file-watching dependency): the
 //! caller asks now and then whether the file changed since the last answer. A change is
 //! a different modification time **or** a different size, so a rewrite within the clock's
@@ -14,7 +14,7 @@ use std::{
 
 /// The watched file cannot be inspected.
 #[derive(Debug, thiserror::Error)]
-#[error("{}", self.describe())]
+#[error("cannot read the build file {path}: {source}")]
 pub struct GameFileError {
     /// File watched.
     pub path: PathBuf,
@@ -22,26 +22,7 @@ pub struct GameFileError {
     pub source: io::Error,
 }
 
-impl GameFileError {
-    /// A file that is gone (moved, renamed, drive missing) gets its own wording: it is the
-    /// usual failure of a path remembered from an earlier run.
-    fn describe(&self) -> String {
-        if self.source.kind() == io::ErrorKind::NotFound {
-            format!(
-                "Live .build file not found: {}. Pick the file again, or switch to the PoB2 folder",
-                self.path.display()
-            )
-        } else {
-            format!(
-                "cannot read the .build file {}: {}. Check the path in the settings",
-                self.path.display(),
-                self.source
-            )
-        }
-    }
-}
-
-/// Remembers the last seen state of one `.build` file.
+/// Remembers the last seen state of one build file.
 #[derive(Debug)]
 pub struct GameFileWatcher {
     path: PathBuf,
@@ -151,19 +132,6 @@ mod tests {
         file.set_age(1);
 
         assert!(watcher.poll().expect("after"));
-    }
-
-    #[test]
-    fn a_vanished_file_says_it_was_not_found_and_what_to_do() {
-        let mut watcher = GameFileWatcher::new(PathBuf::from("no/such/live.build"));
-
-        let message = watcher.poll().expect_err("missing").to_string();
-
-        assert!(
-            message.starts_with("Live .build file not found: no/such/live.build"),
-            "{message}"
-        );
-        assert!(message.contains("switch to the PoB2 folder"), "{message}");
     }
 
     #[test]

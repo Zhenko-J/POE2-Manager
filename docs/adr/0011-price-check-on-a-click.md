@@ -1,6 +1,6 @@
 # ADR-0011 — Search trade prices from the app's window, one request per click
 
-- Status: accepted on 2026-12-23 (amends ADR-0005)
+- Status: accepted on 2026-12-23 (amends ADR-0005); amended by ADR-0022 (the mouse in the stash mode, as an option of its own)
 - Date: 2026-12-23
 
 ## Context

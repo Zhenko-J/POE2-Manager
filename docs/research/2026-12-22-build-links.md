@@ -1,6 +1,6 @@
 # Links to a target build: what each site allows
 
-Checked 2026-12-22. The app makes one request, when the player clicks Load.
+Checked 2026-12-22. The app makes one request, when the player pastes the link (ADR-0018). What each site offers to a visitor: `2026-12-24-build-pages.md`.
 
 | Site | What was read | What the app does |
 |---|---|---|

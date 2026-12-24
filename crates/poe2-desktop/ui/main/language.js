@@ -25,7 +25,7 @@ const RIGHT_TO_LEFT_LETTER = /\p{Script=Arabic}/u;
 const HAS_WORDS = /\p{L}{2}/u;
 // Where it is not ": ".
 const COLON = { fr: "\u00a0: ", ja: "：", "zh-Hant": "：", "zh-Hans": "：" };
-const OF_VERSIONS = /\bversion (?:\{|\(live \{)|passive tree \{/i;
+const OF_VERSIONS = /\bversions? (?:\{|\(you \{)|passive tree \{/i;
 /** Answers wait for each other this long, to ask the app once per screen. */
 const GATHER_MS = 15;
 

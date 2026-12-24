@@ -7,11 +7,13 @@
 mod bases;
 mod dictionary;
 mod display;
+mod panel;
 mod search;
 mod template;
 
 pub use bases::{GameBase, base_class, find_bases};
 pub use display::from_english;
+pub use panel::{PanelReading, SeenLine, read_panel, stash_language};
 pub use search::{GameMod, STASH_SEARCH_MAX, SearchedMod, StashSearch, find_mods, stash_search};
 
 use std::borrow::Cow;

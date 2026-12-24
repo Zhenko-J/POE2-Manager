@@ -1,25 +1,28 @@
 //! The army of Conquerors: the player's troops, the battle to come, and what the app estimates of
-//! it (ADR-0016). A key press fills both from one picture of the game.
+//! it (ADR-0016). `army_overlay` fills both while the mouse moves over the troops (ADR-0019).
 
 use std::{
     path::PathBuf,
-    sync::{Arc, Mutex, PoisonError, TryLockError},
+    sync::{
+        Arc, Mutex, PoisonError, TryLockError,
+        atomic::{AtomicBool, Ordering},
+    },
     thread,
+    time::Instant,
 };
 
 use anyhow::Result;
-use poe2_army::{Advice, Battle, Book, COLUMNS, Enemy, Group, Rank, advise};
-use poe2_screen::{Cards, Picture, View, Written};
-use serde::{Deserialize, Serialize};
+use poe2_army::{Advice, Army, Book, COLUMNS, Enemy, Group, Owned, Rank, Side, advise};
+use poe2_market::RANK_MARKS;
+use poe2_screen::{Cards, Picture};
+use serde::Serialize;
 use tauri::{AppHandle, Emitter as _, Manager as _, ipc::Response};
 
 use crate::{
+    army_overlay,
     kept::KeptFile,
-    keys::{Action, Keys},
-    pictures::SharedPictures,
-    screen,
+    pictures::{RETRY_AFTER, SharedPictures},
     settings::SettingsStore,
-    win,
 };
 
 /// Troops and battle, in the app's data folder.
@@ -28,51 +31,10 @@ pub const ARMY_FILE: &str = "army.json";
 const UPDATED: &str = "army-updated";
 /// Places of the player: a siege weapon takes one.
 const PLACES: usize = 2 * COLUMNS;
-/// More than the game allows, less than what would slow the estimate.
-const MOST_GROUPS: usize = 40;
-const MOST_TROOPS: u32 = 99_999;
-
-/// Some of the player's troops.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Owned {
-    troop: String,
-    #[serde(default)]
-    rank: Rank,
-    count: u32,
-}
-
-/// What is kept from one time to the next.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(default)]
-pub struct Saved {
-    own: Vec<Owned>,
-    /// One of the battles of the campaign; `None`: the enemies are given one by one.
-    battle: Option<String>,
-    enemies: Vec<Enemy>,
-}
-
-impl Saved {
-    /// Only troops the game has, at places it has.
-    fn checked(mut self) -> Self {
-        let book = Book::get();
-        self.own.retain(|one| book.troop(&one.troop).is_some());
-        self.own.truncate(MOST_GROUPS);
-        for one in &mut self.own {
-            one.count = one.count.min(MOST_TROOPS);
-        }
-        self.battle = self.battle.filter(|name| book.battle(name).is_some());
-        if let Some(battle) = self.battle.as_deref().and_then(|name| book.battle(name)) {
-            self.enemies.clone_from(&battle.enemies);
-        }
-        self.enemies
-            .retain(|one| book.troop(&one.troop).is_some() && one.column < COLUMNS);
-        self.enemies.truncate(PLACES);
-        for one in &mut self.enemies {
-            one.count = one.count.min(MOST_TROOPS);
-        }
-        self
-    }
-}
+/// What [`Cards`] calls the siege weapon; a troop has its row in the book.
+pub const SIEGE: usize = usize::MAX;
+const SIEGE_PORTRAIT: &str =
+    "Art/2DArt/UIImages/InGame/Conquerors/Portraits/Neutral/MediumPortraitCatapult";
 
 /// What the page and the window over the game show.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -85,38 +47,41 @@ pub struct ArmyAnswer {
     /// Power of the player's troops.
     power: f64,
     siege: bool,
+    /// Other enemies may be missing from the estimate.
+    partial: bool,
     advice: Option<Advice>,
 }
 
-fn answer(saved: &Saved) -> ArmyAnswer {
+fn answer(army: &Army) -> ArmyAnswer {
     let book = Book::get();
-    let battle = saved.battle.as_deref().and_then(|name| book.battle(name));
-    let siege = battle.is_some_and(|one| one.siege);
-    let own: Vec<Group<'_>> = saved
+    let own: Vec<Group<'_>> = army
         .own
         .iter()
         .filter_map(|one| {
             Some(Group {
                 troop: book.troop(&one.troop)?,
-                count: one.count,
+                // Still a row: the advice names the troops by theirs.
+                count: if one.away { 0 } else { one.count },
                 rank: one.rank,
             })
         })
         .collect();
+    let siege = army.has_siege();
     let places = PLACES - usize::from(siege);
     ArmyAnswer {
-        own: saved.own.clone(),
-        battle: saved.battle.clone(),
-        enemies: saved.enemies.clone(),
-        needed: battle.map_or(0, |one| one.needed),
+        own: army.own.clone(),
+        battle: army.battle.clone(),
+        enemies: army.enemies.clone(),
+        needed: army.needed(),
         power: own.iter().map(Group::power).sum(),
         siege,
+        partial: army.is_partial(),
         // An enemy without a number: any estimate would be too good.
-        advice: saved
+        advice: army
             .enemies
             .iter()
             .all(|one| one.count > 0)
-            .then(|| advise(book, &own, &[], &saved.enemies, places))
+            .then(|| advise(book, &own, &[], &army.enemies, places))
             .flatten(),
     }
 }
@@ -124,10 +89,13 @@ fn answer(saved: &Saved) -> ArmyAnswer {
 /// The troops, the battle and the portraits.
 pub struct ArmyStore {
     file: KeptFile,
-    saved: Mutex<Saved>,
+    army: Mutex<Army>,
+    /// The estimate of the army as it is, once asked for.
+    answer: Mutex<Option<ArmyAnswer>>,
     cards: Mutex<Option<Arc<Cards>>>,
-    /// Why the portraits are missing.
-    failure: Mutex<Option<String>>,
+    preparing: AtomicBool,
+    /// Why the portraits are missing, and since when.
+    failure: Mutex<Option<(String, Instant)>>,
 }
 
 fn locked<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -138,36 +106,45 @@ impl ArmyStore {
     /// Opens the army at `path`; an unreadable file is set aside, and the second value says so.
     #[must_use]
     pub fn open(path: PathBuf) -> (Self, Option<String>) {
-        let (file, saved, warning): (_, Saved, _) = KeptFile::open(path, "The army");
+        let (file, army, warning): (_, Army, _) = KeptFile::open(path, "The army");
         let store = Self {
             file,
-            saved: Mutex::new(saved.checked()),
+            army: Mutex::new(army.checked()),
+            answer: Mutex::default(),
             cards: Mutex::default(),
+            preparing: AtomicBool::new(false),
             failure: Mutex::default(),
         };
         (store, warning)
     }
 
-    fn change(&self, work: impl FnOnce(&mut Saved)) -> Result<ArmyAnswer> {
-        let next = {
-            let mut saved = locked(&self.saved);
-            let mut next = saved.clone();
-            work(&mut next);
-            let next = next.checked();
-            self.file.save(&next)?;
-            saved.clone_from(&next);
-            next
-        };
-        Ok(answer(&next))
+    /// Changes the army; `work` answers whether it did, and anything else.
+    pub fn change<T>(&self, work: impl FnOnce(&mut Army) -> (bool, T)) -> (bool, T) {
+        let mut army = locked(&self.army);
+        let (changed, answer) = work(&mut army);
+        if changed {
+            // Shown even when the disk is full: the next change writes it all again.
+            if let Err(error) = self.file.save(&*army) {
+                eprintln!("cannot keep the army: {error:#}");
+            }
+            drop(army);
+            *locked(&self.answer) = None;
+        }
+        (changed, answer)
     }
 
-    fn answer(&self) -> ArmyAnswer {
-        let saved = locked(&self.saved).clone();
-        answer(&saved)
+    /// The army with its estimate, made once per change.
+    pub fn answer(&self) -> ArmyAnswer {
+        let mut made = locked(&self.answer);
+        made.get_or_insert_with(|| {
+            let army = locked(&self.army).clone();
+            answer(&army)
+        })
+        .clone()
     }
 
     /// The portraits, unless they are still being downloaded.
-    fn ready_cards(&self) -> Option<Arc<Cards>> {
+    pub fn ready_cards(&self) -> Option<Arc<Cards>> {
         match self.cards.try_lock() {
             Ok(cards) => cards.clone(),
             Err(TryLockError::Poisoned(cards)) => cards.into_inner().clone(),
@@ -175,169 +152,85 @@ impl ArmyStore {
         }
     }
 
-    /// The portraits, downloaded the first time.
-    fn cards(&self, app: &AppHandle) -> Result<Arc<Cards>> {
+    /// Why the portraits could not be downloaded the last time.
+    pub fn failure(&self) -> Option<String> {
+        locked(&self.failure)
+            .as_ref()
+            .map(|(reason, _)| reason.clone())
+    }
+
+    /// Reads the portraits, each downloaded the first time.
+    fn make_cards(&self, app: &AppHandle) -> Result<()> {
         let mut cards = locked(&self.cards);
-        if let Some(cards) = &*cards {
-            return Ok(Arc::clone(cards));
+        if cards.is_some() {
+            return Ok(());
         }
         let pictures = Arc::clone(&app.state::<SharedPictures>());
-        let mut portraits = Vec::new();
+        // Locked for one picture only: the pages ask for theirs meanwhile.
+        let read = |path: &str| locked(&pictures).portrait(path);
+        let (mut portraits, mut sheets) = (Vec::new(), Vec::new());
         for (id, troop) in Book::get().troops.iter().enumerate() {
-            let bytes = locked(&pictures).portrait(&troop.portrait)?;
-            if let Some(picture) = bytes.and_then(|bytes| Picture::from_webp(&bytes).ok()) {
-                portraits.push((id, picture));
-            }
+            portraits.push((id, read(&troop.portrait)?));
+            // The same one, larger, on the sheet of the troop.
+            let large = troop.portrait.replace("/MediumPortrait", "/LargePortrait");
+            sheets.push((id, read(&large)?));
         }
+        portraits.push((SIEGE, read(SIEGE_PORTRAIT)?));
+        let [veteran, elite] = RANK_MARKS.map(read);
+        let marks = [(0, veteran?), (1, elite?)];
+        let (portraits, sheets, marks) = thread::scope(|scope| {
+            let sheets = scope.spawn(|| decode(&sheets));
+            let (first, last) = portraits.split_at(portraits.len() / 2);
+            let last = scope.spawn(|| decode(last));
+            let mut portraits = decode(first);
+            portraits.extend(last.join().unwrap_or_default());
+            (portraits, sheets.join().unwrap_or_default(), decode(&marks))
+        });
         anyhow::ensure!(!portraits.is_empty(), "no portrait of any troop");
-        Ok(Arc::clone(cards.insert(Arc::new(Cards::new(&portraits)))))
+        let mut ready = Cards::new(&portraits).with_sheets(&sheets);
+        if let Ok([(_, veteran), (_, elite)]) = <[_; 2]>::try_from(marks) {
+            ready = ready.with_ranks(&portraits, &[veteran, elite]);
+        }
+        *cards = Some(Arc::new(ready));
+        Ok(())
     }
 }
 
-/// Gets the portraits ready once a key is chosen, so that the first press is quick.
-pub fn keys_changed(app: &AppHandle) {
-    if app.state::<Arc<Keys>>().label(Action::Army).is_none() {
+/// The pictures that could be read, each with its number.
+fn decode(files: &[(usize, Option<Vec<u8>>)]) -> Vec<(usize, Picture)> {
+    let picture = |(id, bytes): &(usize, Option<Vec<u8>>)| {
+        let picture = Picture::from_webp(bytes.as_ref()?).ok()?;
+        Some((*id, picture))
+    };
+    files.iter().filter_map(picture).collect()
+}
+
+/// Gets the portraits ready in the background, once at a time.
+pub fn prepare(app: &AppHandle) {
+    let store = Arc::clone(&app.state::<Arc<ArmyStore>>());
+    // Sooner, nothing would be downloaded, and the reason would be lost.
+    let is_soon = |(_, at): &(String, Instant)| at.elapsed() <= RETRY_AFTER;
+    if locked(&store.failure).as_ref().is_some_and(is_soon) {
         return;
     }
-    prepare(app);
-}
-
-fn prepare(app: &AppHandle) {
+    if store.preparing.swap(true, Ordering::SeqCst) {
+        return;
+    }
     let app = app.clone();
     thread::spawn(move || {
-        let store = app.state::<Arc<ArmyStore>>();
-        let failure = store.cards(&app).err().map(|error| format!("{error:#}"));
+        let failure = store.make_cards(&app).err();
         if let Some(reason) = &failure {
-            eprintln!("portraits of the troops: {reason}");
+            eprintln!("portraits of the troops: {reason:#}");
         }
-        *locked(&store.failure) = failure;
+        *locked(&store.failure) = failure.map(|reason| (format!("{reason:#}"), Instant::now()));
+        store.preparing.store(false, Ordering::SeqCst);
     });
 }
 
-/// Key press: reads the cards of the screen, then says what to expect.
-pub fn on_press(app: &AppHandle) {
-    let Some(frame) = win::game_drawing() else {
-        return;
-    };
-    screen::present(app, frame, move |app| match read(app, frame) {
-        Ok(view) => view,
-        Err(error) => screen::ScreenView::note(format!("{error:#}")),
-    });
-}
-
-fn read(app: &AppHandle, frame: win::Frame) -> Result<screen::ScreenView> {
-    let store = Arc::clone(&app.state::<Arc<ArmyStore>>());
-    let Some(cards) = store.ready_cards() else {
-        // No picture now: once they are here, something else may be in front.
-        let failure = locked(&store.failure).take();
-        prepare(app);
-        return Ok(screen::ScreenView::note(match failure {
-            Some(reason) => format!("No portrait of the troops: {reason}"),
-            None => "Getting ready: the portraits of the troops are being downloaded. Press the key again in a moment".to_owned(),
-        }));
-    };
-    let picture = screen::picture_of(app, frame).map_err(anyhow::Error::msg)?;
-    let (view, seen) = cards.find(&picture);
-    let names = &Book::get().troops;
-    let read: Vec<Seen> = seen
-        .iter()
-        .filter_map(|card| {
-            Some(Seen {
-                troop: names.get(card.id)?.name.clone(),
-                count: match card.count {
-                    Written::Count(count) => Some(count),
-                    _ => None,
-                },
-                left: card.left / card.width,
-                top: card.top / card.height,
-            })
-        })
-        .collect();
-    if read.is_empty() {
-        return Ok(screen::ScreenView::note(
-            "No troops here: open the page of a mission or the battlefield".to_owned(),
-        ));
-    }
-    let mut unread = read.iter().filter(|one| one.count.is_none()).count();
-    let answer = store.change(|saved| match view {
-        View::Mission => read_enemies(saved, &read),
-        View::Battlefield => read_own(saved, &read),
-    })?;
-    if matches!(view, View::Mission) && answer.battle.is_some() {
-        unread = 0; // the tables of the game say them
-    }
+/// Has the Army page read the army again.
+pub fn tell(app: &AppHandle) {
     if let Err(error) = app.emit_to(crate::MAIN_WINDOW_LABEL, UPDATED, ()) {
         eprintln!("cannot notify the main window: {error}");
-    }
-    Ok(screen::ScreenView::army(answer, unread))
-}
-
-/// A card, its place in cards from the corner of the screen.
-struct Seen {
-    troop: String,
-    count: Option<u32>,
-    left: f32,
-    top: f32,
-}
-
-/// The mission shows the back row above the front one, a column per card.
-fn read_enemies(saved: &mut Saved, seen: &[Seen]) {
-    if let Some(battle) = battle_of(seen) {
-        saved.battle = Some(battle.name.clone());
-        saved.enemies.clone_from(&battle.enemies);
-        return;
-    }
-    let lowest = seen.iter().map(|one| one.top).fold(f32::MIN, f32::max);
-    let first = seen.iter().map(|one| one.left).fold(f32::MAX, f32::min);
-    saved.battle = None;
-    saved.enemies = seen
-        .iter()
-        .map(|one| Enemy {
-            troop: one.troop.clone(),
-            count: one.count.unwrap_or(0), // for the player to write
-            back: lowest - one.top > 0.5,
-            // As many as the game has: the cast cannot be out of range.
-            column: ((one.left - first).round() as usize).min(COLUMNS - 1),
-        })
-        .collect();
-}
-
-/// The battle of the campaign these cards are from. A number that could not be read can be any,
-/// and one card may have been missed. `None`: none of them, or several.
-fn battle_of(seen: &[Seen]) -> Option<&'static Battle> {
-    let mut seen: Vec<&Seen> = seen.iter().collect();
-    seen.sort_by_key(|one| one.count.is_none());
-    let fits = |battle: &Battle, missed: usize| {
-        let mut left: Vec<&Enemy> = battle.enemies.iter().collect();
-        left.len() == seen.len() + missed
-            && seen.iter().all(|card| {
-                let same = left.iter().position(|one| {
-                    one.troop == card.troop && card.count.is_none_or(|count| count == one.count)
-                });
-                same.map(|place| left.swap_remove(place)).is_some()
-            })
-    };
-    [0, 1].into_iter().find_map(|missed| {
-        let mut known = Book::get().battles.iter();
-        let first = known.find(|battle| fits(battle, missed))?;
-        known.all(|battle| !fits(battle, missed)).then_some(first)
-    })
-}
-
-/// The battlefield lists the player's troops: their numbers, not their places.
-fn read_own(saved: &mut Saved, seen: &[Seen]) {
-    for one in seen {
-        let known = saved.own.iter_mut().find(|own| own.troop == one.troop);
-        match (known, one.count) {
-            (Some(own), Some(count)) => own.count = count,
-            // The number kept is better than a wrong one.
-            (Some(_), None) => {}
-            (None, count) => saved.own.push(Owned {
-                troop: one.troop.clone(),
-                rank: Rank::Regular,
-                count: count.unwrap_or(1),
-            }),
-        }
     }
 }
 
@@ -358,17 +251,56 @@ pub async fn get_army(store: Store<'_>) -> Result<ArmyAnswer, String> {
         .map_err(|error| format!("the estimate stopped: {error}"))
 }
 
-/// Keeps the army and the battle; answers with the estimate.
-#[tauri::command]
-pub async fn set_army(army: Saved, store: Store<'_>) -> Result<ArmyAnswer, String> {
+/// Changes the army for its page, then has the window over the game follow.
+async fn change(
+    app: AppHandle,
+    store: Store<'_>,
+    work: impl FnOnce(&mut Army) -> bool + Send + 'static,
+) -> Result<ArmyAnswer, String> {
     let store = Arc::clone(&store);
     tauri::async_runtime::spawn_blocking(move || {
-        store
-            .change(|saved| *saved = army)
-            .map_err(|error| format!("{error:#}"))
+        // `false`: the game was read since the page was drawn. It shows what is there now.
+        let (changed, ()) = store.change(|army| (work(army), ()));
+        if changed {
+            army_overlay::tell(&app);
+        }
+        store.answer()
     })
     .await
-    .map_err(|error| format!("the estimate stopped: {error}"))?
+    .map_err(|error| format!("the estimate stopped: {error}"))
+}
+
+/// Corrects the number or the rank of the troop of a row.
+#[tauri::command]
+pub async fn set_troop(
+    app: AppHandle,
+    store: Store<'_>,
+    side: Side,
+    row: usize,
+    troop: String,
+    count: u32,
+    rank: Rank,
+) -> Result<ArmyAnswer, String> {
+    let work = move |army: &mut Army| army.correct(side, row, &troop, count, rank);
+    change(app, store, work).await
+}
+
+/// Takes the troop of a row out.
+#[tauri::command]
+pub async fn remove_troop(
+    app: AppHandle,
+    store: Store<'_>,
+    side: Side,
+    row: usize,
+    troop: String,
+) -> Result<ArmyAnswer, String> {
+    change(app, store, move |army| army.remove(side, row, &troop)).await
+}
+
+/// Takes all the troops of the player out.
+#[tauri::command]
+pub async fn remove_troops(app: AppHandle, store: Store<'_>) -> Result<ArmyAnswer, String> {
+    change(app, store, Army::remove_own).await
 }
 
 /// Portrait of a troop. Empty: none, or pictures are turned off.
@@ -399,107 +331,58 @@ pub async fn get_troop_picture(
 mod tests {
     use super::*;
 
-    fn seen(troop: &str, count: Option<u32>, left: f32, top: f32) -> Seen {
-        Seen {
-            troop: troop.to_owned(),
-            count,
-            left,
-            top,
-        }
-    }
-
     #[test]
-    fn a_mission_read_on_the_screen_is_recognised() {
-        let mut saved = Saved::default();
-        let mission = [
-            seen("Ezomyte Sharpshooter", Some(18), 3.9, 3.8),
-            seen("Ezomyte Soldier", Some(12), 3.9, 4.9),
-            seen("Iron Thaumaturgist", Some(3), 5.0, 3.8),
-            seen("Ezomyte Cleaver", Some(15), 5.0, 4.9),
-        ];
-        read_enemies(&mut saved, &mission);
-        assert_eq!(saved.battle.as_deref(), Some("Threatened Village"));
-        // A card missed, or a number that could not be read: no other battle has the rest.
-        read_enemies(&mut saved, &mission[..3]);
-        assert_eq!(saved.battle.as_deref(), Some("Threatened Village"));
-        assert_eq!(saved.enemies.len(), 4);
-        let mut unclear = mission;
-        unclear[1].count = None;
-        read_enemies(&mut saved, &unclear);
-        assert_eq!(saved.battle.as_deref(), Some("Threatened Village"));
-
-        // Another battle is kept as it was seen, without an estimate while a number is missing.
-        unclear[0].count = Some(17);
-        read_enemies(&mut saved, &unclear);
-        assert_eq!((&saved.battle, saved.enemies.len()), (&None, 4));
-        let archers = &saved.enemies[0];
-        assert!(archers.back && archers.column == 0);
-        assert!(!saved.enemies[3].back && saved.enemies[3].column == 1);
-        saved.own.push(Owned {
-            troop: "Karui Warrior".to_owned(),
-            rank: Rank::Regular,
-            count: 50,
+    fn a_troop_that_is_away_or_not_read_keeps_its_row_but_does_not_fight() {
+        let mut army = Army::default();
+        army.own
+            .push(Owned::new("Ezomyte Soldier", Rank::Regular, 300));
+        army.own.push(Owned::new("Feral Kin", Rank::Regular, 0));
+        army.own.push(Owned::new("Karui Warrior", Rank::Elite, 50));
+        army.own[0].away = true;
+        army.enemies.push(Enemy {
+            troop: "Ezomyte Soldier".to_owned(),
+            count: 12,
+            back: false,
+            column: 0,
         });
-        assert_eq!(answer(&saved).advice, None);
-        saved.enemies[1].count = 12;
-        assert!(answer(&saved).advice.is_some());
+
+        let seen = answer(&army);
+
+        let advice = seen.advice.expect("both sides fight");
+        let groups: Vec<_> = advice.placement.iter().map(|one| one.group).collect();
+        assert_eq!(groups, [2]);
+        let warrior = Book::get().troop("Karui Warrior").expect("a troop");
+        let power = f64::from(warrior.power) * 50.0 * Rank::Elite.worth();
+        assert!((seen.power - power).abs() < 1e-6);
+
+        army.enemies[0].count = 0;
+        assert_eq!(answer(&army).advice, None, "a number is missing");
     }
 
     #[test]
-    fn the_battlefield_updates_the_numbers_and_forgets_nobody() {
-        let mut saved = Saved {
-            own: vec![
-                Owned {
-                    troop: "Karui Warrior".to_owned(),
-                    rank: Rank::Elite,
-                    count: 5,
-                },
-                Owned {
-                    troop: "Feral Kin".to_owned(),
-                    rank: Rank::Regular,
-                    count: 9,
-                },
-            ],
-            ..Saved::default()
-        };
-        read_own(
-            &mut saved,
-            &[
-                seen("Karui Warrior", Some(12), 0.0, 6.0),
-                seen("Ezomyte Soldier", Some(152), 1.0, 6.0),
-                seen("Feral Kin", None, 2.0, 6.0),
-            ],
-        );
-        let counts: Vec<_> = saved.own.iter().map(|one| (one.rank, one.count)).collect();
-        assert_eq!(
-            counts,
-            [(Rank::Elite, 12), (Rank::Regular, 9), (Rank::Regular, 152)]
-        );
-    }
+    fn the_army_of_the_first_version_is_still_read() {
+        let folder = std::env::temp_dir().join(format!("poe2-army-tests-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).expect("a folder");
+        let path = folder.join(ARMY_FILE);
+        let text = r#"{"own":[{"troop":"Karui Warrior","rank":"elite","count":4294967295},{"troop":"Nobody","rank":"regular","count":3}],"battle":"Forest Outpost","enemies":[]}"#;
+        std::fs::write(&path, text).expect("written");
 
-    #[test]
-    fn a_file_changed_by_hand_cannot_break_the_estimate() {
-        let saved = Saved {
-            own: vec![
-                Owned {
-                    troop: "Nobody".to_owned(),
-                    rank: Rank::Regular,
-                    count: 3,
-                },
-                Owned {
-                    troop: "Karui Warrior".to_owned(),
-                    rank: Rank::Regular,
-                    count: u32::MAX,
-                },
-            ],
-            battle: Some("Forest Outpost".to_owned()),
-            enemies: Vec::new(),
-        }
-        .checked();
-        assert_eq!((saved.own.len(), saved.own[0].count), (1, MOST_TROOPS));
-        let answer = answer(&saved);
-        assert_eq!((answer.needed, answer.enemies.len()), (42, 3));
-        let advice = answer.advice.expect("both sides fight");
-        assert!(!advice.placement[0].place.back);
+        let (store, warning) = ArmyStore::open(path.clone());
+
+        assert_eq!(warning, None);
+        let seen = store.answer();
+        assert_eq!((seen.own.len(), seen.own[0].count), (1, 99_999));
+        assert_eq!((seen.needed, seen.own[0].rank), (42, Rank::Elite));
+
+        // What changes is kept, and the estimate follows.
+        store.change(|army| {
+            (
+                army.correct(Side::Own, 0, "Karui Warrior", 7, Rank::Regular),
+                (),
+            )
+        });
+        assert_eq!(store.answer().own[0].count, 7);
+        assert_eq!(ArmyStore::open(path).0.answer().own[0].count, 7);
+        std::fs::remove_dir_all(&folder).expect("removed");
     }
 }

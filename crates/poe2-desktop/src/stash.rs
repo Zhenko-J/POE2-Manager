@@ -1,17 +1,20 @@
 //! The player's list of items ("Stash" tab), kept in a JSON file of the app's data folder.
 //!
-//! It holds what the player checked with the overlay while the list was on: one item per
-//! key press, never a scan of the game (ADR-0002). The file stays on this computer.
+//! It holds what the player checked with a key while the list was on, and what the app saw in the
+//! tabs of the stash while its mode was on (ADR-0022). The file stays on this computer.
 
 use std::{
     collections::HashMap,
     hash::{Hash, Hasher},
     path::PathBuf,
-    sync::{Mutex, MutexGuard, PoisonError},
+    sync::{
+        Mutex, MutexGuard, PoisonError,
+        atomic::{AtomicU64, Ordering},
+    },
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use anyhow::{Result, bail};
+use anyhow::{Context as _, Result, bail};
 use poe2_advisor::stack_size;
 use poe2_assistant::{
     MAX_ITEM_BYTES,
@@ -22,19 +25,56 @@ use serde::{Deserialize, Serialize};
 use crate::{
     engine::{Message, VerdictView},
     kept::KeptFile,
+    stash_tabs::{ItemPlace, LookAt, SeenTab, Spot, Stash, StashTab, is_same},
 };
 
 /// Name of the file inside the app's data folder.
 pub const STASH_FILE: &str = "stash.json";
 /// Most items kept: far above a player's tabs of gear, and the file is written at each change.
-const MAX_ITEMS: usize = 2000;
+const MAX_ITEMS: usize = 5000;
+
+/// How the app knows an item, the surest last.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Source {
+    /// From its picture: a currency, a unique.
+    Seen,
+    /// From its panel, read on the screen while the mouse was on it.
+    Hovered,
+    /// The game copied its text.
+    #[default]
+    Copied,
+}
+
+/// The drawing of an item in the game, reduced to a few bytes. Written as one short text.
+mod look {
+    use serde::{Deserialize as _, Deserializer, Serializer, de::Error as _};
+
+    #[expect(clippy::ptr_arg, reason = "what serde calls")]
+    pub fn serialize<S: Serializer>(look: &Vec<u8>, to: S) -> Result<S::Ok, S::Error> {
+        let text: String = look.iter().map(|byte| format!("{byte:02x}")).collect();
+        to.serialize_str(&text)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(from: D) -> Result<Vec<u8>, D::Error> {
+        let text = String::deserialize(from)?;
+        let digits: Option<Vec<u32>> = text.chars().map(|c| c.to_digit(16)).collect();
+        let digits = digits.ok_or_else(|| D::Error::custom("not a drawing"))?;
+        let byte = |pair: &[u32]| u8::try_from(pair[0] * 16 + pair[1]).unwrap_or(0);
+        Ok(digits.chunks_exact(2).map(byte).collect())
+    }
+}
+
+fn one() -> u32 {
+    1
+}
 
 /// A saved item.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct StashItem {
     /// Identifies the item in the list.
     pub id: String,
-    /// Text copied from the game.
+    /// Text copied from the game, or what could be read of it, in English.
     pub text: String,
     /// Name.
     pub title: String,
@@ -51,8 +91,45 @@ pub struct StashItem {
     pub notes: Vec<String>,
     /// Character it was compared with.
     pub build: String,
-    /// Last price found.
+    /// Last price found, for the whole stack.
     pub price: Option<SavedPrice>,
+    /// Where it is in the stash of the game, when the app saw it there.
+    #[serde(default)]
+    pub place: Option<ItemPlace>,
+    /// Number of the stack.
+    #[serde(default = "one")]
+    pub count: u32,
+    /// Unix time it was last seen in the game, in seconds; 0: before the app wrote it down.
+    #[serde(default)]
+    pub seen: u64,
+    /// How the app knows it.
+    #[serde(default)]
+    pub source: Source,
+    /// Lines of its panel that could not be read: they are not in `text`.
+    #[serde(default)]
+    pub unread: usize,
+    /// What it looks like, to know that another item took its place.
+    #[serde(default, with = "look", skip_serializing_if = "Vec::is_empty")]
+    pub look: Vec<u8>,
+}
+
+impl StashItem {
+    /// Says that the app does not know all of it.
+    pub fn warning(&self) -> Option<String> {
+        let count = self.unread;
+        (count > 0).then(|| format!("Lines that could not be read on the screen: {count}"))
+    }
+}
+
+/// The item under the mouse when a key was pressed: its place in the stash.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Under {
+    /// Id of the tab.
+    pub tab: String,
+    /// Its cells.
+    pub spot: Spot,
+    /// What it looks like.
+    pub look: Vec<u8>,
 }
 
 /// A price and when it was read.
@@ -72,9 +149,9 @@ pub struct SavedPrice {
 
 #[derive(Debug, Default)]
 struct State {
-    items: Vec<StashItem>,
-    /// Item saved by each key press still waiting for its price.
-    waiting: HashMap<u64, String>,
+    stash: Stash,
+    /// Item saved by each key press still waiting for its price, and its text.
+    waiting: HashMap<u64, (String, String)>,
 }
 
 /// The list, with the file it lives in.
@@ -82,6 +159,9 @@ struct State {
 pub struct StashStore {
     file: KeptFile,
     state: Mutex<State>,
+    version: AtomicU64,
+    /// Id of the item whose price is being searched by itself.
+    searched: Mutex<Option<String>>,
 }
 
 impl StashStore {
@@ -89,32 +169,78 @@ impl StashStore {
     /// aside, and the second value says so.
     #[must_use]
     pub fn open(path: PathBuf) -> (Self, Option<String>) {
-        let (file, items, warning) = KeptFile::open(path, "The stash list");
+        let (file, stash, warning) = KeptFile::open(path, "The stash list");
         let state = Mutex::new(State {
-            items,
+            stash,
             waiting: HashMap::new(),
         });
-        (Self { file, state }, warning)
+        let version = AtomicU64::new(1);
+        (
+            Self {
+                file,
+                state,
+                version,
+                searched: Mutex::default(),
+            },
+            warning,
+        )
     }
 
     /// The items, the last added first.
     #[must_use]
     pub fn items(&self) -> Vec<StashItem> {
-        self.lock().items.iter().rev().cloned().collect()
+        self.lock().stash.items.iter().rev().cloned().collect()
+    }
+
+    /// The tabs seen in the game, the first seen first.
+    #[must_use]
+    pub fn tabs(&self) -> Vec<StashTab> {
+        self.lock().stash.tabs.clone()
+    }
+
+    /// A number that changes with the list.
+    pub fn version(&self) -> u64 {
+        self.version.load(Ordering::SeqCst)
+    }
+
+    /// Where a tab holds something the app does not know.
+    #[must_use]
+    pub fn unknown_of(&self, tab: &str) -> Vec<Spot> {
+        let state = self.lock();
+        let known = state.stash.tabs.iter().find(|one| one.id == tab);
+        known.map(|tab| tab.unknown.clone()).unwrap_or_default()
+    }
+
+    /// The same item, wherever it is.
+    #[must_use]
+    pub fn same_as(&self, item: &StashItem) -> Option<StashItem> {
+        let state = self.lock();
+        let mut items = state.stash.items.iter();
+        items.find(|one| is_same(one, item)).cloned()
+    }
+
+    /// The items of one tab.
+    #[must_use]
+    pub fn items_of(&self, tab: &str) -> Vec<StashItem> {
+        let is_there = |item: &&StashItem| item.place.as_ref().is_some_and(|at| at.tab == tab);
+        let state = self.lock();
+        state.stash.items.iter().filter(is_there).cloned().collect()
     }
 
     /// Text of one item.
     #[must_use]
     pub fn text(&self, id: &str) -> Option<String> {
         self.lock()
+            .stash
             .items
             .iter()
             .find(|item| item.id == id)
             .map(|item| item.text.clone())
     }
 
-    /// Adds the item of key press `press`, or updates it if it is already there. Returns
-    /// the number of items; `None` when `message` is not about an item.
+    /// Adds the item of key press `press`, `under` the mouse in the stash when the app saw where, or
+    /// updates it if it is already there. Returns the number of items; `None` when `message` is not
+    /// about an item.
     ///
     /// # Errors
     ///
@@ -125,41 +251,46 @@ impl StashStore {
         text: &str,
         message: &Message,
         build: &str,
+        under: Option<Under>,
     ) -> Result<Option<usize>> {
-        if message.kind == "error" || message.rarity.is_empty() {
+        if message.rarity.is_empty() {
             return Ok(None);
         }
         if u64::try_from(text.len()).unwrap_or(u64::MAX) > MAX_ITEM_BYTES {
             bail!("the text is too long to be an item");
         }
-        let id = identity(text, message);
-        let count = self.update(|items| {
+        let (id, count) = self.update(|stash| {
+            let mut item = StashItem {
+                id: identity(text, message),
+                text: text.to_owned(),
+                title: message.title.clone(),
+                base: message.base.clone(),
+                rarity: message.rarity.to_owned(),
+                count: stack_size(text).unwrap_or(1),
+                ..StashItem::default()
+            };
+            compare(&mut item, message, build);
+            if let Some(under) = under {
+                item.look = under.look;
+                let id = stash.put(&under.tab, under.spot, item, unix_now());
+                return Ok((id, stash.items.len()));
+            }
+            let id = item.id.clone();
+            let items = &mut stash.items;
             let known = items.iter().position(|item| item.id == id);
             // The price of a stack is the one of its size.
-            let price = known
+            item.price = known
                 .map(|index| items.remove(index))
                 .filter(|old| old.text.trim() == text.trim())
                 .and_then(|old| old.price);
             if items.len() >= MAX_ITEMS {
                 bail!("the list is full ({MAX_ITEMS} items): remove some first");
             }
-            let mut item = StashItem {
-                id: id.clone(),
-                text: text.to_owned(),
-                title: message.title.clone(),
-                base: message.base.clone(),
-                rarity: message.rarity.to_owned(),
-                verdict: None,
-                kind: String::new(),
-                notes: Vec::new(),
-                build: String::new(),
-                price,
-            };
-            compare(&mut item, message, build);
             items.push(item);
-            Ok(items.len())
+            Ok((id, items.len()))
         })?;
-        self.lock().waiting.insert(press, id);
+        let waiting = (id, text.to_owned());
+        self.lock().waiting.insert(press, waiting);
         Ok(Some(count))
     }
 
@@ -170,10 +301,82 @@ impl StashStore {
     ///
     /// The file cannot be written.
     pub fn price_of_press(&self, press: u64, line: &PriceLine) -> Result<()> {
-        let Some(id) = self.lock().waiting.remove(&press) else {
+        let Some((id, text)) = self.lock().waiting.remove(&press) else {
             return Ok(());
         };
-        self.set_price(&id, line)
+        self.set_price_of(&id, &text, line)
+    }
+
+    /// Records the price of the item with this text; another one may have taken its place meanwhile.
+    ///
+    /// # Errors
+    ///
+    /// The file cannot be written.
+    pub fn set_price_of(&self, id: &str, text: &str, line: &PriceLine) -> Result<()> {
+        if self.text(id).is_none_or(|now| now != text) {
+            return Ok(());
+        }
+        self.set_price(id, line)
+    }
+
+    /// Says which item has its price being searched by itself; `None`: that search is over.
+    pub fn set_searched(&self, id: Option<String>) {
+        *self.searched.lock().unwrap_or_else(PoisonError::into_inner) = id;
+    }
+
+    /// The item whose price is being searched by itself.
+    #[must_use]
+    pub fn searched(&self) -> Option<String> {
+        self.searched
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Records what a tab of the stash looks like now. Answers its id.
+    ///
+    /// # Errors
+    ///
+    /// The list is full, or the file cannot be written.
+    pub fn see(&self, tab: SeenTab, look: LookAt<'_>) -> Result<String> {
+        self.update(|stash| {
+            // To the minute: a tab that did not change is not written again at each click.
+            let id = stash.see(tab, look, unix_now() / 60 * 60);
+            has_room(stash)?;
+            Ok(id)
+        })
+    }
+
+    /// Records the item the mouse is on, whose panel was read. Answers it as it is known now.
+    ///
+    /// # Errors
+    ///
+    /// The list is full, or the file cannot be written.
+    pub fn hover(&self, under: &Under, item: StashItem) -> Result<StashItem> {
+        self.update(|stash| {
+            let item = StashItem {
+                look: under.look.clone(),
+                ..item
+            };
+            let id = stash.put(&under.tab, under.spot, item, unix_now());
+            has_room(stash)?;
+            let known = stash.items.iter().find(|item| item.id == id);
+            known.cloned().context("the item was not recorded")
+        })
+    }
+
+    /// Records an item whose panel was read in a tab nothing says the places of. Answers it as it is known now.
+    ///
+    /// # Errors
+    ///
+    /// The list is full, or the file cannot be written.
+    pub fn hover_anywhere(&self, tab: &str, item: StashItem) -> Result<StashItem> {
+        self.update(|stash| {
+            let id = stash.put_anywhere(tab, item, unix_now());
+            has_room(stash)?;
+            let known = stash.items.iter().find(|item| item.id == id);
+            known.cloned().context("the item was not recorded")
+        })
     }
 
     /// Records a price for one item. A failed lookup keeps the price known before.
@@ -185,15 +388,7 @@ impl StashStore {
         if line.state != PriceState::Known {
             return Ok(());
         }
-        self.change(id, |item| {
-            item.price = Some(SavedPrice {
-                headline: line.headline.clone(),
-                detail: line.detail.clone(),
-                exalted: line.exalted,
-                divine: line.divine,
-                checked: unix_now(),
-            });
-        })
+        self.change(id, |item| item.price = Some(SavedPrice::now(line)))
     }
 
     /// Records a new comparison for one item.
@@ -205,25 +400,37 @@ impl StashStore {
         self.change(id, |item| compare(item, message, build))
     }
 
-    /// Removes one item, or all of them (`None`).
+    /// Removes one item, or everything (`None`), the tabs too.
     ///
     /// # Errors
     ///
     /// The file cannot be written.
     pub fn remove(&self, id: Option<&str>) -> Result<()> {
-        self.update(|items| {
+        self.update(|stash| {
             match id {
-                Some(id) => items.retain(|item| item.id != id),
-                None => items.clear(),
+                Some(id) => stash.items.retain(|item| item.id != id),
+                None => *stash = Stash::default(),
             }
             Ok(())
         })
     }
 
+    /// Forgets a tab and its items.
+    ///
+    /// # Errors
+    ///
+    /// The file cannot be written.
+    pub fn remove_tab(&self, id: &str) -> Result<()> {
+        self.update(|stash| {
+            stash.remove_tab(id);
+            Ok(())
+        })
+    }
+
     fn change(&self, id: &str, change: impl FnOnce(&mut StashItem)) -> Result<()> {
-        self.update(|items| {
+        self.update(|stash| {
             // Removed meanwhile: nothing to record.
-            if let Some(item) = items.iter_mut().find(|item| item.id == id) {
+            if let Some(item) = stash.items.iter_mut().find(|item| item.id == id) {
                 change(item);
             }
             Ok(())
@@ -231,19 +438,40 @@ impl StashStore {
     }
 
     /// Applies `change` to a copy, writes it, and only then adopts it.
-    fn update<R>(&self, change: impl FnOnce(&mut Vec<StashItem>) -> Result<R>) -> Result<R> {
+    fn update<R>(&self, change: impl FnOnce(&mut Stash) -> Result<R>) -> Result<R> {
         let mut state = self.lock();
-        let mut updated = state.items.clone();
+        let mut updated = state.stash.clone();
         let result = change(&mut updated)?;
-        if updated != state.items {
+        if updated != state.stash {
             self.file.save(&updated)?;
-            state.items = updated;
+            state.stash = updated;
+            self.version.fetch_add(1, Ordering::SeqCst);
         }
         Ok(result)
     }
 
     fn lock(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+fn has_room(stash: &Stash) -> Result<()> {
+    if stash.items.len() > MAX_ITEMS {
+        bail!("the list is full ({MAX_ITEMS} items): remove some first");
+    }
+    Ok(())
+}
+
+impl SavedPrice {
+    /// What was found just now.
+    pub fn now(line: &PriceLine) -> Self {
+        Self {
+            headline: line.headline.clone(),
+            detail: line.detail.clone(),
+            exalted: line.exalted,
+            divine: line.divine,
+            checked: unix_now(),
+        }
     }
 }
 
@@ -265,7 +493,8 @@ fn identity(text: &str, message: &Message) -> String {
     format!("item:{:016x}", hasher.finish())
 }
 
-fn unix_now() -> u64 {
+/// Now, in Unix seconds.
+pub fn unix_now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_secs())
@@ -319,7 +548,7 @@ mod tests {
         let (stash, warning) = StashStore::open(file.0.clone());
         assert!(warning.is_none() && stash.items().is_empty());
 
-        let count = stash.add(1, "ring text", &card("Ring", "rare"), "b1");
+        let count = stash.add(1, "ring text", &card("Ring", "rare"), "b1", None);
         assert_eq!(count.expect("saved"), Some(1));
         stash.price_of_press(1, &price(5.0)).expect("price");
 
@@ -335,11 +564,11 @@ mod tests {
         let file = TempFile::new("same");
         let (stash, _) = StashStore::open(file.0.clone());
         stash
-            .add(1, "ring", &card("Ring", "rare"), "b1")
+            .add(1, "ring", &card("Ring", "rare"), "b1", None)
             .expect("add");
         stash.price_of_press(1, &price(5.0)).expect("price");
 
-        let count = stash.add(2, "ring\n", &card("Ring", "rare"), "b2");
+        let count = stash.add(2, "ring\n", &card("Ring", "rare"), "b2", None);
         stash
             .price_of_press(2, &PriceLine::unknown("No price", ""))
             .expect("no price");
@@ -357,7 +586,7 @@ mod tests {
 
         for (press, text) in [(1, "Stack Size: 15/20"), (2, "Stack Size: 3/20")] {
             stash
-                .add(press, text, &card("Chaos Orb", "other"), "")
+                .add(press, text, &card("Chaos Orb", "other"), "", None)
                 .expect("add");
         }
 
@@ -366,26 +595,79 @@ mod tests {
 
         stash.price_of_press(2, &price(3.0)).expect("price");
         stash
-            .add(3, "Stack Size: 9/20", &card("Chaos Orb", "other"), "")
+            .add(3, "Stack Size: 9/20", &card("Chaos Orb", "other"), "", None)
             .expect("add");
         assert_eq!(stash.items()[0].price, None, "it was the price of three");
 
         // Gems have no stack: two of them are two items.
         for (press, text) in [(4, "Level: 20"), (5, "Level: 1")] {
             stash
-                .add(press, text, &card("Spark", "other"), "")
+                .add(press, text, &card("Spark", "other"), "", None)
                 .expect("add");
         }
         assert_eq!(stash.items().len(), 3);
     }
 
     #[test]
+    fn an_item_checked_in_the_stash_is_kept_at_its_place() {
+        let file = TempFile::new("place");
+        let (stash, _) = StashStore::open(file.0.clone());
+        let tab = SeenTab {
+            name: "Sale".to_owned(),
+            columns: 12,
+            rows: 12,
+            ..SeenTab::default()
+        };
+        let id = stash.see(tab, &|_| None).expect("a tab");
+        let under = Under {
+            tab: id.clone(),
+            spot: Spot {
+                column: 3,
+                row: 2,
+                width: 1,
+                height: 1,
+            },
+            look: vec![1, 254],
+        };
+        stash
+            .add(1, "ring", &card("Ring", "rare"), "b", Some(under.clone()))
+            .expect("add");
+        stash.price_of_press(1, &price(5.0)).expect("price");
+
+        let (again, warning) = StashStore::open(file.0.clone());
+        assert!(warning.is_none(), "{warning:?}");
+        let item = again.items_of(&id).remove(0);
+        assert_eq!(item.look, [1, 254]);
+        assert_eq!(
+            item.place.as_ref().map(|place| place.spot),
+            Some(under.spot)
+        );
+        assert!(item.price.is_some());
+
+        // Another item is there when the price arrives.
+        stash
+            .add(2, "belt", &card("Belt", "rare"), "b", Some(under.clone()))
+            .expect("add");
+        stash
+            .add(3, "boots", &card("Boots", "rare"), "b", Some(under))
+            .expect("add");
+        stash.price_of_press(2, &price(9.0)).expect("dropped");
+        assert_eq!(stash.items_of(&id).remove(0).price, None);
+
+        stash.remove(None).expect("all");
+        assert!(stash.tabs().is_empty() && stash.items().is_empty());
+    }
+
+    #[test]
     fn what_is_not_an_item_is_not_saved() {
         let file = TempFile::new("other");
         let (stash, _) = StashStore::open(file.0.clone());
-        let error = Message::error(&anyhow::anyhow!("nothing copied"));
+        let error = Message::sentence("No item under the cursor");
 
-        assert_eq!(stash.add(1, "text", &error, "").expect("ignored"), None);
+        assert_eq!(
+            stash.add(1, "text", &error, "", None).expect("ignored"),
+            None
+        );
         assert!(!file.0.exists(), "nothing to write");
     }
 
@@ -395,7 +677,7 @@ mod tests {
         let (stash, _) = StashStore::open(file.0.clone());
         for (press, text) in [(1, "a"), (2, "b"), (3, "c")] {
             stash
-                .add(press, text, &card(text, "rare"), "")
+                .add(press, text, &card(text, "rare"), "", None)
                 .expect("add");
         }
         assert_eq!(stash.items()[0].title, "c", "the last added comes first");
